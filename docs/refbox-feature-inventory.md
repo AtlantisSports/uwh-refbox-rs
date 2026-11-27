@@ -29,7 +29,9 @@ IDs are never reused or renumbered. A removed item keeps its ID with a note sayi
 2. **On-screen label**: the en-US text exactly as `refbox/translations/en-US/refbox.ftl` renders it, in
    quotes, followed by its translation key in backticks. Where a button has two lines, the lines are
    joined with ` / ` and both keys are given. Where an element has no text (an icon, a number, a
-   coloured dot) it is described in plain words with no key.
+   coloured dot) it is described in plain words with no key. A label that fills in a value is written
+   with a short description of that value in braces, for example "Game: { number }"; the braces name
+   what appears there, not the exact name of the value in the translation file.
 3. **What it does**
 4. **Shown when**: the condition from the code that decides whether the element is drawn, whether it
    can be pressed (enabled), and whether its label changes. "Always" means no condition.
@@ -140,11 +142,12 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
 - **SCR-RIBBON-02** · Hold to give back a used timeout: the greyed "BLACK / TIMEOUT" button; while held
   it turns red "HOLD TO / RESTORE" `revive-hold-line-1` + `revive-hold-line-2`, then after 3 seconds
   yellow "TIMEOUT / RESTORED" `timeout` + `revive-deciding-line-2` (same for White) · Pressing and
-  holding for 3 seconds gives the team back one used timeout. Letting go before 3 seconds gives nothing
-  back; letting go after it confirms · No timeout running, first or second half, and the team has used
+  holding for 3 seconds gives the team back one used timeout; it is given back at the 3-second mark.
+  Letting go before then gives nothing back; letting go after it only clears the yellow RESTORED face · No timeout running, first or second half, and the team has used
   all its allowed timeouts (at least one) · — ·
   `refbox/src/app/view_builders/shared_elements.rs:217`, rule
-  `refbox/src/tournament_manager/mod.rs:1247`, hold handling `refbox/src/app/mod.rs:8592`
+  `refbox/src/tournament_manager/mod.rs:1247`, hold handling `refbox/src/app/mod.rs:8592`, give-back
+  `refbox/src/app/mod.rs:8631`
 - **SCR-RIBBON-03** · "CANCEL / TIMEOUT" `cancel-timeout-line-1` + `cancel-timeout-line-2` (orange) ·
   Cancels the team timeout as if it never happened and resumes play · On the button of the team whose
   timeout is running, during its first 15 seconds · — ·
@@ -182,7 +185,7 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
   · Ends the penalty shot · While a penalty shot is running · Score Confirmation if ending it ends the
   game; otherwise stays · `refbox/src/app/view_builders/shared_elements.rs:407`
 - **SCR-RIBBON-11** · "SWITCH TO / PEN SHOT" `switch-to` + `pen-shot` · Turns the running referee
-  timeout into a penalty shot (Rugby uses the Rugby penalty-shot rule) · While a referee timeout is
+  timeout into a penalty shot · While a referee timeout is
   running in the first half, second half, an overtime half or sudden death; greyed in a break · — ·
   `refbox/src/app/view_builders/shared_elements.rs:412`, rules
   `refbox/src/tournament_manager/mod.rs:1119`, `refbox/src/tournament_manager/mod.rs:1140`
@@ -296,7 +299,8 @@ are built by `refbox/src/app/view_builders/game_info_table.rs:85` and drawn by
 - **SCR-GITABLE-03** · "Half Length" `gi-half-length`, or "Game Length" `gi-game-length` when the game is
   one period; beside it "Half-Time Length" `gi-half-time-length` · Shows those settings · Always. Half-Time
   Length is greyed when the game is one period · — · `refbox/src/app/view_builders/game_info_table.rs:144`
-- **SCR-GITABLE-04** · "Timeouts" `gi-timeouts`, value "0", "1/HALF" or "1/GAME" (`half`, `game`);
+- **SCR-GITABLE-04** · "Timeouts" `gi-timeouts`, value "0", or the number allowed
+  followed by "/HALF" or "/GAME" (`half`, `game`), for example "1/HALF";
   beside it "Timeout Duration" `gi-timeout-duration` · Shows the team timeout settings · Always.
   Timeout Duration is greyed when no team timeouts are allowed · — ·
   `refbox/src/app/view_builders/game_info_table.rs:163`, `game_info_table.rs:286`
@@ -439,10 +443,16 @@ banner (locked) and no timeout ribbon.
   Main screen · `refbox/src/app/view_builders/confirmation.rs:291`, handler `refbox/src/app/mod.rs:7758`
 - **SCR-SCORECONFIRM-04** · "NO" `no` (red) · Opens the score editor in final-score mode · Always ·
   Score Edit, final-score mode (SCR-SCOREEDIT) · `refbox/src/app/view_builders/confirmation.rs:294`
-- **SCR-SCORECONFIRM-05** · Automatic confirmation · When the countdown runs out the unchanged score is
-  confirmed without a tap · UNCONFIRMED: the countdown length and the auto-confirm path
-  (`Message::AutoConfirmScores`, `refbox/src/app/mod.rs:7789`) were not traced in full; behaviour
-  belongs in Part 2 · Main screen · UNCONFIRMED: see the previous part
+- **SCR-SCORECONFIRM-05** · Automatic confirmation (no label of its own; the countdown is shown in
+  SCR-SCORECONFIRM-02 and SCR-SCOREEDIT-03) · When the countdown runs out, the game ends with the score
+  as it stood, and the app goes to the Main screen from whatever page is showing (final-score Score Edit
+  included; scores typed there but not saved with DONE are not kept). The countdown is half of the
+  shorter of the coming break and MINIMUM BREAK: after the second half, the pre-overtime break (if
+  overtime is allowed), else the pre-sudden-death break (if sudden death is allowed), else the minimum
+  break alone; after the overtime second half, the pre-sudden-death break or the minimum break; after
+  sudden death, half the minimum break · Whenever a game-end confirmation is up · Main screen ·
+  countdown `refbox/src/tournament_manager/mod.rs:3360`, expiry
+  `refbox/src/tournament_manager/mod.rs:2709`, app `refbox/src/app/mod.rs:7789`
 
 ### Penalties screen (penalty list for both teams)
 
@@ -459,9 +469,10 @@ banner and the timeout ribbon.
   (SCR-PENALTYEDIT) · `refbox/src/app/view_builders/penalties.rs:85`, row text `penalties.rs:115`,
   colours `penalties.rs:126`
 - **SCR-PENALTIES-02** · Empty row below the last penalty · Opens a new penalty for that team with the
-  default length (30s in Hockey 3v3, 1m in Hockey 6v6, 2m in Rugby) · Always (the list always has one
-  empty row after the last penalty) · Penalty edit page (SCR-PENALTYEDIT) ·
-  `refbox/src/app/view_builders/penalties.rs:146`, defaults `penalties.rs:24`
+  default length (30s in Hockey 3v3, 1m in Hockey 6v6, 2m in Rugby) · Every empty row among the
+  three visible ones (up to three when the list is short) · Penalty edit page (SCR-PENALTYEDIT) ·
+  `refbox/src/app/view_builders/penalties.rs:146`, empty rows `penalties.rs:111`, defaults
+  `penalties.rs:24`
 - **SCR-PENALTIES-03** · Up and down arrows with a scroll bar (icons, no text) · Scroll a team's list ·
   Each arrow is greyed when there is nothing further in that direction · — ·
   `refbox/src/app/view_builders/shared_elements.rs:47`
@@ -470,10 +481,12 @@ banner and the timeout ribbon.
   screen · `refbox/src/app/view_builders/penalties.rs:58`
 - **SCR-PENALTIES-05** · "NEW" `new` (blue) · Opens a new penalty for Black with the default length ·
   Always · Penalty edit page (SCR-PENALTYEDIT) · `refbox/src/app/view_builders/penalties.rs:62`
-- **SCR-PENALTIES-06** · "APPLY" `apply` (green) · Saves all the changes. If saving fails, an error
-  message is shown instead · Greyed until something has been added, edited or deleted · Main screen, or
-  the Confirmation page error variant (SCR-CONFIRM-03) on failure ·
-  `refbox/src/app/view_builders/penalties.rs:71`, handler `refbox/src/app/mod.rs:5431`
+- **SCR-PENALTIES-06** · "APPLY" `apply` (green) · Saves all the changes. If a team then has more than
+  8 penalties still running, or the save fails part-way, the Confirmation page error variant opens
+  instead of the Main screen · Greyed until something has been added, edited or deleted · Main screen,
+  or the Confirmation page error variant (SCR-CONFIRM-03) ·
+  `refbox/src/app/view_builders/penalties.rs:71`, handler `refbox/src/app/mod.rs:5431`, limit
+  `refbox/src/penalty_editor.rs:425`
 
 ### Keypad panel (shared by the number-entry pages)
 
@@ -497,16 +510,19 @@ timeout ribbon.
   `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:255`, digit
   handling `refbox/src/app/mod.rs:5750`, maximums `refbox/src/app/message.rs:1086`
 - **SCR-KEYPAD-03** · Player grid: the team's cap numbers as buttons in the team's colour, in rows of
-  three, ascending (6 cells in Hockey 3v3, 12 in Hockey 6v6, 15 in Rugby; leftover cells blank) · Tap a
+  three, lowest first, each number once (6 cells in Hockey 3v3, 12 in Hockey 6v6, 15 in Rugby; leftover
+  cells blank). On a roster larger than that, the highest numbers are left off and can only be entered
+  with FORCE KEYPAD on · Tap a
   number to choose that player; tap the chosen number again to clear it · Player pages only, in place of
   the number pad, when all of these hold: keypad not forced; the chosen team has a roster from the
   game site (between games the roster for the next game is read live; during a game the copy taken at
   kick-off is used); and the number already entered, if any, is on that roster. Otherwise the number
   pad is shown · — · `refbox/src/app/view_builders/keypad_pages/player_grid.rs:108`,
-  `player_grid.rs:360`, roster choice `refbox/src/app/mod.rs:9365`
-- **SCR-KEYPAD-04** · Changing team clears the number · Choosing the other team on a player page resets
-  the number to none, because a number means a different person on each roster · Player pages · — ·
-  `refbox/src/app/mod.rs:5818`
+  `player_grid.rs:360`, size limit `player_grid.rs:82`, roster choice `refbox/src/app/mod.rs:9365`
+- **SCR-KEYPAD-04** · Tapping a team button clears the number · Tapping either team button on a player
+  page (the chosen one included) resets the number to none, because a number means a different person
+  on each roster · Player pages · — ·
+  `refbox/src/app/mod.rs:5818`, reset `refbox/src/app/mod.rs:5835`
 
 ### Add Score page (scorer entry)
 
@@ -656,19 +672,25 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 - **SCR-CONFIRM-01** · "The game configuration can not be changed while a game is in progress."
   `game-configuration-can-not-be-changed` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES, END CURRENT
   GAME AND APPLY CHANGES · Raised by the Game page APPLY when game settings change during a game · GO
-  BACK TO EDITOR: Settings, Game page. DISCARD CHANGES: Settings, main page. END CURRENT GAME...:
-  UNCONFIRMED: landing screen not traced · `refbox/src/app/view_builders/confirmation.rs:25`, raised
-  `refbox/src/app/mod.rs:3771`, choices `refbox/src/app/mod.rs:3902`
+  BACK TO EDITOR: Settings, Game page. DISCARD CHANGES: Settings, main page. END CURRENT GAME AND
+  APPLY CHANGES: Settings, main page · `refbox/src/app/view_builders/confirmation.rs:25`, raised
+  `refbox/src/app/mod.rs:3771`, choices `refbox/src/app/mod.rs:3902`, END landing
+  `refbox/src/app/mod.rs:4030`
 - **SCR-CONFIRM-02** · "How would you like to apply this game number change?"
   `apply-this-game-number-change` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES, KEEP CURRENT GAME AND
   APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game page APPLY when the game number
   changes during a game · GO BACK TO EDITOR: Settings, Game page. DISCARD CHANGES: Settings, main page.
-  The two apply options: UNCONFIRMED: landing screen not traced ·
-  `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3837`
+  KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings, main page ·
+  `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3837`, landings
+  `refbox/src/app/mod.rs:4030`, `refbox/src/app/mod.rs:4077`
 - **SCR-CONFIRM-03** · An error message (English text, not from the translation file) · Button: OK ·
-  Raised when saving the penalty, warning or foul list fails (for example a list too long to show on
-  the Main screen) · OK: Main screen · `refbox/src/app/view_builders/confirmation.rs:29`, raised
-  `refbox/src/app/mod.rs:5450`, `mod.rs:5472`, `mod.rs:5494`, OK `refbox/src/app/mod.rs:7659`
+  Raised after APPLY on the penalty, warning or foul list when (a) a team has more than 8 penalties
+  still running: the changes ARE saved, and the message only warns that some penalties will not show
+  on the Main screen (penalty list only); or (b) applying the changes failed part-way: the message says
+  some of the changes may have been applied · OK: Main screen · `refbox/src/app/view_builders/confirmation.rs:29`, raised
+  `refbox/src/app/mod.rs:5450`, `mod.rs:5472`, `mod.rs:5494`, OK `refbox/src/app/mod.rs:7659`; saved
+  then warned `refbox/src/penalty_editor.rs:363`, too-long text `refbox/src/app/mod.rs:5437`, part-way
+  text `refbox/src/app/mod.rs:5441`
 - **SCR-CONFIRM-04** · "When { UWH or UWR }PORTAL is enabled, all fields must be filled out."
   `portal-enabled` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES · Raised by the Game page APPLY when
   the Portal is on but the event, court or game is not all chosen · As SCR-CONFIRM-01 ·
@@ -685,25 +707,35 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 - **SCR-CONFIRM-07** · "Switching to manual will clear the loaded schedule and reset the time before the
   next game. A game is in progress." `apply-switch-to-manual` · Buttons: GO BACK TO EDITOR, DISCARD
   CHANGES, KEEP CURRENT GAME AND APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game
-  page APPLY when the Portal is turned off during a game · UNCONFIRMED: landing screens (handled by
-  `apply_switch_to_manual_confirmation`, `refbox/src/app/mod.rs:4216`, not traced) ·
-  `refbox/src/app/view_builders/confirmation.rs:41`, raised `refbox/src/app/mod.rs:3721`
+  page APPLY when the Portal is turned off during a game · GO BACK TO EDITOR: Settings, Game page.
+  DISCARD CHANGES, KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings,
+  main page · `refbox/src/app/view_builders/confirmation.rs:41`, raised `refbox/src/app/mod.rs:3721`,
+  landings `refbox/src/app/mod.rs:4276`, `mod.rs:4301`, `mod.rs:4305`, `mod.rs:4307`
 - **SCR-CONFIRM-08** · "Changing the app mode will disable the link to { UWH } Portal and you must
   re-connect to { UWR } Portal." `mode-switch-portal-tenant`, or, when the source is a custom site,
   "Changing the app mode needs a restart. Your custom site stays connected." `mode-switch-custom-site` ·
   Buttons: CANCEL (red), RESTART TO APPLY (blue) · Raised by the App page APPLY when the mode changes
-  between Hockey and Rugby · CANCEL: Settings, App page. RESTART TO APPLY: restarts the app ·
-  `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3493`, CANCEL landing
+  between Hockey and Rugby, or to or from Beep Test (not between Hockey 6v6 and 3v3). When Beep Test is
+  one side, its portal name is blank, so the message reads "...re-connect to  Portal." (see the
+  possible-bug list in the task report) · CANCEL: Settings, App page. RESTART TO APPLY: restarts the
+  app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3492`
+  (`crosses_portal`, `refbox/src/app/view_builders/shared_elements.rs:459`), CANCEL landing
   `refbox/src/app/mod.rs:3939`
 - **SCR-CONFIRM-09** · "The game source can not be changed while a game is in progress."
   `source-locked-game` · Button: GO BACK TO EDITOR · Raised when an APPLY or source tap would change the
-  site during a game · The settings page it came from, edit still staged ·
+  site during a game · The settings page it came from, with your unsaved changes kept ·
   `refbox/src/app/view_builders/confirmation.rs:57`, return `refbox/src/app/mod.rs:7520`
 - **SCR-CONFIRM-10** · "Game results are still waiting to be sent. If you switch now, they will be
   discarded and lost." `results-waiting-switch` · Buttons: GO BACK, SEE QUEUED RESULTS, SWITCH ANYWAY ·
   Raised when a source switch would leave results waiting to be sent · SEE QUEUED RESULTS: Portal detail
-  page (group d). GO BACK and SWITCH ANYWAY: UNCONFIRMED: landing screens not traced ·
-  `refbox/src/app/view_builders/confirmation.rs:58`, choices `refbox/src/app/mod.rs:2643`
+  page (group d). GO BACK: the settings page it came from, with your unsaved changes kept. SWITCH
+  ANYWAY: checks again first; if a game has started, SCR-CONFIRM-09. Otherwise it discards the waiting
+  results, then: after a source button tap, Settings, Game page with the switch made; after an APPLY,
+  back to that settings page and the APPLY runs again, which may raise its own confirmation. If the
+  results cannot be discarded, nothing changes and the page stays ·
+  `refbox/src/app/view_builders/confirmation.rs:58`, choices `refbox/src/app/mod.rs:2643`, re-check
+  `refbox/src/app/mod.rs:2674`, discard failure `refbox/src/app/mod.rs:2682`, tap
+  `refbox/src/app/mod.rs:2689`, apply `refbox/src/app/mod.rs:2694`, GO BACK `refbox/src/app/mod.rs:2706`
 - **SCR-CONFIRM-11** · "You can not connect to the game source while a game is in progress."
   `link-locked-game` · Button: GO BACK TO EDITOR · Raised when linking is tried during a game · Settings,
   Game page · `refbox/src/app/view_builders/confirmation.rs:59`, return `refbox/src/app/mod.rs:7541`
@@ -717,9 +749,11 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   `refbox/src/app/view_builders/shared_elements.rs:468`, choices `refbox/src/app/mod.rs:7553`
 - **SCR-CONFIRM-13** · "Restart this game? The score, fouls and penalties will be lost and nothing is
   sent to the Portal." `restart-game-confirm` · Buttons: GO BACK (green), RESTART GAME (red) · Raised by
-  RESTART on the Game Information screen · GO BACK: Game Information. RESTART GAME: UNCONFIRMED:
-  landing screen of `restart_current_game` not traced · `refbox/src/app/view_builders/confirmation.rs:64`,
-  choices `refbox/src/app/mod.rs:7626`
+  RESTART on the Game Information screen · GO BACK: Game Information. RESTART GAME: Main screen.
+  One exception: if the game source is no longer remote when RESTART GAME is pressed, nothing happens
+  and the page stays · `refbox/src/app/view_builders/confirmation.rs:64`, choices
+  `refbox/src/app/mod.rs:7626`, landings `refbox/src/app/mod.rs:2046`, `mod.rs:2059`, `mod.rs:2086`,
+  `mod.rs:2098`, `mod.rs:2112`, exception `refbox/src/app/mod.rs:2044`
 
 ### Power page `[hardware]`
 

@@ -2955,6 +2955,8 @@ mod tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         };
         Schedule {
             event_id,

@@ -2193,6 +2193,8 @@ mod tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         };
         let games: GameList = std::iter::once((game.number.clone(), game)).collect();
         let snapshot = GameSnapshot {
@@ -2238,6 +2240,8 @@ mod tests {
             light_partner: light_partner.map(t),
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         }
     }
 

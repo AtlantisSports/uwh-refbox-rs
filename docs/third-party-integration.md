@@ -1324,6 +1324,38 @@ ever want those features, their shapes are not described anywhere here and you w
 | `timingRule` | object | required | **Not a bare string** — it's `{"name": "<string>"}`, matched by name against the schedule's top-level `timingRules` array |
 | `refereeAssignments` | array of `RefereeAssignment` | optional — may be omitted | See below |
 | `description` | string | optional — may be omitted | Free-text note shown on the game-info screen |
+| `score` | `GameScore` object or `null` | optional — may be omitted | The game's recorded result. refbox reads only the `forfeit` marks in it — see [skipped games](#skipped-games-forfeited-or-not-played-unreleased) below (UNRELEASED) |
+| `notPlayed` | string or `null` | optional — may be omitted | A reason the game will not be played, e.g. `"BothTeamsWithdrew"` — see [skipped games](#skipped-games-forfeited-or-not-played-unreleased) below (UNRELEASED) |
+
+#### Skipped games: forfeited or not played (UNRELEASED)
+
+Two optional fields on a `Game` tell refbox to pass over that game between games instead of
+running it. **Leave both out and nothing changes** — every game is played exactly as before.
+
+`score` has this shape; `score` itself, `dark` and `light` may each be `null` or left out:
+
+```json
+"score": {
+  "dark":  { "value": null, "forfeit": false },
+  "light": { "value": null, "forfeit": true }
+}
+```
+
+| JSON field | Type | Meaning to refbox |
+|---|---|---|
+| `score.dark.forfeit`, `score.light.forfeit` | bool, defaults to `false` | `true` on **either** side means the game was forfeited, and refbox skips it |
+| `score.dark.value`, `score.light.value` | int or `null` | Not read by refbox |
+| `notPlayed` | string or `null` | **Any** non-null value means the game will not be played, and refbox skips it — including a reason refbox does not recognise. `null` or absent means played as normal |
+
+What "skips it" means: when choosing the next game on its court, refbox passes over a skipped game.
+It runs no clock for it, sends no score for it, and counts down to the scheduled start of the next
+game on that court that is not skipped. Several skipped games in a row are all passed over; if
+none is left, the court's schedule is finished. refbox learns of a mark only when it next downloads
+the schedule (at the end of each game, on REFRESH, and at start-up or event pick), so a mark added
+while a game is running does not stop that game.
+
+These fields are read as part of the schedule, so a value
+of the wrong type (for example `"forfeit": "yes"`) fails the whole schedule parse, not just that game.
 
 #### `ScheduledTeam` (`uwh-common/src/uwhportal/schedule.rs:36`)
 

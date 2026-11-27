@@ -354,6 +354,8 @@ pub(crate) fn parse_games(
             dark_partner: None,
             light_partner: None,
             referee_assignments: None,
+            score: None,
+            not_played: None,
         };
         debug!("Parsed game: {}", game.number);
         trace!("    {game:?}");

@@ -347,7 +347,7 @@ screen (SCR-MAIN-06/07/08), or "BACK" on the Power page. No title. Built by
 - **SCR-GAMEINFO-01** · Time banner (short version) · See SCR-BANNER · Always · — ·
   `refbox/src/app/view_builders/game_info.rs:114`
 - **SCR-GAMEINFO-02** · Game information table (SCR-GITABLE) inside a button · Tapping it opens the
-  game settings page · Always · Settings, Game page (group b) ·
+  game settings page · Always · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/game_info.rs:101`
 - **SCR-GAMEINFO-03** · "BACK" `back` (red) · Returns to the Main screen · Always · Main screen ·
   `refbox/src/app/view_builders/game_info.rs:117`, handler `refbox/src/app/mod.rs:6790`
@@ -365,8 +365,8 @@ screen (SCR-MAIN-06/07/08), or "BACK" on the Power page. No title. Built by
   `refbox/src/app/mod.rs:6119`
 - **SCR-GAMEINFO-07** · Middle slot empty · No REFRESH or RESTART button · Game source is MANUAL · — ·
   `refbox/src/app/view_builders/game_info.rs:70`
-- **SCR-GAMEINFO-08** · "SETTINGS" `settings` · Opens the settings · Always · Settings, main page
-  (group b) · `refbox/src/app/view_builders/game_info.rs:122`
+- **SCR-GAMEINFO-08** · "SETTINGS" `settings` · Opens the settings · Always · Settings main page
+  (SCR-SETTINGS) · `refbox/src/app/view_builders/game_info.rs:122`
 
 ### Time Edit screen
 
@@ -579,7 +579,7 @@ the Penalties screen until its APPLY.
 
 ### Team Timeouts page
 
-How you reach it: the team timeouts tile on the Settings, Game page (group b). Changes go back to that
+How you reach it: the team timeouts tile on the Game Options page (SCR-GAMEOPTS). Changes go back to that
 page and are saved by its APPLY. No title. Built by
 `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:16`; drawn without the keypad panel at
 `refbox/src/app/view_builders/keypad_pages/mod.rs:68`; reached from
@@ -597,16 +597,16 @@ page and are saved by its APPLY. No title. Built by
   length is something else) · Greyed when the count is 0 · — ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:14`, `team_timeout_edit.rs:102`
 - **SCR-TEAMTIMEOUTS-04** · "CANCEL" `cancel` (red) · Returns without keeping the choices · Always (does
-  not change to BACK) · Settings, Game page (group b) ·
+  not change to BACK) · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:143`, return
   `refbox/src/app/mod.rs:7022`
-- **SCR-TEAMTIMEOUTS-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game page ·
-  Always pressable (no has-changes check on this page) · Settings, Game page (group b) ·
+- **SCR-TEAMTIMEOUTS-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game Options page ·
+  Always pressable (no has-changes check on this page) · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:148`
 
 ### Game Number page
 
-How you reach it: the game tile on the Settings, Game page (group b), when the game source is MANUAL.
+How you reach it: the game tile on the Game Options page (SCR-GAMEOPTS), when the game source is MANUAL.
 Changes go back to that page and are saved by its APPLY. No title. Built by
 `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:23`; reached from
 `refbox/src/app/view_builders/configuration.rs:765`. Left panel: the keypad panel (SCR-KEYPAD) with
@@ -618,16 +618,16 @@ Changes go back to that page and are saved by its APPLY. No title. Built by
   `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:28`, meaning
   `refbox/src/config.rs:437`
 - **SCR-GAMENUMBER-02** · "CANCEL" `cancel` (red) · Returns without keeping the changes · Always ·
-  Settings, Game page (group b) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:54`,
+  Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:54`,
   return `refbox/src/app/mod.rs:7019`
 - **SCR-GAMENUMBER-03** · "APPLY" `apply` (green) · Returns and keeps the number and court count for the
-  Game page · Greyed until the number or the court count differs from when the page opened ·
-  Settings, Game page (group b) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:58`,
+  Game Options page · Greyed until the number or the court count differs from when the page opened ·
+  Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:58`,
   rule `game_number_edit.rs:76`
 
 ### Sudden Death page
 
-How you reach it: the SUDDEN DEATH tile on the Settings, Game page (group b). Choices go back to that
+How you reach it: the SUDDEN DEATH tile on the Game Options page (SCR-GAMEOPTS). Choices go back to that
 page and are saved by its APPLY. No title. Built by
 `refbox/src/app/view_builders/sudden_death_edit.rs:125`; reached from
 `refbox/src/app/view_builders/configuration.rs:1053`; opened at `refbox/src/app/mod.rs:6852`. Shows
@@ -646,11 +646,11 @@ the time banner and the timeout ribbon.
   `sudden_death_edit.rs:56`, start value `sudden_death_edit.rs:19`
 - **SCR-SUDDENDEATH-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the
   choices · Always. Reads CANCEL once anything differs from when the page opened (the time counts only
-  under SET) · Settings, Game page (group b) · `refbox/src/app/view_builders/sudden_death_edit.rs:189`,
+  under SET) · Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/sudden_death_edit.rs:189`,
   return `refbox/src/app/mod.rs:7013`
-- **SCR-SUDDENDEATH-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game page ·
-  Greyed until something changed, and while SET with 0:00 is chosen and sudden death is YES · Settings,
-  Game page (group b) · `refbox/src/app/view_builders/sudden_death_edit.rs:194`, rule
+- **SCR-SUDDENDEATH-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game Options page ·
+  Greyed until something changed, and while SET with 0:00 is chosen and sudden death is YES · Game Options
+  page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/sudden_death_edit.rs:194`, rule
   `sudden_death_edit.rs:61`
 
 ### Confirmation page
@@ -667,20 +667,20 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 "RESTART GAME" `restart-game`, "SEE QUEUED RESULTS" `see-queued-results`, "SWITCH ANYWAY"
 `switch-anyway`.
 
-"Go back" options on the settings variants return to the Settings, Game page (group b) unless stated.
+"Go back" options on the settings variants return to the Game Options page (SCR-GAMEOPTS) unless stated.
 
 - **SCR-CONFIRM-01** · "The game configuration can not be changed while a game is in progress."
   `game-configuration-can-not-be-changed` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES, END CURRENT
-  GAME AND APPLY CHANGES · Raised by the Game page APPLY when game settings change during a game · GO
-  BACK TO EDITOR: Settings, Game page. DISCARD CHANGES: Settings, main page. END CURRENT GAME AND
-  APPLY CHANGES: Settings, main page · `refbox/src/app/view_builders/confirmation.rs:25`, raised
+  GAME AND APPLY CHANGES · Raised by the Game Options page APPLY when game settings change during a game · GO
+  BACK TO EDITOR: Game Options page. DISCARD CHANGES: Settings main page. END CURRENT GAME AND
+  APPLY CHANGES: Settings main page · `refbox/src/app/view_builders/confirmation.rs:25`, raised
   `refbox/src/app/mod.rs:3771`, choices `refbox/src/app/mod.rs:3902`, END landing
   `refbox/src/app/mod.rs:4030`
 - **SCR-CONFIRM-02** · "How would you like to apply this game number change?"
   `apply-this-game-number-change` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES, KEEP CURRENT GAME AND
-  APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game page APPLY when the game number
-  changes during a game · GO BACK TO EDITOR: Settings, Game page. DISCARD CHANGES: Settings, main page.
-  KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings, main page ·
+  APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game Options page APPLY when the game number
+  changes during a game · GO BACK TO EDITOR: Game Options page. DISCARD CHANGES: Settings main page.
+  KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings main page ·
   `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3837`, landings
   `refbox/src/app/mod.rs:4030`, `refbox/src/app/mod.rs:4077`
 - **SCR-CONFIRM-03** · An error message (English text, not from the translation file) · Button: OK ·
@@ -692,7 +692,7 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   then warned `refbox/src/penalty_editor.rs:363`, too-long text `refbox/src/app/mod.rs:5437`, part-way
   text `refbox/src/app/mod.rs:5441`
 - **SCR-CONFIRM-04** · "When { UWH or UWR }PORTAL is enabled, all fields must be filled out."
-  `portal-enabled` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES · Raised by the Game page APPLY when
+  `portal-enabled` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES · Raised by the Game Options page APPLY when
   the Portal is on but the event, court or game is not all chosen · As SCR-CONFIRM-01 ·
   `refbox/src/app/view_builders/confirmation.rs:30`, raised `refbox/src/app/mod.rs:3709`
 - **SCR-CONFIRM-05** · "Invalid code entered. / Please try again." `uwhportal-token-invalid-code`, or
@@ -706,18 +706,18 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   `refbox/src/app/mod.rs:8379`
 - **SCR-CONFIRM-07** · "Switching to manual will clear the loaded schedule and reset the time before the
   next game. A game is in progress." `apply-switch-to-manual` · Buttons: GO BACK TO EDITOR, DISCARD
-  CHANGES, KEEP CURRENT GAME AND APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game
-  page APPLY when the Portal is turned off during a game · GO BACK TO EDITOR: Settings, Game page.
-  DISCARD CHANGES, KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings,
-  main page · `refbox/src/app/view_builders/confirmation.rs:41`, raised `refbox/src/app/mod.rs:3721`,
+  CHANGES, KEEP CURRENT GAME AND APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game Options
+  page APPLY when the Portal is turned off during a game · GO BACK TO EDITOR: Game Options page.
+  DISCARD CHANGES, KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings main
+  page · `refbox/src/app/view_builders/confirmation.rs:41`, raised `refbox/src/app/mod.rs:3721`,
   landings `refbox/src/app/mod.rs:4276`, `mod.rs:4301`, `mod.rs:4305`, `mod.rs:4307`
 - **SCR-CONFIRM-08** · "Changing the app mode will disable the link to { UWH } Portal and you must
   re-connect to { UWR } Portal." `mode-switch-portal-tenant`, or, when the source is a custom site,
   "Changing the app mode needs a restart. Your custom site stays connected." `mode-switch-custom-site` ·
-  Buttons: CANCEL (red), RESTART TO APPLY (blue) · Raised by the App page APPLY when the mode changes
+  Buttons: CANCEL (red), RESTART TO APPLY (blue) · Raised by the App Options page APPLY when the mode changes
   between Hockey and Rugby, or to or from Beep Test (not between Hockey 6v6 and 3v3). When Beep Test is
   one side, its portal name is blank, so the message reads, for example, "...and you must re-connect
-  to  Portal." with no name · CANCEL: Settings, App page. RESTART TO APPLY: restarts the
+  to  Portal." with no name · CANCEL: App Options page. RESTART TO APPLY: restarts the
   app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3492`
   (`crosses_portal`, `refbox/src/app/view_builders/shared_elements.rs:459`), CANCEL landing
   `refbox/src/app/mod.rs:3939`
@@ -730,21 +730,21 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   Raised when a source switch would leave results waiting to be sent · SEE QUEUED RESULTS: Portal detail
   page (group d). GO BACK: the settings page it came from, with your unsaved changes kept. SWITCH
   ANYWAY: checks again first; if a game has started, SCR-CONFIRM-09. Otherwise it discards the waiting
-  results, then: after a source button tap, Settings, Game page with the switch made; after an APPLY,
+  results, then: after a source button tap, Game Options page with the switch made; after an APPLY,
   back to that settings page and the APPLY runs again, which may raise its own confirmation. If the
   results cannot be discarded, nothing changes and the page stays ·
   `refbox/src/app/view_builders/confirmation.rs:58`, choices `refbox/src/app/mod.rs:2643`, re-check
   `refbox/src/app/mod.rs:2674`, discard failure `refbox/src/app/mod.rs:2682`, tap
   `refbox/src/app/mod.rs:2689`, apply `refbox/src/app/mod.rs:2694`, GO BACK `refbox/src/app/mod.rs:2706`
 - **SCR-CONFIRM-11** · "You can not connect to the game source while a game is in progress."
-  `link-locked-game` · Button: GO BACK TO EDITOR · Raised when linking is tried during a game · Settings,
-  Game page · `refbox/src/app/view_builders/confirmation.rs:59`, return `refbox/src/app/mod.rs:7541`
+  `link-locked-game` · Button: GO BACK TO EDITOR · Raised when linking is tried during a game · Game Options
+  page · `refbox/src/app/view_builders/confirmation.rs:59`, return `refbox/src/app/mod.rs:7541`
 - **SCR-CONFIRM-12** · "Switching to { source } will clear the event, court and game you have
   selected." `source-switch-clears-selection`, where { source } is "UWH PORTAL" / "UWR PORTAL"
   `source-portal` or "CUSTOM" `source-custom` (`manual-games` "MANUAL GAMES:" exists in the same
   helper but is never a switch target) · Buttons: GO BACK TO EDITOR, SWITCH AND CLEAR SELECTION ·
-  Raised by a source button tap that would clear a fully linked game · GO BACK TO EDITOR: Settings,
-  Game page. SWITCH AND CLEAR SELECTION: Settings, Game page after switching, or SCR-CONFIRM-09 / -10
+  Raised by a source button tap that would clear a fully linked game · GO BACK TO EDITOR: Game Options
+  page. SWITCH AND CLEAR SELECTION: Game Options page after switching, or SCR-CONFIRM-09 / -10
   if a game or waiting results block it · `refbox/src/app/view_builders/confirmation.rs:60`, names
   `refbox/src/app/view_builders/shared_elements.rs:468`, choices `refbox/src/app/mod.rs:7553`
 - **SCR-CONFIRM-13** · "Restart this game? The score, fouls and penalties will be lost and nothing is
@@ -757,7 +757,7 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 
 ### Power page `[hardware]`
 
-How you reach it: the power icon button on the Settings, main page (group b), which is shown only on a
+How you reach it: the power icon button on the Settings main page (SCR-SETTINGS), which is shown only on a
 Raspberry Pi (or with the `--force-power-controls` option, see "Not for operators"). No title. Built by
 `refbox/src/app/view_builders/power.rs:7`; entry button `refbox/src/app/view_builders/configuration.rs:527`;
 visibility `refbox/src/app/mod.rs:4520`. Shows the time banner (locked) and no timeout ribbon.
@@ -774,7 +774,648 @@ visibility `refbox/src/app/mod.rs:4520`. Shows the time banner (locked) and no t
 
 ## Group (b): Settings
 
-_To be written (settings pages, Updates page, display, sound, remotes, language)._
+These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
+in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (group e) and never shows these
+pages (`refbox/src/app/mod.rs:6796`). Every page in this group shows the time banner (short version,
+not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
+ribbon (`refbox/src/app/mod.rs:9632`). None of them has a title unless an item below says so.
+
+**How changes are held.** Opening settings copies the current settings into a working copy
+(`refbox/src/app/mod.rs:4412`). A change on a page is held in that copy until the page's own APPLY
+saves it; the page's BACK/CANCEL throws it away. Each page compares the working copy against a
+snapshot taken when the page was opened (`refbox/src/app/view_builders/configuration.rs:285`,
+snapshot `refbox/src/app/mod.rs:4335`): the left footer button reads "BACK" `back` while nothing
+differs and "CANCEL" `cancel` once something does
+(`refbox/src/app/view_builders/shared_elements.rs:1273`), and APPLY is greyed while nothing differs.
+After APPLY or CANCEL on a page, the app moves to that page's parent (Game Options, App Options, User
+Options and Language go to the Settings main page; Display Options and Sound Options go to User
+Options; Buzzer Sound and Remotes go to Sound Options; Site URL goes to Game Options) and takes a new
+snapshot there (`refbox/src/app/mod.rs:4485`). Every APPLY also saves the settings file
+(`refbox/src/app/mod.rs:6397`).
+
+### Settings main page
+
+How you reach it: "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08); also APPLY, BACK or
+CANCEL on Game Options, App Options, User Options and Language. Built by
+`refbox/src/app/view_builders/configuration.rs:493`; opened at `refbox/src/app/mod.rs:6176`.
+
+- **SCR-SETTINGS-01** · "GAME OPTIONS" `game-options` · Opens the game settings · Always · Game Options
+  page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:502`
+- **SCR-SETTINGS-02** · "APP OPTIONS" `app-options` · Opens the app settings · Always · App Options page
+  (SCR-APPOPTS) · `refbox/src/app/view_builders/configuration.rs:505`
+- **SCR-SETTINGS-03** · "USER OPTIONS" `user-options` · Opens the display and sound settings · Always ·
+  User Options page (SCR-USEROPTS) · `refbox/src/app/view_builders/configuration.rs:513`
+- **SCR-SETTINGS-04** · "LANGUAGE" `language` · Opens the language picker · Always · Language page
+  (SCR-LANGUAGE) · `refbox/src/app/view_builders/configuration.rs:516`, handler
+  `refbox/src/app/mod.rs:6195`
+- **SCR-SETTINGS-05** · Power button (blue, a power icon, no text) `[hardware]` · Opens the Power page ·
+  Shown only on a Raspberry Pi, or with the `--force-power-controls` option (see "Not for operators");
+  otherwise the slot is empty · Power page (SCR-POWER) ·
+  `refbox/src/app/view_builders/configuration.rs:527`, visibility `refbox/src/app/mod.rs:4520`
+- **SCR-SETTINGS-06** · "BACK" `back` (red) · Leaves settings. Anything still held on a page and not
+  applied is dropped · Always · Main screen · `refbox/src/app/view_builders/configuration.rs:558`,
+  handler `refbox/src/app/mod.rs:6790`
+
+### Game Options page
+
+How you reach it: "GAME OPTIONS" on the Settings main page (SCR-SETTINGS-01); tapping the game
+information table on the Game Information screen (SCR-GAMEINFO-02) opens it directly; also reached
+from the Portal detail page (group d) and on return from its own sub-pages. Built by
+`refbox/src/app/view_builders/configuration.rs:699`.
+
+The page has two layouts, chosen by the game source held on the page (what MANUAL GAMES shows, which
+can differ from the source in use until APPLY): the **manual layout** when it is MANUAL, the **remote
+layout** when it is the Portal or a custom site. Both share MANUAL GAMES at top left and the footer.
+
+- **SCR-GAMEOPTS-01** · "MANUAL GAMES:" `manual-games` with "YES" `yes` or "NO" `no` · Shows whether
+  games are entered by hand. On YES, tapping it holds the remote source last applied (the Portal or
+  the custom site) and the page changes to the remote layout; when that source is the Portal, the
+  Portal event list is fetched again. On NO, tapping it holds MANUAL and clears the held event, court
+  and game. Either way nothing is saved until APPLY · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:794`, handler `refbox/src/app/mod.rs:7303`
+
+Manual layout (four rows of three tiles):
+
+- **SCR-GAMEOPTS-02** · "OVERTIME ALLOWED:" `overtime-allowed` with YES / NO · Turns overtime on or off
+  · Manual layout · — · `refbox/src/app/view_builders/configuration.rs:1038`, handler
+  `refbox/src/app/mod.rs:7236`
+- **SCR-GAMEOPTS-03** · "SUDDEN DEATH ALLOWED:" `sudden-death-allowed` with "NO", "YES", or "MAX"
+  `sd-max` over the maximum time · Opens the sudden death page. "YES" means sudden death with no
+  maximum; a stored maximum of 0:00 also shows "YES" · Manual layout · Sudden Death page
+  (SCR-SUDDENDEATH) · `refbox/src/app/view_builders/configuration.rs:1049`, maximum rule
+  `uwh-common/src/config.rs:228`
+- **SCR-GAMEOPTS-04** · "HALF LENGTH:" `half-length-full`, or "GAME LENGTH:" `game-length` when the game
+  is one period, with the time · Opens the length editor for it · Manual layout. Always pressable.
+  Turns red when the length is below 1 second (0:00) · Length editor (SCR-LENGTHEDIT) ·
+  `refbox/src/app/view_builders/configuration.rs:1068`, red rule `configuration.rs:2038`
+- **SCR-GAMEOPTS-05** · "PRE OT BREAK LENGTH:" `pre-ot-break-length` with the time · Opens the length
+  editor · Manual layout. Greyed unless OVERTIME ALLOWED is YES. Red when it is 0:00 while overtime is
+  YES · Length editor (SCR-LENGTHEDIT) · `refbox/src/app/view_builders/configuration.rs:1079`
+- **SCR-GAMEOPTS-06** · "PRE SD BREAK LENGTH:" `pre-sd-break-length` with the time · Opens the length
+  editor · Manual layout. Greyed unless sudden death is allowed. Red when it is 0:00 while sudden
+  death is allowed · Length editor (SCR-LENGTHEDIT) ·
+  `refbox/src/app/view_builders/configuration.rs:1090`
+- **SCR-GAMEOPTS-07** · "HALF TIME LENGTH:" `half-time-length` with the time · Opens the length editor ·
+  Manual layout. Greyed when the game is one period. Red when it is 0:00 in a two-half game · Length
+  editor (SCR-LENGTHEDIT) · `refbox/src/app/view_builders/configuration.rs:1107`
+- **SCR-GAMEOPTS-08** · "OT HALF LENGTH:" `ot-half-length` with the time · Opens the length editor ·
+  Manual layout. Greyed unless OVERTIME ALLOWED is YES. Red when it is 0:00 while overtime is YES ·
+  Length editor (SCR-LENGTHEDIT) · `refbox/src/app/view_builders/configuration.rs:1118`
+- **SCR-GAMEOPTS-09** · "MINIMUM BRK BTWN GAMES:" `minimum-brk-btwn-games` with the time · Opens the
+  length editor · Manual layout. Always pressable. Red when it is 0:00 · Length editor (SCR-LENGTHEDIT)
+  · `refbox/src/app/view_builders/configuration.rs:1129`
+- **SCR-GAMEOPTS-10** · "TEAM TIMEOUTS:" `team-timeouts-label` with "0", or the number followed by
+  "/HALF" or "/GAME" (`half`, `game`), for example "1/HALF" · Opens the team timeouts page · Manual
+  layout. Always pressable · Team Timeouts page (SCR-TEAMTIMEOUTS) ·
+  `refbox/src/app/view_builders/configuration.rs:1145`
+- **SCR-GAMEOPTS-11** · "OT HALF TIME LENGTH" `ot-half-time-length` (no colon in the en-US text) with
+  the time · Opens the length editor · Manual layout. Greyed unless OVERTIME ALLOWED is YES. Red when
+  it is 0:00 while overtime is YES · Length editor (SCR-LENGTHEDIT) ·
+  `refbox/src/app/view_builders/configuration.rs:1162`
+- **SCR-GAMEOPTS-12** · "GAME BLOCK:" `game-block-full` with the time · Opens the length editor. The
+  game block is the time from the start of one game to the start of the next. The tile is red when the
+  block is shorter than the playing time (two halves plus half time, or the one period) plus the
+  minimum break; yellow when the time to spare beyond that is no more than the total team-timeout
+  time both teams could take; grey otherwise. 0:00 is caught by the red rule, not the 1-second rule ·
+  Manual layout. Always pressable · Length editor (SCR-LENGTHEDIT) ·
+  `refbox/src/app/view_builders/configuration.rs:1176`, rule `configuration.rs:681`, minimum and
+  allotment `uwh-common/src/config.rs:210`, `uwh-common/src/config.rs:215`
+
+Remote layout (a row of source buttons, then three full-width rows):
+
+- **SCR-GAMEOPTS-13** · Source buttons beside MANUAL GAMES: "UWH PORTAL" or "UWR PORTAL" `source-portal`
+  ("UWH" in Hockey 6v6 and 3v3, "UWR" in Rugby), and "CUSTOM" `source-custom` · The held source is
+  highlighted. Tapping one switches the refbox to that source at once, with no APPLY: the source is
+  saved, the app starts talking to that site, the linked event, court, schedule and rosters are
+  cleared, the between-games clock and next game number are reset, and the Portal event list is
+  fetched (Portal) or the custom site's event is taken from its saved address (custom). CANCEL on
+  this page does not undo it. Tapping the source already saved (not merely held) does nothing.
+  Before switching, the app stops instead when: a game is in progress (SCR-CONFIRM-09); game results
+  are waiting to be sent (SCR-CONFIRM-10); the held event, court and game are all chosen
+  (SCR-CONFIRM-12) · Remote layout · Stays on Game Options, or the confirmation named ·
+  `refbox/src/app/view_builders/configuration.rs:964`, `configuration.rs:975`, handler
+  `refbox/src/app/mod.rs:7343`, order of checks `refbox/src/app/mod.rs:1194`, switch
+  `refbox/src/app/mod.rs:2952`, CANCEL baseline `refbox/src/app/mod.rs:3086`
+- **SCR-GAMEOPTS-14** · "EVENT:" `event` with the event's name, "None Selected" `none-selected`, or
+  "Loading..." `loading` · Opens the event list · Remote layout, Portal held (a custom site shows SITE
+  here instead). Reads "Loading..." and is greyed until the Portal event list has arrived · Select
+  list, events (SCR-PICKLIST) · `refbox/src/app/view_builders/configuration.rs:1023`, label
+  `configuration.rs:836`, press `configuration.rs:848`
+- **SCR-GAMEOPTS-15** · "SITE:" `custom-site` with the custom site address as last applied, shown in
+  full (including any user name or password typed into it), or "None Provided" `none-provided` ·
+  Opens the address editor. An address being typed but not yet applied is not shown here · Remote
+  layout, custom site held, in place of EVENT. Always pressable · Site URL page (SCR-SITEURL) ·
+  `refbox/src/app/view_builders/configuration.rs:1012`
+- **SCR-GAMEOPTS-16** · "ACCESS TOKEN:" `access-token` with a status box: "Connected"
+  `access-token-connected` (green), "Tap to Connect" `access-token-tap-to-connect` (red), or
+  "Checking..." `access-token-checking` (grey) · Shows whether the refbox holds a working access key
+  for the held event; tapping opens the login page to enter a code. A rejected key (red) also greys
+  COURT and GAME · Remote layout. Pressable, and showing a status, only when an event is held;
+  otherwise the box is blank and greyed. Tapping during a game opens SCR-CONFIRM-11 instead ·
+  Portal login page (group d), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
+  `configuration.rs:908`, `configuration.rs:933`, game check `refbox/src/app/mod.rs:5733`
+- **SCR-GAMEOPTS-17** · "COURT:" `court` with the court name, "None Selected", "Loading..." (the
+  event's courts have not arrived), or blank (no event held, or the event is not from the held source)
+  · Opens the court list · Remote layout. Pressable only when the event has more than one court and
+  the access key is not rejected. An event with a single court has it chosen automatically and the
+  tile is greyed while showing it · Select list, courts (SCR-PICKLIST) ·
+  `refbox/src/app/view_builders/configuration.rs:1026`, label `configuration.rs:852`, press
+  `configuration.rs:874`, automatic court `refbox/src/app/mod.rs:7099`
+
+Footer (both layouts):
+
+- **SCR-GAMEOPTS-18** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away everything held on this
+  page and leaves · Always pressable. Reads CANCEL once anything on the page differs from when it was
+  opened: a game setting, the game number, the court count, the source, the event, the court or the
+  schedule · Settings main page · `refbox/src/app/view_builders/configuration.rs:1214`, rule
+  `configuration.rs:295`, handler `refbox/src/app/mod.rs:6405`
+- **SCR-GAMEOPTS-19** · "GAME:" `game-select` with a game number · Manual layout: shows the number held
+  on the page (when opened: the next game's number between games, the current game's during a game)
+  and opens the game number page. Remote layout: shows the held game's number; "None Selected" (in
+  smaller text) when that number is not a game on the held court; "Loading..." while the schedule
+  has not arrived; blank when no event and court are held or the event is not from the held source;
+  it opens the game list · Manual layout: always pressable. Remote layout: pressable only when the
+  access key is not rejected, the held event belongs to the held source, and the event, court and
+  schedule are all present · Game Number page (SCR-GAMENUMBER), or Select list, games (SCR-PICKLIST)
+  · `refbox/src/app/view_builders/configuration.rs:1222`, label `configuration.rs:768`, press
+  `configuration.rs:753`, starting number `refbox/src/app/mod.rs:4441`
+- **SCR-GAMEOPTS-20** · "APPLY" `apply` (green) · Saves the page. Between games: the game settings
+  (manual layout) or the chosen game's timing from the schedule (remote layout) take effect for the
+  next game, the next game number is set, the court count is saved, and the event and court become
+  the linked ones; switching to MANUAL between games also clears the link and restarts the break
+  clock. A confirmation opens instead when: game settings, the game number or a switch to MANUAL
+  change during a game (SCR-CONFIRM-01, -02, -07); the change would move the refbox to another site
+  during a game (SCR-CONFIRM-09); results are waiting and the source or site would change
+  (SCR-CONFIRM-10) · Greyed until something on the page differs from when it was opened. Also greyed
+  while: (remote layout) the event, court and game are not all chosen, the chosen game is not on the
+  chosen court, or the event is not from the held source on the site the refbox is talking to;
+  (manual layout) GAME BLOCK is red, or any length tile is red · Settings main page, or the
+  confirmation named · `refbox/src/app/view_builders/configuration.rs:1229`, rules
+  `configuration.rs:204`, `configuration.rs:2104`, handler `refbox/src/app/mod.rs:6210`, commit
+  `refbox/src/app/mod.rs:3690`
+
+### Length editor page
+
+How you reach it: any time tile on the Game Options manual layout (SCR-GAMEOPTS-04 to -09, -11, -12).
+It opens on the value held on Game Options. Changes go back to Game Options and are saved by its
+APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
+`refbox/src/app/mod.rs:6803`.
+
+- **SCR-LENGTHEDIT-01** · "2 HALVES" `two-halves` and "1 PERIOD" `one-period` · Choose a game of two
+  halves or one period. The chosen one is blue and does nothing when tapped; tapping the grey one
+  switches · Half-length editor only · — · `refbox/src/app/view_builders/configuration.rs:2187`
+- **SCR-LENGTHEDIT-02** · Time editor titled with the length being edited: "HALF LEN" `half-length` (or
+  "GAME LEN" `game-len` when 1 PERIOD is chosen), "HALF TIME LEN" `half-time-lenght`, "GAME BLOCK"
+  `game-block`, "MIN BREAK" `min-break`, "PRE OT BREAK" `pre-ot-break-abreviated`, "OT HALF LEN"
+  `ot-half-len`, "OT HLF TM LEN" `ot-half-tm-len`, "PRE SD BREAK" `pre-sd-break`; with "+" and "-"
+  for minutes on the left and seconds on the right, and "= 0" `zero` · Changes the length one minute
+  or one second at a time, up to 99:59, or sets it to 0:00 · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:2132`, editor
+  `refbox/src/app/view_builders/shared_elements.rs:1017`, limits `refbox/src/app/mod.rs:5134`
+- **SCR-LENGTHEDIT-03** · Colour of the time · Red when APPLY will refuse it: 0:00 for any length other
+  than GAME BLOCK, or a game block that is too short (rule as SCR-GAMEOPTS-12, worked out with the
+  value on screen and the 2 HALVES / 1 PERIOD choice). Yellow for a tight game block. Normal
+  otherwise · Always · — · `refbox/src/app/view_builders/configuration.rs:1969`,
+  `configuration.rs:2154`
+- **SCR-LENGTHEDIT-04** · "Too short to fit the game plus the minimum break" `game-block-too-short`
+  (red) or "Tight — team timeouts could push games past their slot" `game-block-tight` (yellow) ·
+  Explains the game block colour · Game block editor only, when the value is red or yellow · — ·
+  `refbox/src/app/view_builders/configuration.rs:2165`
+- **SCR-LENGTHEDIT-05** · "?" (blue, a fixed symbol) · Opens a short explanation of this length ·
+  Always · Length help page (SCR-LENGTHHELP) · `refbox/src/app/view_builders/configuration.rs:2242`
+- **SCR-LENGTHEDIT-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the value ·
+  Always pressable. Reads CANCEL once the value differs in whole seconds from when the page opened, or
+  (half-length editor) the 2 HALVES / 1 PERIOD choice changed · Game Options (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:2288`, rule `configuration.rs:1886`, return
+  `refbox/src/app/mod.rs:7007`
+- **SCR-LENGTHEDIT-07** · "APPLY" `apply` (green) · Returns and keeps the value (and, on the half-length
+  editor, the halves choice) for Game Options · Greyed until something changed, and while the value is
+  red (SCR-LENGTHEDIT-03) · Game Options (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:2293`, rule `configuration.rs:1988`, handler
+  `refbox/src/app/mod.rs:6904`
+
+### Length help page
+
+How you reach it: "?" on the length editor (SCR-LENGTHEDIT-05). Built by
+`refbox/src/app/view_builders/configuration.rs:2424`; opened at `refbox/src/app/mod.rs:6827`.
+
+- **SCR-LENGTHHELP-01** · Title (the editor's title, SCR-LENGTHEDIT-02) and an explanation, one of:
+  "The length of a half during regular play" `length-of-half-during-regular-play` (or "The length of
+  the game during regular play" `length-of-game-during-regular-play` with 1 PERIOD); "The length of
+  the Half Time period" `length-of-half-time-period`; "Time from the start of one game to the start of
+  the next" `game-block-help`; for MIN BREAK, "If a game runs longer than scheduled, this is the
+  minimum time between games that the system will allot. If the games fall behind, the system will
+  automatically try to catch up after subsequent games, always respecting this minimum time between
+  games." `min-time-btwn-games`; for PRE OT BREAK, "If overtime is enabled and needed, this is the
+  length of the break between Second Half and Overtime First Half" `pre-sd-brk`; "The length of a half
+  during overtime" `time-during-ot`; "The length of Overtime Half Time" `len-of-overtime-halftime`;
+  for PRE SD BREAK, "The length of the break between the preceeding play period and Sudden Death"
+  `pre-sd-len`. Note: "preceeding" is misspelt in the en-US text, and the PRE OT BREAK text sits
+  under a key named for sudden death; the text itself is correct · Explains the length · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:2440`
+- **SCR-LENGTHHELP-02** · "BACK" `back` (red) · Returns to the editor with the value as it was being
+  edited · Always · Length editor (SCR-LENGTHEDIT) · `refbox/src/app/view_builders/configuration.rs:2471`,
+  handler `refbox/src/app/mod.rs:6834`
+
+### Select list page (event, court or game)
+
+How you reach it: EVENT, COURT or GAME on the Game Options remote layout (SCR-GAMEOPTS-14, -17, -19).
+The game list opens scrolled to the held game; the others open at the top. Built by
+`refbox/src/app/view_builders/list_selector.rs:21`; opened at `refbox/src/app/mod.rs:6878`.
+
+- **SCR-PICKLIST-01** · Title: "SELECT EVENT" `select-event`, "SELECT COURT" `select-court` or "SELECT
+  GAME" `select-game` · Names the list · Always · — ·
+  `refbox/src/app/view_builders/list_selector.rs:41`
+- **SCR-PICKLIST-02** · Four rows of choices (unused rows blank and not pressable). Events: the Portal's
+  events by name, earliest start date first (then earliest end date). Courts: the event's courts in
+  the order the site sent them. Games: the games on the held court, in schedule order, each as "{
+  number } - { Black team } vs { White team }" (fixed format, not translated), each team name cut to
+  15 letters ending "..."; a two-team side shows both names joined by " + ", each cut to half that.
+  A team not yet known shows "W_{ game }" or "L_{ game }" (winner or loser of that game), "Seed { n }
+  of { group }", or "Unknown" (fixed text, not translated) · Tapping a row chooses it and returns.
+  Choosing an event clears the held court and game, then fetches the event's teams and schedule and
+  checks the access key; an event with one court has that court chosen. Choosing a court clears the
+  held game · Event list: Portal events only. Every row pressable · Game Options (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/list_selector.rs:88`, sort `list_selector.rs:9`, names
+  `refbox/src/app/view_builders/shared_elements.rs:1133`, `shared_elements.rs:1159`, handler
+  `refbox/src/app/mod.rs:7045`
+- **SCR-PICKLIST-03** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Scroll the list ·
+  Each arrow greyed when there is nothing further that way · — ·
+  `refbox/src/app/view_builders/shared_elements.rs:47`, handler `refbox/src/app/mod.rs:5406`
+- **SCR-PICKLIST-04** · "CANCEL" `cancel` (red) · Returns without choosing · Always (does not change to
+  BACK) · Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/list_selector.rs:155`, return
+  `refbox/src/app/mod.rs:7032`
+
+### Site URL page
+
+How you reach it: "SITE:" on the Game Options remote layout when a custom site is held
+(SCR-GAMEOPTS-15). Built by `refbox/src/app/view_builders/configuration.rs:2550`; opened at
+`refbox/src/app/mod.rs:6193`.
+
+- **SCR-SITEURL-01** · "SITE URL" `custom-site-url-title` · Page title · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:2573`
+- **SCR-SITEURL-02** · Text box, empty hint "https://your-site/api/1234-A" `custom-site-placeholder` ·
+  Type the custom site's address. It is the only text box in the app. Typing removes the rejection
+  message (SCR-SITEURL-03) · Always · — · `refbox/src/app/view_builders/configuration.rs:2575`,
+  handler `refbox/src/app/mod.rs:7290`
+- **SCR-SITEURL-03** · "That address is not usable. It must look like: https://your-site/api/1234-A"
+  `custom-site-invalid` · Says the address was refused. An address is usable when it starts with
+  "http://" or "https://", has a host, and has "/api/" in its path followed by an event ID long enough
+  for the app to accept · After APPLY with an unusable address, until the next keystroke · — ·
+  `refbox/src/app/view_builders/configuration.rs:2601`, rule `refbox/src/app/custom_site.rs:75`,
+  handler `refbox/src/app/mod.rs:6223`
+- **SCR-SITEURL-04** · "CANCEL" `cancel` (red) · Returns without keeping what was typed · Always (does
+  not change to BACK) · Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2613`
+- **SCR-SITEURL-05** · "APPLY" `apply` (green) · Saves the address and makes the custom site the game
+  source at once (without the Game Options APPLY), points the refbox at it, takes the event named in
+  the address and fetches its teams and schedule. Re-applying an unchanged address is allowed; it is
+  how to reconnect after coming back from MANUAL. Refused, with the page kept: an unusable address
+  (SCR-SITEURL-03). A confirmation opens instead when the change would move the refbox to another
+  site during a game (SCR-CONFIRM-09) or results are waiting (SCR-CONFIRM-10) · Always pressable,
+  even when nothing changed · Game Options (SCR-GAMEOPTS), or the confirmation named ·
+  `refbox/src/app/view_builders/configuration.rs:2626`, handler `refbox/src/app/mod.rs:6210`,
+  `refbox/src/app/mod.rs:6286`, adoption `refbox/src/app/mod.rs:6360`
+
+### App Options page
+
+How you reach it: "APP OPTIONS" on the Settings main page (SCR-SETTINGS-02); also on return from the
+countdown page and the Updates page. Built by `refbox/src/app/view_builders/configuration.rs:1263`.
+
+- **SCR-APPOPTS-01** · "APP MODE" `app-mode` with "HOCKEY6V6" `hockey6v6`, "HOCKEY3V3" `hockey3v3`,
+  "RUGBY" `rugby` or "BEEP TEST" `beep-test` · Each tap moves to the next mode in that order, wrapping
+  round · Always · — · `refbox/src/app/view_builders/configuration.rs:1303`, order
+  `configuration.rs:254`, names `refbox/src/config.rs:735`
+- **SCR-APPOPTS-02** · "CONFIRM SCORE AT GAME END" `confirm-score-at-game-end` with YES / NO · Whether
+  the score confirmation opens at the end of a game (SCR-SCORECONFIRM) · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:1309`
+- **SCR-APPOPTS-03** · "TRACK CAP NUMBER" `track-cap-number` with YES / NO · Whether a goal records the
+  scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS and TRACK
+  FOULS AND WARNINGS · Always · — · `refbox/src/app/view_builders/configuration.rs:1321`
+- **SCR-APPOPTS-04** · "LAST 10 SECONDS COUNTDOWN" `last-10-seconds-countdown` with two lines, "VISUAL:
+  { YES/NO }" `countdown-visual-value` and "AUDIO: { YES/NO }" `countdown-audio-value` · Shows the two
+  countdown choices and opens the page that sets them · Always · Countdown page (SCR-COUNTDOWN) ·
+  `refbox/src/app/view_builders/configuration.rs:1414`
+- **SCR-APPOPTS-05** · "FORCE KEYPAD NUMBERS" `force-keypad-numbers` with YES / NO · Whether the number
+  pad always replaces the player grid ("keypad forced") · Always shown. Shows the value in force, not
+  the stored one: YES whenever TRACK CAP NUMBER is NO, and then greyed (the stored choice is kept for
+  when TRACK CAP NUMBER is turned back on) · — · `refbox/src/app/view_builders/configuration.rs:1335`,
+  rule `refbox/src/config.rs:507`
+- **SCR-APPOPTS-06** · "SHOW BEHIND TIME/DELAY" `show-behind-schedule-time` with YES / NO · Whether the
+  Main screen shows how far behind schedule play is (SCR-BANNER-05) · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:1343`
+- **SCR-APPOPTS-07** · "TRACK FOULS AND WARNINGS" `track-fouls-and-warnings` with YES / NO · Whether
+  fouls and warnings are recorded ("fouls tracked") · Always shown. Shows the value in force: NO
+  whenever TRACK CAP NUMBER is NO, and then greyed (the stored choice is kept) · — ·
+  `refbox/src/app/view_builders/configuration.rs:1356`
+- **SCR-APPOPTS-08** · "LIVE UPDATES" `live-updates` with YES / NO · Whether the game is sent to the
+  Portal live as it is played. YES by default · Always shown. Shows the value in force: NO and greyed
+  unless the APP MODE on the page is Hockey 6v6 or Hockey 3v3 and the game source in use is the Portal
+  (MANUAL and custom sites never send live updates; the stored choice is kept) · — ·
+  `refbox/src/app/view_builders/configuration.rs:1364`, rule `configuration.rs:1392`,
+  `refbox/src/config.rs:519`
+- **SCR-APPOPTS-09** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the page's held changes,
+  including any made on the countdown page · Always pressable. Reads CANCEL once APP MODE, any switch
+  or either countdown choice differs from when the page opened · Settings main page ·
+  `refbox/src/app/view_builders/configuration.rs:588`, rule `configuration.rs:315`
+- **SCR-APPOPTS-10** · "Check Version" `check-version` (blue; mixed case in the en-US text) · Opens the
+  Updates page. Held changes on this page are kept and are still there on return · Greyed while a
+  game is in progress (any period except between games) · Updates page (SCR-UPDATES) ·
+  `refbox/src/app/view_builders/configuration.rs:606`, handler `refbox/src/app/mod.rs:6410`
+- **SCR-APPOPTS-11** · "APPLY" `apply` (green) · Saves the page. Checked in this order: (1) on the Portal
+  source, a change between Hockey and Rugby moves the refbox to the other portal's site, which is
+  refused during a game (SCR-CONFIRM-09) and warned about when results are waiting (SCR-CONFIRM-10);
+  (2) a change between Hockey and Rugby, or to or from Beep Test, opens SCR-CONFIRM-08 and nothing is
+  saved unless RESTART TO APPLY is chosen; (3) otherwise everything is saved at once, a change
+  between Hockey 6v6 and Hockey 3v3 included, even during a game · Greyed until something differs ·
+  Settings main page, or the confirmation named · `refbox/src/app/view_builders/configuration.rs:593`,
+  handler `refbox/src/app/mod.rs:6237`, `refbox/src/app/mod.rs:6254`, commit
+  `refbox/src/app/mod.rs:3472`
+
+### Countdown page
+
+How you reach it: the LAST 10 SECONDS COUNTDOWN tile on App Options (SCR-APPOPTS-04). It opens on the
+values held on App Options; its choices go back there and are saved by that page's APPLY. Built by
+`refbox/src/app/view_builders/configuration.rs:2367`; opened at `refbox/src/app/mod.rs:6841`.
+
+- **SCR-COUNTDOWN-01** · "LAST 10 SECONDS COUNTDOWN" `last-10-seconds-countdown-title` · Page title ·
+  Always · — · `refbox/src/app/view_builders/configuration.rs:2389`
+- **SCR-COUNTDOWN-02** · "VISUAL COUNTDOWN" `show-countdown-for-last-10-seconds` with "YES" `yes` and
+  "NO" `no` · With NO, during the last 10 seconds (below 10) of a break before play (between games,
+  half time, pre-overtime break, overtime half time, pre-sudden-death break), the scoreboard data sent
+  out in binary form, which the LED panel uses, shows the length of the coming period instead of the
+  countdown (0:00 before a sudden death with no maximum). The refbox's own screen and the JSON feed
+  keep counting. UNCONFIRMED: whether the display windows (OPEN NEW DISPLAY) read the binary data and
+  so change too. The chosen button is blue and does nothing when tapped; tapping the grey one switches
+  · Always · — · `refbox/src/app/view_builders/configuration.rs:2392`, effect
+  `refbox/src/app/update_sender.rs:503`
+- **SCR-COUNTDOWN-03** · "AUDIBLE COUNTDOWN" `audible-countdown-for-last-10-seconds` with YES / NO · With
+  YES, a beep plays at each second from 10 down to 1 in a break before play (same breaks as above),
+  when no timeout is running · Always · — · `refbox/src/app/view_builders/configuration.rs:2397`, rule
+  `refbox/src/app/mod.rs:1531`, `refbox/src/app/mod.rs:2188`
+- **SCR-COUNTDOWN-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the choices
+  · Always pressable. Reads CANCEL once either choice differs from what App Options holds · App Options
+  (SCR-APPOPTS) · `refbox/src/app/view_builders/configuration.rs:2404`, rule `configuration.rs:2307`
+- **SCR-COUNTDOWN-05** · "APPLY" `apply` (green) · Returns and keeps the choices for App Options ·
+  Greyed until a choice differs · App Options (SCR-APPOPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:2409`, handler `refbox/src/app/mod.rs:6974`, return
+  `refbox/src/app/mod.rs:7018`
+
+### Updates page
+
+How you reach it: "Check Version" on App Options (SCR-APPOPTS-10). It also opens by itself when the app
+starts after it has put back the previous version because a newly installed update did not start
+correctly. Built by `refbox/src/app/view_builders/configuration.rs:2723`; opened at
+`refbox/src/app/mod.rs:6410`, startup `refbox/src/app/mod.rs:4735`.
+
+The page has two forms. The **full form** is shown only on the build that can update itself, the
+64-bit ARM Linux build used on the Raspberry Pi (`refbox/src/updater/release.rs:25`). Every other
+build shows the **reduced form**: the current version, the rollback notice when there is one, and
+BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
+
+- **SCR-UPDATES-01** · "Current version" `updates-current-version` with the app's version number ·
+  Shows the version running; not pressable · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:2757`
+- **SCR-UPDATES-02** · "Check for Updates" `updates-check-for-updates` (yellow) `[hardware]` · Asks the
+  release server for the latest version · Full form, in every state except while checking,
+  downloading, checking the download, installing or restarting · — ·
+  `refbox/src/app/view_builders/configuration.rs:2815`, handler `refbox/src/app/mod.rs:6423`
+- **SCR-UPDATES-03** · Status line, one of: "Unknown" `updates-unknown`, "Checking…" `updates-checking`,
+  "Up to date." `updates-up-to-date`, "Update available: { version }" `updates-available`,
+  "Downloading…" `updates-downloading`, "Checking the download…" `updates-verifying`, "Installing…"
+  `updates-installing`, "Restarting…" `updates-restarting`, "Revert to the previous version ({ version
+  })?" `updates-confirm-revert`, "Reverted to the previous version because the update didn’t start
+  correctly, please try again." `updates-rolled-back`; or an error: "Couldn’t reach the update
+  server, please check your internet connection" `updates-error-no-internet`, "The update server is
+  busy, please try again in a little while." `updates-error-rate-limited`, "The downloaded update
+  wasn’t valid and was not installed." `updates-error-bad-download`, "Not enough free space to install
+  the update." `updates-error-no-space`, "The update couldn’t be saved (permission denied)."
+  `updates-error-not-writable` · Says where the update stands. It opens on "Unknown" · Full form:
+  always. Reduced form: only the rollback notice, otherwise blank · — ·
+  `refbox/src/app/view_builders/configuration.rs:2826`, reduced `configuration.rs:2778`
+- **SCR-UPDATES-04** · Note line: "Clicking install will download, install, and restart the refbox"
+  `updates-install-note`, or "Clicking revert will restore the previous version and restart the
+  refbox" `updates-revert-note` · Explains the green button · Full form: the first when an update is
+  available, the second while a revert is being confirmed; blank otherwise · — ·
+  `refbox/src/app/view_builders/configuration.rs:2853`
+- **SCR-UPDATES-05** · "Revert to Previous Version ({ version })" `updates-revert` `[hardware]` · Asks to
+  confirm going back to the version installed before the last update · Full form, when a copy of the
+  previous version is on the machine and the status is Unknown, Up to date or Update available · —
+  (the page changes to the revert question) · `refbox/src/app/view_builders/configuration.rs:2867`,
+  handler `refbox/src/app/mod.rs:6687`
+- **SCR-UPDATES-06** · "BACK" `back` or "CANCEL" `cancel` (red) · CANCEL stops what is under way:
+  checking returns to Unknown; downloading or checking the download returns to Update available; the
+  revert question returns to Unknown. BACK leaves the page: to App Options, or to the Main screen when
+  the page was opened by the startup rollback notice · Full form: reads CANCEL while checking,
+  downloading, checking the download, or confirming a revert; BACK otherwise; greyed (as BACK) while
+  installing or restarting. Reduced form: always BACK and pressable · App Options (SCR-APPOPTS), the
+  Main screen, or stays · `refbox/src/app/view_builders/configuration.rs:2890`, reduced
+  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6746`. Note: after the startup rollback
+  notice, BACK goes to the Main screen even when the app is in Beep Test mode, which otherwise opens on
+  the Beep Test screen (`refbox/src/app/mod.rs:4725`); UNCONFIRMED: what the Main screen shows in Beep
+  Test mode
+- **SCR-UPDATES-07** · "Install" `updates-install` (green) `[hardware]` · Downloads the update, checks
+  it against its checksum, test-starts it, swaps it in and restarts the app. If a game has started
+  since the page opened, it returns to App Options instead and installs nothing · Full form, when an
+  update is available · App Options, or the app restarts · `refbox/src/app/view_builders/configuration.rs:2908`,
+  handler `refbox/src/app/mod.rs:6480`, game check `refbox/src/app/mod.rs:6494`
+- **SCR-UPDATES-08** · "Revert" `updates-do-revert` (green) `[hardware]` · Puts the previous version back
+  and restarts the app. Note: unlike Install it does not check whether a game has started since the
+  page opened, so it can restart the app mid-game · Full form, while the revert question is shown ·
+  — (the app restarts) · `refbox/src/app/view_builders/configuration.rs:2913`, handler
+  `refbox/src/app/mod.rs:6693`
+
+### User Options page
+
+How you reach it: "USER OPTIONS" on the Settings main page (SCR-SETTINGS-03); also APPLY, BACK or CANCEL
+on Display Options and Sound Options. Built by `refbox/src/app/view_builders/configuration.rs:622`.
+
+- **SCR-USEROPTS-01** · "DISPLAY OPTIONS" `display-options` · Opens the display settings · Always ·
+  Display Options page (SCR-DISPLAYOPTS) · `refbox/src/app/view_builders/configuration.rs:630`
+- **SCR-USEROPTS-02** · "SOUND OPTIONS" `sound-options` · Opens the sound settings · Always · Sound
+  Options page (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:633`
+- **SCR-USEROPTS-03** · "VIEW MODE" `view-mode` with "LIGHT" `display-mode-light`, "DARK"
+  `display-mode-dark` or "HIGH CONTRAST" `display-mode-high-contrast` · Changes the colour scheme of
+  the refbox screen, Light → Dark → High Contrast → Light. Takes effect and is saved at once, with no
+  APPLY · Always · — · `refbox/src/app/view_builders/configuration.rs:645`, handler
+  `refbox/src/app/mod.rs:6178`, order `refbox/src/app/theme/mod.rs:241`
+- **SCR-USEROPTS-04** · "BACK" `back` (red) · Returns · Always (no CANCEL: nothing on this page is held) ·
+  Settings main page · `refbox/src/app/view_builders/configuration.rs:661`
+
+### Display Options page
+
+How you reach it: "DISPLAY OPTIONS" on User Options (SCR-USEROPTS-01). Built by
+`refbox/src/app/view_builders/configuration.rs:1473`. "An LED panel is connected" below means the app
+was started with a serial port for the panel (`--serial-port`, see "Not for operators";
+`refbox/src/app/mod.rs:4632`).
+
+- **SCR-DISPLAYOPTS-01** · Starting sides tile: "WHITE" `light-team-name-caps` and "BLACK"
+  `dark-team-name-caps` either side of "STARTING SIDES" `starting-sides` · Shows which side of the pool
+  each team starts on, as the referee at the console sees it; tapping swaps them · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:1489`, `configuration.rs:1508`
+- **SCR-DISPLAYOPTS-02** · "DISPLAY LAYOUT" `front-display-layout` with "DEFAULT" `layout-default`,
+  "CLASSIC" `layout-classic`, "BIG TIME" `layout-big-time`, "CORNERS" `layout-corners` or "SCORES ONLY"
+  `layout-scores-only` · Chooses the scoreboard layout of the player display windows; each tap moves
+  to the next in that order · Pressable only when no LED panel is connected; with a panel it reads
+  DEFAULT and is greyed `[hardware]` · — · `refbox/src/app/view_builders/configuration.rs:1545`,
+  order `refbox/src/sim_frame.rs:20`
+- **SCR-DISPLAYOPTS-03** · "OPEN NEW DISPLAY" `open-new-display` · Opens another player display window on
+  this computer, at once (not held for APPLY) · Greyed when an LED panel is connected `[hardware]` · —
+  · `refbox/src/app/view_builders/configuration.rs:1574`, handler `refbox/src/app/mod.rs:5940`
+- **SCR-DISPLAYOPTS-04** · "PLAYER DISPLAY BRIGHTNESS" `player-display-brightness` with "LOW", "MEDIUM",
+  "HIGH" or "OUTDOOR" `brightness` `[hardware]` · Sets the LED panel brightness; each tap moves to the
+  next in that order · Pressable only when an LED panel is connected; greyed otherwise · — ·
+  `refbox/src/app/view_builders/configuration.rs:1561`, sent to the panel `refbox/src/app/mod.rs:1927`
+- **SCR-DISPLAYOPTS-05** · Layout preview (a picture, no text) · Shows the held layout with the held
+  starting sides; DEFAULT when an LED panel is connected · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:1585`
+- **SCR-DISPLAYOPTS-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the page's held
+  changes · Always pressable. Reads CANCEL once the starting sides, layout or brightness differ from
+  when the page opened · User Options (SCR-USEROPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:588`
+- **SCR-DISPLAYOPTS-07** · "APPLY" `apply` (green) · Saves the starting sides, brightness and layout, and
+  sends the layout to the display windows (always DEFAULT when an LED panel is connected) · Greyed
+  until something differs · User Options (SCR-USEROPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3585`
+
+### Sound Options page
+
+How you reach it: "SOUND OPTIONS" on User Options (SCR-USEROPTS-02); also on return from Buzzer Sound
+and Remotes. Built by `refbox/src/app/view_builders/configuration.rs:1616`. "Sound on" below means
+SOUND ENABLED is YES on the page.
+
+Note: changes made on this page and not yet applied stay on screen after a visit to BUZZER SOUND or
+MANAGE REMOTES, but the page then counts them as unchanged: the left button reads BACK and APPLY is
+greyed, so they are not saved unless something else on the page is changed before APPLY. They also
+stay on screen if the page is left and reopened, looking saved when they are not, until settings are
+left from the Settings main page. Cause: going to those pages replaces this page's snapshot, and
+returning takes a new one that includes the held changes (`refbox/src/app/mod.rs:6206`,
+`refbox/src/app/mod.rs:4485`).
+
+- **SCR-SOUNDOPTS-01** · "SOUND ENABLED:" `sound-enabled` with YES / NO · Turns all refbox sounds on or
+  off · Always · — · `refbox/src/app/view_builders/configuration.rs:1640`
+- **SCR-SOUNDOPTS-02** · "BUZZER SOUND:" `buzzer-sound` with the sound's name in capitals: BUZZ, WHOOP,
+  CRAZY, DE DE DU, TWO TONE, AIRHORN, PIPES, KLAXON, PIP, PULSE, SIREN, TRILL (fixed names, not
+  translated) · Opens the buzzer picker · Greyed unless sound is on · Buzzer Sound page (SCR-BUZZER) ·
+  `refbox/src/app/view_builders/configuration.rs:1648`, names
+  `refbox/src/sound_controller/sounds.rs:98`
+- **SCR-SOUNDOPTS-03** · "MANAGE REMOTES" `manage-remotes` · Opens the wireless remote list · Always ·
+  Remotes page (SCR-REMOTES) · `refbox/src/app/view_builders/configuration.rs:1658`
+- **SCR-SOUNDOPTS-04** · "WHISTLE ENABLED:" `whistle-enabled` with YES / NO · Whether the whistle sound
+  plays, on the above-water speaker only, 30 seconds before the end of a break and 15 seconds before
+  the end of a team timeout · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/configuration.rs:1665`, when `refbox/src/app/mod.rs:2140`, speaker
+  `refbox/src/sound_controller/mod.rs:720`
+- **SCR-SOUNDOPTS-05** · "ABOVE WATER VOLUME:" `above-water-volume` with "OFF" `off`, "LOW" `low`,
+  "MEDIUM" `medium`, "HIGH" `high` or "MAX" `max` · Volume of the buzzer and countdown beep on the
+  above-water speaker; each tap moves to the next in that order, wrapping round · Greyed unless sound
+  is on · — · `refbox/src/app/view_builders/configuration.rs:1677`, names
+  `refbox/src/sound_controller/mod.rs:204`
+- **SCR-SOUNDOPTS-06** · "ALARM BUTTON:" `alarm-button` with YES / NO · Whether the ALARM button is on the
+  Main screen (SCR-MAIN-05) · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/configuration.rs:1687`
+- **SCR-SOUNDOPTS-07** · "WHISTLE VOLUME:" `whistle-volume` with OFF / LOW / MEDIUM / HIGH / MAX · Volume
+  of the whistle · Greyed unless sound is on and WHISTLE ENABLED is YES · — ·
+  `refbox/src/app/view_builders/configuration.rs:1703`
+- **SCR-SOUNDOPTS-08** · "UNDERWATER VOLUME:" `underwater-volume` with OFF / LOW / MEDIUM / HIGH / MAX ·
+  Volume of the buzzer and countdown beep on the underwater speaker · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/configuration.rs:1713`
+- **SCR-SOUNDOPTS-09** · "AUTO SOUND START PLAY:" `auto-sound-start-play` with YES / NO · Whether the
+  buzzer sounds when a break ends and play starts · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/configuration.rs:1723`, use `refbox/src/app/mod.rs:2172`
+- **SCR-SOUNDOPTS-10** · "AUTO SOUND STOP PLAY:" `auto-sound-stop-play` with YES / NO · Whether the
+  buzzer sounds when a playing period ends · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/configuration.rs:1741`, use `refbox/src/app/mod.rs:2172`
+- **SCR-SOUNDOPTS-11** · "REFRESH OUTPUT" `update-audio-output` · Makes the app switch to the computer's
+  current default sound output, at once (not held for APPLY) · Shown only on the Windows and macOS
+  builds; on Linux, the Raspberry Pi included, the slot is empty · — ·
+  `refbox/src/app/view_builders/configuration.rs:1629`, handler `refbox/src/app/mod.rs:5936`
+- **SCR-SOUNDOPTS-12** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the page's held changes ·
+  Always pressable. Reads CANCEL once any sound setting differs from the page's snapshot (see the Note
+  above) · User Options (SCR-USEROPTS) · `refbox/src/app/view_builders/configuration.rs:588`
+- **SCR-SOUNDOPTS-13** · "APPLY" `apply` (green) · Saves all the sound settings and puts them into use ·
+  Greyed until something differs from the page's snapshot · User Options (SCR-USEROPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3605`
+
+### Buzzer Sound page
+
+How you reach it: BUZZER SOUND on Sound Options (SCR-SOUNDOPTS-02), when sound is on. Built by
+`refbox/src/app/view_builders/configuration.rs:2484`.
+
+- **SCR-BUZZER-01** · Twelve sound buttons in three rows of four, named as in SCR-SOUNDOPTS-02 (fixed
+  names) · Tap to choose a sound; the chosen one is blue · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:2510`, grid
+  `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:7459`
+- **SCR-BUZZER-02** · "CANCEL" `cancel` (red) · Returns without keeping the choice · Always (does not
+  change to BACK) · Sound Options (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2521`
+- **SCR-BUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound. It uses the saved SOUND ENABLED and
+  volumes, not changes held on Sound Options · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:2525`, handler `refbox/src/app/mod.rs:7465`,
+  volumes `refbox/src/sound_controller/mod.rs:476`
+- **SCR-BUZZER-04** · "APPLY" `apply` (green) · Saves the chosen sound at once (it does not wait for the
+  Sound Options APPLY) · Greyed until the choice differs from when the page opened · Sound Options
+  (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2529`, handler
+  `refbox/src/app/mod.rs:6279`
+
+### Remotes page `[hardware]`
+
+How you reach it: MANAGE REMOTES on Sound Options (SCR-SOUNDOPTS-03). Built by
+`refbox/src/app/view_builders/configuration.rs:1765`. Wireless remotes are paired with the refbox by
+their ID.
+
+- **SCR-REMOTES-01** · "REMOTES" `remotes` list, four rows visible. Each paired remote's row shows "ID: {
+  number }" (fixed text), a yellow "SOUND: { sound }" `sound` button with a sound name (as
+  SCR-SOUNDOPTS-02) or "DEFAULT" `default`, and a red "DELETE" `delete` button · SOUND: each tap moves
+  to the next sound, DEFAULT → BUZZ → … → TRILL → DEFAULT. DELETE removes the remote from the list.
+  UNCONFIRMED: that DEFAULT means the remote plays the main BUZZER SOUND · A row per paired remote;
+  unused rows are blank and greyed · — · `refbox/src/app/view_builders/configuration.rs:1783`, sound
+  order `configuration.rs:222`, handlers `refbox/src/app/mod.rs:7403`, `refbox/src/app/mod.rs:7507`
+- **SCR-REMOTES-02** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Meant to scroll the
+  list · Each arrow greyed when there is nothing further that way, so both stay greyed with four
+  remotes or fewer. Note: with five or more remotes the down arrow can be pressed, but the app's
+  scroll handler has no case for this page and treats the press as impossible, which would stop the
+  app (UNCONFIRMED by running it) · — · `refbox/src/app/view_builders/configuration.rs:1849`, handler
+  `refbox/src/app/mod.rs:5374`, no case `refbox/src/app/mod.rs:5424`
+- **SCR-REMOTES-03** · "ADD" `add` (orange), which reads "WAITING" `waiting` and cannot be pressed while
+  waiting · Waits for the next press of a wireless remote's button and adds that remote to the list ·
+  Always. The wait works only on Linux with a remote receiver; on Windows and macOS, and on Linux with
+  no receiver, it ends at once with nothing added and the button stays at WAITING until the page is
+  left. Note: if the page is left while WAITING and a remote is pressed afterwards, the answer arrives
+  when no Remotes page is open; the handler treats that as impossible, which would stop the app
+  (UNCONFIRMED by running it) · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
+  `refbox/src/app/mod.rs:7471`, `refbox/src/app/mod.rs:7490`, wait
+  `refbox/src/sound_controller/mod.rs:666`
+- **SCR-REMOTES-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away changes to the list ·
+  Always pressable. Reads CANCEL once the list differs from when the page opened · Sound Options
+  (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:588`
+- **SCR-REMOTES-05** · "APPLY" `apply` (green) · Saves the remote list at once (it does not wait for the
+  Sound Options APPLY) · Greyed until the list differs · Sound Options (SCR-SOUNDOPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3613`
+
+### Language page
+
+How you reach it: LANGUAGE on the Settings main page (SCR-SETTINGS-04). It opens with the language in
+use chosen. Built by `refbox/src/app/view_builders/configuration.rs:2636`; opened at
+`refbox/src/app/mod.rs:6195`. Its buttons are labelled in fixed text, not from the translation file.
+
+- **SCR-LANGUAGE-01** · Fifteen language buttons, each written in its own language: "BAHASA INDONESIA",
+  "BAHASA MELAYU", "DEUTSCH", "ENGLISH" / "ESPAÑOL", "FILIPINO", "FRANÇAIS", "한국어" / "ITALIANO",
+  "NEDERLANDS", "日本語", "PORTUGUÊS" / "ภาษาไทย", "TÜRKÇE", "中文". All but ENGLISH, ESPAÑOL and FRANÇAIS
+  carry a small "(UNVERIFIED)" note written in that language · Tap to choose; the chosen one is blue ·
+  Always · — · `refbox/src/app/view_builders/shared_elements.rs:1468`, handler
+  `refbox/src/app/mod.rs:7415`
+- **SCR-LANGUAGE-02** · Left footer button (red): "BACK" or "CANCEL" written in the chosen language (for
+  example "ATRÁS" / "CANCELAR" when ESPAÑOL is chosen) · Returns without changing the language · Always
+  pressable. Reads CANCEL once the choice differs from the language in use · Settings main page ·
+  `refbox/src/app/view_builders/configuration.rs:2682`, words `refbox/src/app/languages.rs:126`,
+  handler `refbox/src/app/mod.rs:7419`
+- **SCR-LANGUAGE-03** · Right footer button, written in the chosen language: "APPLY" (green), or
+  "RESTART TO APPLY" (blue) when the change is between languages drawn in different typefaces (one
+  for Latin-alphabet languages, one shared by Korean, Japanese and Chinese, one for Thai) · APPLY
+  saves the language and switches the screen to it at once. RESTART TO APPLY saves it and restarts
+  the app · Greyed until the choice differs from the language in use · Settings main page, or the app
+  restarts · `refbox/src/app/view_builders/configuration.rs:2694`, typefaces
+  `refbox/src/app/languages.rs:49`, words `refbox/src/app/languages.rs:166`,
+  `refbox/src/app/languages.rs:186`
 
 ## Group (c): Warnings and fouls
 
@@ -797,6 +1438,12 @@ Command-line options and developer settings. These stay out of the manual.
   RESTART PI then only write a log line · Only when the app is started with this option · Power page ·
   `refbox/src/main.rs:191`, `refbox/src/app/mod.rs:4520`
 
+- **SCR-DEV-02** · `--serial-port` (command-line option, no on-screen label) · Starts the app with an
+  LED panel connected on that serial port. It decides "an LED panel is connected" on the Display
+  Options page: DISPLAY LAYOUT and OPEN NEW DISPLAY are greyed, PLAYER DISPLAY BRIGHTNESS can be
+  pressed · Only when the app is started with this option · — · `refbox/src/main.rs:146`,
+  `refbox/src/app/mod.rs:4632`
+
 _Other groups add their entries here._
 
 ## Keys not shown as labels
@@ -814,7 +1461,7 @@ reason. Other groups add their entries here.
 - `sd-max`: the "MAX" word over the sudden-death maximum on the SUDDEN DEATH tile
   (`refbox/src/app/view_builders/shared_elements.rs:1759`, used at
   `refbox/src/app/view_builders/configuration.rs:1050`). The helper lives in a shared file, but the
-  tile is on the Settings, Game page (group b), where this key belongs.
+  tile is on the Game Options page (SCR-GAMEOPTS-03), where this key belongs.
 
 ---
 

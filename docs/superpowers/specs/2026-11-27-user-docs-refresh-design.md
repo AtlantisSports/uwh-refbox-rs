@@ -1,9 +1,9 @@
 # Design — Refbox user documentation refresh (v0.5.6) + desktop feature inventory
 
 - **Date:** 2026-11-27
-- **Status:** Design, awaiting PO approval
+- **Status:** Approved; Phase 1 done
 - **Lane:** docs (session uwh-refbox-rs-f1)
-- **Source of truth for app behaviour:** `origin/master` @ `208b38bd`, read in the detached worktree
+- **Source of truth for app behaviour:** `origin/master` @ `7ecf3fad`, read in the detached worktree
   `~/projects/uwh-refbox-rs-docs`. Never the main checkout (frozen and stale). Re-fetch and note the
   commit again before the inventory is published.
 
@@ -269,7 +269,9 @@ job `fetch-docs`).
   sees the real screens), then by grouped questions to the PO. Anything still unconfirmed is left out of
   the manual, not guessed, and stays tagged in the inventory.
 - **Moving master:** the inventory is pinned to one commit, named in its header. Before the manual is
-  promoted, the commits since then that touch `refbox/src/app/` or `refbox/translations/en-US/` are
+  promoted, the commits since then that touch any path the inventory cites (`refbox/src`,
+  `refbox/build.rs`, `refbox/i18n.toml`, `refbox/resources`, `refbox/translations/en-US`,
+  `uwh-common/src`, `matrix-drawing/src`, `led-panel-sim/src`, `wireless-modes/src`, `led-panel`) are
   reviewed, and affected entries are updated. "v0.5.6" means what master holds when the release is cut
   (the tag does not exist yet).
 

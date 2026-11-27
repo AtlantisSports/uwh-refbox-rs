@@ -234,6 +234,11 @@ pub struct RefBoxApp {
     /// One-shot: the game number to re-select once the schedule arrives during
     /// a startup link restore; cleared on first use. `None` in normal operation.
     pending_restore_game: Option<GameNumber>,
+    /// The next game the operator picked by hand in Settings. A schedule refresh
+    /// keeps this game even when the portal marks it skipped (forfeited or not
+    /// played); an automatic choice is never kept that way. Cleared when a game
+    /// starts and whenever the current event changes.
+    next_game_picked_by_hand: Option<GameNumber>,
     /// The game most recently played to a recorded result on this court: the
     /// anchor the schedule search starts from. Advanced only in `handle_game_end`,
     /// and only when the result that was recorded belongs to the game that just
@@ -1693,7 +1698,14 @@ fn court_schedule_for(
     let mut games = Vec::new();
     let mut unresolved = Vec::new();
 
-    for game in schedule.games.values().filter(|game| game.court == court) {
+    // A skipped game (forfeited or not played) is left out of both lists, so the
+    // engine's catch-up can never land on a game that will not be played.
+    for game in schedule
+        .games
+        .values()
+        .filter(|game| game.court == court)
+        .filter(|game| game.skip_reason().is_none())
+    {
         match schedule.get_game_timing(&game.number) {
             Some(timing) => games.push(ScheduledGame {
                 number: game.number.clone(),
@@ -3261,6 +3273,8 @@ impl RefBoxApp {
         // lets it fire on the end-of-game schedule refresh hours later and re-adopt an
         // old game, which would silently undo the finished-court state.
         self.pending_restore_game = None;
+        // A started game ends the hand pick: the game after it is chosen afresh.
+        self.next_game_picked_by_hand = None;
 
         // Fix this game's rosters now. From here until the next kickoff they do
         // not change: a REFRESH mid-game re-pulls the event, but must not move
@@ -3298,6 +3312,12 @@ impl RefBoxApp {
                 };
 
                 let next_game = schedule.next_playable_game_on_court(pool, this_game_start);
+                log_skipped_games(
+                    schedule,
+                    pool,
+                    this_game_start,
+                    next_game.map(|game| game.start_time),
+                );
 
                 let mut tm = self.tm.lock();
                 let next_game_number = if let Some(next_game) = next_game {
@@ -3437,6 +3457,10 @@ impl RefBoxApp {
     fn set_current_event_id(&mut self, new: Option<EventId>) {
         #[cfg(debug_assertions)]
         let new_is_some = new.is_some();
+        // A game picked by hand belongs to the event it was picked from.
+        if self.current_event_id != new {
+            self.next_game_picked_by_hand = None;
+        }
         self.current_event_id = new.clone();
         // why this cannot panic: the guarded data is a plain `Option`
         // and no writer panics while holding the guard; a poisoned
@@ -3902,10 +3926,16 @@ impl RefBoxApp {
                 }
             };
 
+            let picked = edited.game_number.clone();
             self.config.game = new_config;
             self.commit_link_selection(link);
+            // After the commit, which clears the hand pick when the event changes.
+            self.next_game_picked_by_hand = Some(picked);
             return None;
         }
+
+        // The game picked here, if any; recorded once the selection is committed.
+        let mut picked = None;
 
         // Same leak, same fix, as the `new_config` guard above: on a bare
         // remote-to-remote switch the staged game number resolves against the
@@ -3944,6 +3974,7 @@ impl RefBoxApp {
             } else {
                 tm.set_next_game(next_game_info);
             }
+            picked = Some(edited.game_number.clone());
         }
 
         std::mem::drop(tm);
@@ -3973,6 +4004,10 @@ impl RefBoxApp {
         };
 
         self.commit_link_selection(link);
+        // After the commit, which clears the hand pick when the event changes.
+        if picked.is_some() {
+            self.next_game_picked_by_hand = picked;
+        }
 
         None
     }
@@ -4038,6 +4073,7 @@ impl RefBoxApp {
                 // Safety: *FromApply confirmations are only raised while edited_settings is Some; the invariant is enforced by apply_game_options.
                 let edited = self.edited_settings.as_ref().unwrap();
                 let link = LinkSelection::from_edited(edited);
+                let picked = edited.game_number.clone();
                 let mut tm = self.tm.lock();
                 let now = Instant::now();
                 tm.reset_game(now);
@@ -4097,6 +4133,8 @@ impl RefBoxApp {
                 task = self.apply_snapshot(new_snapshot);
                 // Before `persist_config`, which writes the source this sets.
                 self.commit_link_selection(link);
+                // After the commit, which clears the hand pick when the event changes.
+                self.next_game_picked_by_hand = Some(picked);
                 self.persist_config();
                 // Paired with `persist_config` exactly as the live Apply path pairs
                 // them. The note is what a relaunch restores from, so committing the
@@ -4859,6 +4897,7 @@ impl RefBoxApp {
             current_event_id: None,
             current_court: None,
             pending_restore_game: None,
+            next_game_picked_by_hand: None,
             pending_restore_schedule: None,
             last_played: None,
             last_played_start: None,
@@ -8267,9 +8306,11 @@ impl RefBoxApp {
                                         schedule,
                                         restore_num.as_ref(),
                                         tm.next_game_info().as_ref().map(|info| &info.number),
+                                        self.next_game_picked_by_hand.as_ref(),
                                         self.last_played.as_ref(),
                                         self.last_played_start,
                                         self.current_court.as_deref(),
+                                        time::OffsetDateTime::now_utc(),
                                     );
                                     let found = match decision {
                                         NextGameFromSchedule::Game(ref number) => {
@@ -11013,37 +11054,131 @@ enum NextGameFromSchedule {
     Unknown,
 }
 
+/// Log one line for each skipped game (forfeited or not played) on `court` that
+/// starts after `after` and before `until` — every game an automatic next-game
+/// choice stepped past. `None` for `until` means no playable game was found, so
+/// every later skipped game on the court was passed over.
+fn log_skipped_games(
+    schedule: &Schedule,
+    court: &str,
+    after: time::OffsetDateTime,
+    until: Option<time::OffsetDateTime>,
+) {
+    let until = until.unwrap_or(time::PrimitiveDateTime::MAX.assume_utc());
+    for game in schedule.skipped_games_on_court_between(court, after, until) {
+        if let Some(reason) = game.skip_reason() {
+            info!("Skipping game {} on court {court}: {reason:?}", game.number);
+        }
+    }
+}
+
+/// The first playable game on `court` after the skipped game `skipped`, logging
+/// every skipped game passed over on the way, `skipped` itself included.
+fn search_past_skipped_game(
+    schedule: &Schedule,
+    skipped: &uwh_common::uwhportal::schedule::Game,
+    court: Option<&str>,
+) -> NextGameFromSchedule {
+    let Some(court) = court else {
+        return NextGameFromSchedule::Unknown;
+    };
+    if let Some(reason) = skipped.skip_reason() {
+        info!(
+            "Skipping game {} on court {court}: {reason:?}",
+            skipped.number
+        );
+    }
+    let found = schedule.next_playable_game_on_court(court, skipped.start_time);
+    log_skipped_games(
+        schedule,
+        court,
+        skipped.start_time,
+        found.map(|game| game.start_time),
+    );
+    match found {
+        Some(game) => NextGameFromSchedule::Game(game.number.clone()),
+        None => NextGameFromSchedule::CourtFinished,
+    }
+}
+
 /// Decide what a freshly-received schedule means for the upcoming game.
 ///
 /// The refbox never invents a game: every answer here comes from the schedule or
-/// from the operator. In priority order:
+/// from the operator. A game the portal marks skipped (forfeited or not played)
+/// is stepped past by every automatic choice; only a hand pick keeps one. In
+/// priority order:
 ///
-/// 1. A startup restore re-selects the game the operator was on. A fact about
-///    where they were, applied once, to bootstrap the display.
+/// 1. A startup restore re-selects the game the operator was on, unless that game
+///    is in the schedule and skipped: then the first playable game on this court
+///    after it is chosen instead, and none means the court is finished.
 /// 2. The game the engine already holds wins over any search: the operator may
 ///    have picked a game out of order, and a refresh must not silently replace
 ///    that choice with the next game in schedule order.
-/// 3. Otherwise search this court for the first game after the anchor — the game
-///    last played to a recorded result. Nothing after it means the court is
-///    finished, and that answer is the same however many times it is asked,
+///    - A game the operator picked by hand is kept even when it is skipped.
+///    - Otherwise a held game that is in the schedule and skipped is stepped past,
+///      as in rule 1.
+///    - Otherwise (an automatic, playable hold) the held game is kept, unless the
+///      search from the anchor finds a playable game that starts before it and
+///      has not started yet: a forfeit undone on the portal comes back only
+///      before its start.
+/// 3. Otherwise search this court for the first playable game after the anchor —
+///    the game last played to a recorded result. Nothing after it means the court
+///    is finished, and that answer is the same however many times it is asked,
 ///    because nothing is consumed to produce it.
 /// 4. With no anchor there is no safe automatic answer: a court the refbox holds
 ///    no record for is a fresh morning or a replacement box mid-day, and it
 ///    cannot tell them apart. Ask.
+#[allow(clippy::too_many_arguments)]
 fn next_game_from_schedule(
     schedule: &Schedule,
     restore_num: Option<&GameNumber>,
     engine_next: Option<&GameNumber>,
+    picked_by_hand: Option<&GameNumber>,
     last_played: Option<&GameNumber>,
     last_played_start: Option<time::OffsetDateTime>,
     court: Option<&str>,
+    now: time::OffsetDateTime,
 ) -> NextGameFromSchedule {
+    // Prefer the schedule's own copy of the anchor's start time; fall back to the
+    // one written down when it was played, so a game moved off this court since
+    // does not blind the search.
+    let anchor_start = last_played.and_then(|anchor| {
+        schedule
+            .games
+            .get(anchor)
+            .map(|game| game.start_time)
+            .or(last_played_start)
+    });
+
     if let Some(num) = restore_num {
+        if let Some(game) = schedule.games.get(num) {
+            if game.skip_reason().is_some() {
+                return search_past_skipped_game(schedule, game, court);
+            }
+        }
         return NextGameFromSchedule::Game(num.clone());
     }
 
     if let Some(num) = engine_next {
-        return NextGameFromSchedule::Game(num.clone());
+        if picked_by_hand == Some(num) {
+            return NextGameFromSchedule::Game(num.clone());
+        }
+        let Some(held) = schedule.games.get(num) else {
+            return NextGameFromSchedule::Game(num.clone());
+        };
+        if held.skip_reason().is_some() {
+            return search_past_skipped_game(schedule, held, court);
+        }
+        let earlier = match (court, anchor_start) {
+            (Some(court), Some(start)) => schedule
+                .next_playable_game_on_court(court, start)
+                .filter(|game| game.start_time < held.start_time && game.start_time > now),
+            _ => None,
+        };
+        return match earlier {
+            Some(game) => NextGameFromSchedule::Game(game.number.clone()),
+            None => NextGameFromSchedule::Game(num.clone()),
+        };
     }
 
     let Some(court) = court else {
@@ -11054,24 +11189,19 @@ fn next_game_from_schedule(
         return NextGameFromSchedule::NothingScheduled;
     }
 
-    let Some(anchor) = last_played else {
+    if last_played.is_none() {
         return NextGameFromSchedule::NeedsPick;
-    };
-
-    // Prefer the schedule's own copy of the anchor's start time; fall back to the
-    // one written down when it was played, so a game moved off this court since
-    // does not blind the search.
-    let anchor_start = schedule
-        .games
-        .get(anchor)
-        .map(|game| game.start_time)
-        .or(last_played_start);
+    }
 
     match anchor_start {
-        Some(start) => match schedule.next_playable_game_on_court(court, start) {
-            Some(game) => NextGameFromSchedule::Game(game.number.clone()),
-            None => NextGameFromSchedule::CourtFinished,
-        },
+        Some(start) => {
+            let found = schedule.next_playable_game_on_court(court, start);
+            log_skipped_games(schedule, court, start, found.map(|game| game.start_time));
+            match found {
+                Some(game) => NextGameFromSchedule::Game(game.number.clone()),
+                None => NextGameFromSchedule::CourtFinished,
+            }
+        }
         // The anchor is not in this schedule and no start time was remembered for
         // it, so nothing can be judged. Not a guess, and not "finished".
         None => NextGameFromSchedule::Unknown,
@@ -11081,7 +11211,167 @@ fn next_game_from_schedule(
 #[cfg(test)]
 mod refresh_next_game_tests {
     use super::*;
-    use uwh_common::uwhportal::schedule::{Game, GameList, ScheduledTeam};
+    use uwh_common::uwhportal::schedule::{
+        Game, GameList, GameScore, GameScoreSide, ScheduledTeam,
+    };
+
+    /// A fixed "now", before every game in these schedules starts.
+    const NOW: time::OffsetDateTime = time::macros::datetime!(2026-08-05 08:00 UTC);
+
+    /// `game_at`, with the dark team marked as having forfeited.
+    fn forfeited_game_at(number: &str, court: &str, start: time::OffsetDateTime) -> Game {
+        Game {
+            score: Some(GameScore {
+                dark: Some(GameScoreSide {
+                    value: None,
+                    forfeit: true,
+                }),
+                light: None,
+            }),
+            ..game_at(number, court, start)
+        }
+    }
+
+    /// One court holding games 9 (09:00), 11 (10:00) and 13 (11:00); the games
+    /// named in `forfeited` are marked forfeited.
+    fn one_court_schedule(forfeited: &[&str]) -> Schedule {
+        let mut schedule = two_court_schedule();
+        schedule.games.clear();
+        for (number, start) in [
+            ("9", time::macros::datetime!(2026-08-05 09:00 UTC)),
+            ("11", time::macros::datetime!(2026-08-05 10:00 UTC)),
+            ("13", time::macros::datetime!(2026-08-05 11:00 UTC)),
+        ] {
+            let game = if forfeited.contains(&number) {
+                forfeited_game_at(number, "Court 1", start)
+            } else {
+                game_at(number, "Court 1", start)
+            };
+            schedule.games.insert(number.to_string(), game);
+        }
+        schedule
+    }
+
+    fn num(n: &str) -> GameNumber {
+        n.to_string()
+    }
+
+    #[test]
+    fn held_auto_pick_yields_to_forfeit() {
+        let schedule = one_court_schedule(&["11"]);
+        assert_eq!(
+            next_game_from_schedule(
+                &schedule,
+                None,
+                Some(&num("11")),
+                None,
+                Some(&num("9")),
+                None,
+                Some("Court 1"),
+                NOW,
+            ),
+            NextGameFromSchedule::Game(num("13"))
+        );
+    }
+
+    #[test]
+    fn hand_pick_is_kept_even_when_forfeited() {
+        let schedule = one_court_schedule(&["11"]);
+        assert_eq!(
+            next_game_from_schedule(
+                &schedule,
+                None,
+                Some(&num("11")),
+                Some(&num("11")),
+                Some(&num("9")),
+                None,
+                Some("Court 1"),
+                NOW,
+            ),
+            NextGameFromSchedule::Game(num("11"))
+        );
+    }
+
+    #[test]
+    fn all_remaining_forfeited_is_court_finished() {
+        let schedule = one_court_schedule(&["11", "13"]);
+        assert_eq!(
+            next_game_from_schedule(
+                &schedule,
+                None,
+                Some(&num("11")),
+                None,
+                Some(&num("9")),
+                None,
+                Some("Court 1"),
+                NOW,
+            ),
+            NextGameFromSchedule::CourtFinished
+        );
+    }
+
+    #[test]
+    fn unforfeited_game_returns_only_before_its_start() {
+        // The engine moved on to 13 while 11 was forfeited; the portal has since
+        // undone the forfeit. 11 comes back only while it has not started.
+        let schedule = one_court_schedule(&[]);
+        let decide = |now| {
+            next_game_from_schedule(
+                &schedule,
+                None,
+                Some(&num("13")),
+                None,
+                Some(&num("9")),
+                None,
+                Some("Court 1"),
+                now,
+            )
+        };
+        assert_eq!(
+            decide(time::macros::datetime!(2026-08-05 09:30 UTC)),
+            NextGameFromSchedule::Game(num("11"))
+        );
+        assert_eq!(
+            decide(time::macros::datetime!(2026-08-05 10:30 UTC)),
+            NextGameFromSchedule::Game(num("13"))
+        );
+    }
+
+    #[test]
+    fn restored_game_that_is_forfeited_is_skipped() {
+        let schedule = one_court_schedule(&["11"]);
+        assert_eq!(
+            next_game_from_schedule(
+                &schedule,
+                Some(&num("11")),
+                None,
+                None,
+                None,
+                None,
+                Some("Court 1"),
+                NOW,
+            ),
+            NextGameFromSchedule::Game(num("13"))
+        );
+    }
+
+    #[test]
+    fn held_playable_game_is_kept_with_no_earlier_candidate() {
+        let schedule = one_court_schedule(&[]);
+        assert_eq!(
+            next_game_from_schedule(
+                &schedule,
+                None,
+                Some(&num("13")),
+                None,
+                Some(&num("11")),
+                None,
+                Some("Court 1"),
+                NOW,
+            ),
+            NextGameFromSchedule::Game(num("13"))
+        );
+    }
 
     fn game_at(number: &str, court: &str, start: time::OffsetDateTime) -> Game {
         Game {
@@ -11149,7 +11439,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
+                None,
                 Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("12".to_string())
         );
@@ -11165,9 +11457,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 Some(&"12".to_string()),
+                None,
                 Some(&"9".to_string()),
                 None,
                 Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("12".to_string())
         );
@@ -11182,9 +11476,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"9".to_string()),
                 None,
-                Some("Court 1")
+                Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11198,9 +11494,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"11".to_string()),
                 None,
-                Some("Court 1")
+                Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::CourtFinished
         );
@@ -11222,7 +11520,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some("Court 1")
+                None,
+                Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11231,9 +11531,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"11".to_string()),
                 None,
-                Some("Court 1")
+                Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::CourtFinished
         );
@@ -11245,7 +11547,16 @@ mod refresh_next_game_tests {
         // anchor and would have been confidently offered game 9, played hours ago.
         let schedule = two_court_schedule();
         assert_eq!(
-            next_game_from_schedule(&schedule, None, None, None, None, Some("Court 1")),
+            next_game_from_schedule(
+                &schedule,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some("Court 1"),
+                NOW
+            ),
             NextGameFromSchedule::NeedsPick
         );
     }
@@ -11254,7 +11565,16 @@ mod refresh_next_game_tests {
     fn a_court_with_no_games_is_not_a_finished_court() {
         let schedule = two_court_schedule();
         assert_eq!(
-            next_game_from_schedule(&schedule, None, None, None, None, Some("Court 7")),
+            next_game_from_schedule(
+                &schedule,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some("Court 7"),
+                NOW
+            ),
             NextGameFromSchedule::NothingScheduled
         );
     }
@@ -11275,9 +11595,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"11".to_string()),
                 None,
-                Some("Court 1")
+                Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("13".to_string())
         );
@@ -11294,9 +11616,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"absent".to_string()),
                 Some(time::macros::datetime!(2026-08-05 09:00 UTC)),
                 Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11313,9 +11637,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"9".to_string()),
                 Some(time::macros::datetime!(2026-08-05 10:00 UTC)),
                 Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11329,9 +11655,11 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 None,
+                None,
                 Some(&"absent".to_string()),
                 None,
-                Some("Court 1")
+                Some("Court 1"),
+                NOW
             ),
             NextGameFromSchedule::Unknown
         );
@@ -11341,7 +11669,16 @@ mod refresh_next_game_tests {
     fn no_court_selected_is_unknown() {
         let schedule = two_court_schedule();
         assert_eq!(
-            next_game_from_schedule(&schedule, None, None, Some(&"9".to_string()), None, None),
+            next_game_from_schedule(
+                &schedule,
+                None,
+                None,
+                None,
+                Some(&"9".to_string()),
+                None,
+                None,
+                NOW
+            ),
             NextGameFromSchedule::Unknown
         );
     }
@@ -13106,6 +13443,38 @@ mod court_schedule_for_tests {
             "all 40 must come back in ONE collection for the caller to report in one \
              line, not 40 reports from inside the loop"
         );
+    }
+
+    /// A skipped game must never reach the engine's catch-up, whether or not its
+    /// timing rule resolves.
+    #[test]
+    fn court_schedule_leaves_out_skipped_games() {
+        use uwh_common::uwhportal::schedule::{GameScore, GameScoreSide};
+        let forfeited = |game: Game| Game {
+            score: Some(GameScore {
+                dark: None,
+                light: Some(GameScoreSide {
+                    value: None,
+                    forfeit: true,
+                }),
+            }),
+            ..game
+        };
+        let schedule = schedule_of(
+            vec![
+                game_on("1", "Court 1", "RR"),
+                forfeited(game_on("2", "Court 1", "RR")),
+                forfeited(game_on("3", "Court 1", "Missing")),
+                game_on("4", "Court 1", "Missing"),
+            ],
+            vec![rule("RR")],
+        );
+
+        let (for_engine, unresolved) = court_schedule_for(Some(&schedule), Some("Court 1"));
+
+        let for_engine: Vec<&str> = for_engine.iter().map(|g| g.number.as_str()).collect();
+        assert_eq!(for_engine, vec!["1"]);
+        assert_eq!(unresolved, vec!["4".to_string()]);
     }
 
     /// A resolvable game reaches the engine with its own timing rule, and says nothing.

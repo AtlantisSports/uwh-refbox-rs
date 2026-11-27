@@ -716,8 +716,8 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   "Changing the app mode needs a restart. Your custom site stays connected." `mode-switch-custom-site` ·
   Buttons: CANCEL (red), RESTART TO APPLY (blue) · Raised by the App page APPLY when the mode changes
   between Hockey and Rugby, or to or from Beep Test (not between Hockey 6v6 and 3v3). When Beep Test is
-  one side, its portal name is blank, so the message reads "...re-connect to  Portal." (see the
-  possible-bug list in the task report) · CANCEL: Settings, App page. RESTART TO APPLY: restarts the
+  one side, its portal name is blank, so the message reads, for example, "...and you must re-connect
+  to  Portal." with no name · CANCEL: Settings, App page. RESTART TO APPLY: restarts the
   app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3492`
   (`crosses_portal`, `refbox/src/app/view_builders/shared_elements.rs:459`), CANCEL landing
   `refbox/src/app/mod.rs:3939`
@@ -749,11 +749,11 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   `refbox/src/app/view_builders/shared_elements.rs:468`, choices `refbox/src/app/mod.rs:7553`
 - **SCR-CONFIRM-13** · "Restart this game? The score, fouls and penalties will be lost and nothing is
   sent to the Portal." `restart-game-confirm` · Buttons: GO BACK (green), RESTART GAME (red) · Raised by
-  RESTART on the Game Information screen · GO BACK: Game Information. RESTART GAME: Main screen.
-  One exception: if the game source is no longer remote when RESTART GAME is pressed, nothing happens
-  and the page stays · `refbox/src/app/view_builders/confirmation.rs:64`, choices
+  RESTART on the Game Information screen · GO BACK: Game Information. RESTART GAME: Main screen, on
+  every path, including the ones where the restart is not carried out (for example when the game
+  source is no longer remote) · `refbox/src/app/view_builders/confirmation.rs:64`, choices
   `refbox/src/app/mod.rs:7626`, landings `refbox/src/app/mod.rs:2046`, `mod.rs:2059`, `mod.rs:2086`,
-  `mod.rs:2098`, `mod.rs:2112`, exception `refbox/src/app/mod.rs:2044`
+  `mod.rs:2098`, `mod.rs:2112`
 
 ### Power page `[hardware]`
 

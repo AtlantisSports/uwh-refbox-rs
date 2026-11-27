@@ -516,6 +516,10 @@ gi-ref-water-3 = Árbitro de agua 3
 gi-ref-water-referees = Árbitros de agua
 gi-ref-deck-referees = Árbitros de borde
 gi-unknown = ???
+gi-game-forfeited-skipped = Juego { $game } perdido por incomparecencia, omitido
+gi-game-not-played-skipped = Juego { $game } no jugado, omitido
+game-forfeited = INCOMPARECENCIA
+game-not-played = NO JUGADO
 
 shut-down = APAGAR
 restart-pi = REINICIAR PI

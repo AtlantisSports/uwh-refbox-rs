@@ -152,11 +152,24 @@ pub(in super::super) fn build_list_selector_page<'a>(
                 .collect();
             let num_items = list.len();
             let iter = list.into_iter();
-            let transform = |g| {
-                (
-                    game_string_long(g, teams, TEAM_NAME_LEN_LIMIT),
-                    g.number.to_string(),
-                )
+            // A game the portal marks skipped stays pickable; its label says why
+            // the refbox would otherwise pass over it.
+            let transform = |g: &uwh_common::uwhportal::schedule::Game| {
+                let mut label = game_string_long(g, teams, TEAM_NAME_LEN_LIMIT);
+                let mark = match g.skip_reason() {
+                    Some(uwh_common::uwhportal::schedule::SkipReason::Forfeited) => {
+                        Some(fl!("game-forfeited"))
+                    }
+                    Some(uwh_common::uwhportal::schedule::SkipReason::NotPlayed) => {
+                        Some(fl!("game-not-played"))
+                    }
+                    None => None,
+                };
+                if let Some(mark) = mark {
+                    label.push_str(" · ");
+                    label.push_str(&mark);
+                }
+                (label, g.number.to_string())
             };
             let start = list_window_start(index, num_items);
             (num_items, start, make_buttons!(iter, transform, start))

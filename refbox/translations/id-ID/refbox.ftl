@@ -501,6 +501,10 @@ gi-ref-water-3 = Wasit Air 3
 gi-ref-water-referees = Wasit Air
 gi-ref-deck-referees = Wasit Tepi Kolam
 gi-unknown = ???
+gi-game-forfeited-skipped = Pertandingan { $game } menang WO, dilewati
+gi-game-not-played-skipped = Pertandingan { $game } tidak dimainkan, dilewati
+game-forfeited = WO
+game-not-played = TIDAK DIMAINKAN
 
 shut-down = MATIKAN
 restart-pi = MULAI ULANG PI

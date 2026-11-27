@@ -502,6 +502,10 @@ gi-ref-water-3 = Su Hakemi 3
 gi-ref-water-referees = Su Hakemleri
 gi-ref-deck-referees = Kenar Hakemleri
 gi-unknown = ???
+gi-game-forfeited-skipped = Oyun { $game } hükmen, atlandı
+gi-game-not-played-skipped = Oyun { $game } oynanmadı, atlandı
+game-forfeited = HÜKMEN
+game-not-played = OYNANMADI
 
 shut-down = KAPAT
 restart-pi = PI'Yİ YENİDEN BAŞLAT

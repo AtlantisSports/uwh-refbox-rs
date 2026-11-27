@@ -505,6 +505,10 @@ gi-ref-water-3 = Wasserschiedsrichter 3
 gi-ref-water-referees = Wasserschiedsrichter
 gi-ref-deck-referees = Deckschiedsrichter
 gi-unknown = ???
+gi-game-forfeited-skipped = Spiel { $game } kampflos gewertet, übersprungen
+gi-game-not-played-skipped = Spiel { $game } nicht gespielt, übersprungen
+game-forfeited = KAMPFLOS
+game-not-played = NICHT GESPIELT
 
 shut-down = HERUNTERFAHREN
 restart-pi = PI NEU STARTEN

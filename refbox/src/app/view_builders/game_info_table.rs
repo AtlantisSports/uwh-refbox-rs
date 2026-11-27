@@ -7,7 +7,7 @@ use iced::{
 use uwh_common::{
     config::Game as GameConfig,
     game_snapshot::{GamePeriod, GameSnapshot},
-    uwhportal::schedule::{RefereeAssignment, Schedule, TeamList},
+    uwhportal::schedule::{RefereeAssignment, Schedule, SkipReason, TeamList},
 };
 
 const TEAM_NAME_LEN_LIMIT: usize = 40;
@@ -78,6 +78,8 @@ pub(in super::super) enum Row {
         label: String,
         name: String,
     },
+    /// One line of plain text across the whole table: a game the refbox skipped.
+    Note(String),
 }
 
 // Every input fills part of the table (PO ruling 2026-11-26: allowed, as on the main view).
@@ -128,6 +130,17 @@ pub(in super::super) fn game_info_rows(
             uses_remote,
             schedule,
             teams,
+        ));
+    }
+
+    // Between games, name each game on this court that the refbox stepped past
+    // because the portal marks it forfeited or not played, right under the
+    // upcoming game.
+    if between && uses_remote {
+        rows.extend(skipped_game_notes(
+            schedule,
+            last_game.as_ref().map(|(number, _)| number),
+            current_game_num,
         ));
     }
 
@@ -281,6 +294,36 @@ pub(in super::super) fn game_info_rows(
         }
     }
     rows
+}
+
+/// One note per game the portal marks skipped that starts strictly between the
+/// last game and the upcoming one, on the upcoming game's court. Nothing unless
+/// both games are in the schedule: without both start times there is no window.
+fn skipped_game_notes(
+    schedule: Option<&Schedule>,
+    last_game: Option<&GameNumber>,
+    upcoming: &GameNumber,
+) -> Vec<Row> {
+    let (Some(schedule), Some(last_game)) = (schedule, last_game) else {
+        return Vec::new();
+    };
+    let (Some(last), Some(upcoming)) =
+        (schedule.games.get(last_game), schedule.games.get(upcoming))
+    else {
+        return Vec::new();
+    };
+    schedule
+        .skipped_games_on_court_between(&upcoming.court, last.start_time, upcoming.start_time)
+        .into_iter()
+        .filter_map(|game| {
+            let game_number = game.number.clone();
+            let text = match game.skip_reason()? {
+                SkipReason::Forfeited => fl!("gi-game-forfeited-skipped", game = game_number),
+                SkipReason::NotPlayed => fl!("gi-game-not-played-skipped", game = game_number),
+            };
+            Some(Row::Note(text))
+        })
+        .collect()
 }
 
 fn team_timeouts_value(config: &GameConfig) -> String {
@@ -587,6 +630,13 @@ pub(in super::super) fn render_game_info_table(rows: Vec<Row>) -> Element<'stati
                     label_cell(label, LABEL_FP),
                     label_cell(name, VALUE_FP + HALF_FP),
                 ]));
+            }
+            Row::Note(note) => {
+                // One plain text line spanning all four columns.
+                table = table.push(grid_row(vec![label_cell(
+                    note,
+                    LABEL_FP + HALF_FP + VALUE_FP,
+                )]));
             }
         }
     }
@@ -1922,5 +1972,144 @@ mod tests {
         // ...and Rugby still leaves it blank, mid-game, whatever the rule says.
         let rugby = last_right_cell(&rows_for(Mode::Rugby)).expect("cell exists");
         assert_eq!(rugby, SettingCell::blank());
+    }
+
+    // Court 1: game 9 at 09:00 (played), 11 at 10:00 (forfeited), 12 at 11:00 (not
+    // played), 13 at 12:00 (the next playable game). Game 10 at 10:30 is forfeited on
+    // Court 2, so it must never be listed.
+    fn schedule_with_skipped_games() -> Schedule {
+        use uwh_common::uwhportal::schedule::{GameScore, GameScoreSide};
+        let mut schedule = make_schedule_with_referees("9", "Court 1");
+        let template = schedule.games["9"].clone();
+        let at = |number: &str, court: &str, start| uwh_common::uwhportal::schedule::Game {
+            number: number.to_string(),
+            court: court.to_string(),
+            start_time: start,
+            ..template.clone()
+        };
+        let forfeited = GameScore {
+            dark: None,
+            light: Some(GameScoreSide {
+                value: None,
+                forfeit: true,
+            }),
+        };
+        let mut g10 = at(
+            "10",
+            "Court 2",
+            time::macros::datetime!(2026-08-05 10:30 UTC),
+        );
+        g10.score = Some(forfeited.clone());
+        let mut g11 = at(
+            "11",
+            "Court 1",
+            time::macros::datetime!(2026-08-05 10:00 UTC),
+        );
+        g11.score = Some(forfeited);
+        let mut g12 = at(
+            "12",
+            "Court 1",
+            time::macros::datetime!(2026-08-05 11:00 UTC),
+        );
+        g12.not_played = Some("BothTeamsWithdrew".to_string());
+        let g13 = at(
+            "13",
+            "Court 1",
+            time::macros::datetime!(2026-08-05 12:00 UTC),
+        );
+        for game in [g10, g11, g12, g13] {
+            schedule.games.insert(game.number.clone(), game);
+        }
+        schedule
+    }
+
+    fn notes(rows: &[Row]) -> Vec<String> {
+        rows.iter()
+            .filter_map(|r| match r {
+                Row::Note(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn between_games_lists_skipped_games_under_the_upcoming_block() {
+        let schedule = schedule_with_skipped_games();
+        let snapshot = GameSnapshot {
+            current_period: GamePeriod::BetweenGames,
+            game_number: "9".to_string(),
+            next_game_number: "13".to_string(),
+            ..GameSnapshot::default()
+        };
+        let rows = game_info_rows(
+            &snapshot,
+            &cfg_all_on(),
+            Mode::Hockey6V6,
+            cfg_all_on().game_block,
+            true,
+            Some(&schedule),
+            None,
+            Some(("9".to_string(), BlackWhiteBundle { black: 1, white: 2 })),
+        );
+        let current = rows
+            .iter()
+            .position(|r| {
+                matches!(
+                    r,
+                    Row::GameBlock {
+                        role: GameRole::Current,
+                        ..
+                    }
+                )
+            })
+            .expect("the Current block is drawn");
+        assert_eq!(
+            rows[current + 1..current + 3],
+            [
+                Row::Note("Game 11 forfeited, skipped".to_string()),
+                Row::Note("Game 12 not played, skipped".to_string()),
+            ]
+        );
+        // Only those two: game 10 is on another court.
+        assert_eq!(notes(&rows).len(), 2);
+    }
+
+    #[test]
+    fn no_note_during_a_game_or_without_a_last_game() {
+        let schedule = schedule_with_skipped_games();
+        let in_game = GameSnapshot {
+            game_number: "9".to_string(),
+            next_game_number: "13".to_string(),
+            ..in_game_snapshot()
+        };
+        let rows = game_info_rows(
+            &in_game,
+            &cfg_all_on(),
+            Mode::Hockey6V6,
+            cfg_all_on().game_block,
+            true,
+            Some(&schedule),
+            None,
+            Some(("9".to_string(), BlackWhiteBundle { black: 1, white: 2 })),
+        );
+        assert!(notes(&rows).is_empty(), "in game: {:?}", notes(&rows));
+
+        let between = GameSnapshot {
+            current_period: GamePeriod::BetweenGames,
+            game_number: "9".to_string(),
+            next_game_number: "13".to_string(),
+            ..GameSnapshot::default()
+        };
+        let rows = game_info_rows(
+            &between,
+            &cfg_all_on(),
+            Mode::Hockey6V6,
+            cfg_all_on().game_block,
+            true,
+            Some(&schedule),
+            None,
+            None,
+        );
+        assert!(notes(&rows).is_empty(), "no last game: {:?}", notes(&rows));
     }
 }

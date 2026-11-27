@@ -502,6 +502,10 @@ gi-ref-water-3 = 水中審判3
 gi-ref-water-referees = 水中審判
 gi-ref-deck-referees = デッキ審判
 gi-unknown = ???
+gi-game-forfeited-skipped = 試合 { $game } 不戦、スキップ
+gi-game-not-played-skipped = 試合 { $game } 中止、スキップ
+game-forfeited = 不戦
+game-not-played = 中止
 
 shut-down = シャットダウン
 restart-pi = Pi を再起動

@@ -115,7 +115,7 @@ Score Confirmation, the Confirmation page and the Power page.
   game site: the dot is green, yellow or red. The logo is the UWR logo in Rugby, the UWH Portal logo in
   Hockey, and a globe when the site is a custom (third-party) site. Tapping it opens the Portal detail
   page · Shown when the game source is remote and an event is linked, or when the source is MANUAL and
-  game results are still waiting to be sent; hidden otherwise · Portal detail page (group d) ·
+  game results are still waiting to be sent; hidden otherwise · Portal detail page (SCR-PORTALDETAIL) ·
   `refbox/src/app/view_builders/shared_elements.rs:478`, `refbox/src/app/view_builders/shared_elements.rs:977`,
   rule `refbox/src/app/mod.rs:1214`, emblem choice `refbox/src/app/mod.rs:9292`
 - **SCR-BANNER-09** · Play/pause button (a play triangle or a pause icon, no text) · Starts or stops the
@@ -698,11 +698,11 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 - **SCR-CONFIRM-05** · "Invalid code entered. / Please try again." `uwhportal-token-invalid-code`, or
   "The connection is not expecting communication. / Please try again."
   `uwhportal-token-no-pending-link` · Button: OK · Raised when linking to the game site fails with that
-  reply · OK: Portal login page (group d) · `refbox/src/app/view_builders/confirmation.rs:33`, raised
+  reply · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:33`, raised
   `refbox/src/app/mod.rs:8454`, OK `refbox/src/app/mod.rs:7660`
 - **SCR-CONFIRM-06** · "The site sent an access key this refbox cannot use. / Ask the site for the key
   again." `uwhportal-token-unusable-key` · Button: OK · Raised when the site's access key cannot be
-  used · OK: Portal login page (group d) · `refbox/src/app/view_builders/confirmation.rs:40`, raised
+  used · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:40`, raised
   `refbox/src/app/mod.rs:8379`
 - **SCR-CONFIRM-07** · "Switching to manual will clear the loaded schedule and reset the time before the
   next game. A game is in progress." `apply-switch-to-manual` · Buttons: GO BACK TO EDITOR, DISCARD
@@ -728,7 +728,7 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 - **SCR-CONFIRM-10** · "Game results are still waiting to be sent. If you switch now, they will be
   discarded and lost." `results-waiting-switch` · Buttons: GO BACK, SEE QUEUED RESULTS, SWITCH ANYWAY ·
   Raised when a source switch would leave results waiting to be sent · SEE QUEUED RESULTS: Portal detail
-  page (group d). GO BACK: the settings page it came from, with your unsaved changes kept. SWITCH
+  page (SCR-PORTALDETAIL). GO BACK: the settings page it came from, with your unsaved changes kept. SWITCH
   ANYWAY: checks again first; if a game has started, SCR-CONFIRM-09. Otherwise it discards the waiting
   results, then: after a source button tap, Game Options page with the switch made; after an APPLY,
   back to that settings page and the APPLY runs again, which may raise its own confirmation. If the
@@ -821,7 +821,7 @@ CANCEL on Game Options, App Options, User Options and Language. Built by
 
 How you reach it: "GAME OPTIONS" on the Settings main page (SCR-SETTINGS-01); tapping the game
 information table on the Game Information screen (SCR-GAMEINFO-02) opens it directly; also reached
-from the Portal detail page (group d) and on return from its own sub-pages. Built by
+from the Portal detail page (SCR-PORTALDETAIL) and on return from its own sub-pages. Built by
 `refbox/src/app/view_builders/configuration.rs:699`.
 
 The page has two layouts, chosen by the game source held on the page (what MANUAL GAMES shows, which
@@ -913,7 +913,7 @@ Remote layout (a row of source buttons, then three full-width rows):
   for the held event; tapping opens the login page to enter a code. A rejected key (red) also greys
   COURT and GAME · Remote layout. Pressable, and showing a status, only when an event is held;
   otherwise the box is blank and greyed. Tapping during a game opens SCR-CONFIRM-11 instead ·
-  Portal login page (group d), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
+  Portal login page (SCR-PORTALLOGIN), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
   `configuration.rs:908`, `configuration.rs:933`, game check `refbox/src/app/mod.rs:5733`
 - **SCR-GAMEOPTS-17** · "COURT:" `court` with the court name, "None Selected", "Loading..." (the
   event's courts have not arrived), or blank (no event held, or the event is not from the held source)
@@ -1675,7 +1675,233 @@ player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul i
 
 ## Group (d): Portal
 
-_To be written (Portal login, Portal detail, Portal attention action)._
+These three pages deal with the game site: the official Portal (the UWH Portal in Hockey 6v6 and
+3v3, the UWR Portal in Rugby) or a custom (third-party) site. Beep Test has no game site and none of
+them. The Portal-related pieces described elsewhere are not repeated here: the Portal status tile in
+the time banner (SCR-BANNER-08), the Portal confirmation pages (SCR-CONFIRM-04 to -12), and the
+Portal fields on the Game Options page (SCR-GAMEOPTS-13 to -17, -19, -20). How results are queued,
+retried and expired is a Part 2 behaviour (BEH-PORTAL); here each page says only what it shows and
+what its buttons do.
+
+### Portal login page
+
+How you reach it: ACCESS TOKEN on the Game Options page (SCR-GAMEOPTS-16), which is there only when
+the game source is the Portal or a custom site (MANUAL never reaches this page) and is pressable only
+when an event is held. Opening it from there is refused while a game is in progress (anything but
+between games), with SCR-CONFIRM-11 instead. It is also reopened by OK on SCR-CONFIRM-05 and
+SCR-CONFIRM-06 after a failed login; that route does not repeat the game-in-progress check. Built by
+`refbox/src/app/view_builders/keypad_pages/portal_login.rs:8` inside the keypad page
+(`refbox/src/app/view_builders/keypad_pages/mod.rs:165`); opened at `refbox/src/app/mod.rs:5725`, game
+check `refbox/src/app/mod.rs:5733`, reopened `refbox/src/app/mod.rs:7660`. It uses the Keypad panel
+(SCR-KEYPAD) on the left, and shows the time banner and the timeout ribbon like every keypad page.
+
+- **SCR-PORTALLOGIN-01** · "CODE" `portal-login-code` with the code typed so far · The title row of
+  the keypad panel (SCR-KEYPAD-01) on this page. The value starts at "0" and shows the digits as a
+  number. Note: because it is held as a number, a code that begins with 0 loses its leading zeros
+  (typing 0 then 4 shows "4" and sends 4) · Always · — ·
+  `refbox/src/app/message.rs:1107`, value `refbox/src/app/view_builders/keypad_pages/mod.rs:235`,
+  starting value `refbox/src/app/mod.rs:5743`, digit handling `refbox/src/app/mod.rs:5750`
+- **SCR-PORTALLOGIN-02** · Number pad (SCR-KEYPAD-02) · Enters the confirmation code. A digit that
+  would take the code past 999999 (six digits) is ignored · Always shown (this page never shows the
+  player grid) and always pressable · — · `refbox/src/app/view_builders/keypad_pages/mod.rs:284`,
+  maximum `refbox/src/app/message.rs:1094`
+- **SCR-PORTALLOGIN-03** · "Please go to the { UWH or UWR } Portal >> Event Management >> Referee
+  Management, click on the + button to add a new Refbox, and enter this Refbox ID: { Refbox ID } The
+  { UWH or UWR } Portal will then provide a confirmation code for you to enter to the left using the
+  number pad. Press done once you have entered the code" `portal-login-instructions` · Tells the
+  operator how to get a code from the Portal. The portal name is "UWH" in Hockey 6v6 and 3v3 and "UWR"
+  in Rugby · When the game source is the Portal · — ·
+  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:21`, name
+  `refbox/src/app/view_builders/shared_elements.rs:451`
+- **SCR-PORTALLOGIN-04** · "Please provide this Refbox ID to your site: { Refbox ID } Then enter the
+  confirmation code that your site provides using the number pad and press DONE"
+  `custom-login-instructions` · The same, in general words, because the app does not know a custom
+  site's menus · When the game source is a custom site · — ·
+  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:18`
+- **SCR-PORTALLOGIN-05** · The Refbox ID (a number inside the instructions) · Identifies this refbox
+  to the site, which pairs it with the code. It is a random number from 1 to 999999, chosen the first
+  time it is needed and kept in memory only: it changes each time the app starts and each time the
+  game source moves to a different site (the connection to the site is rebuilt) · Always, inside
+  SCR-PORTALLOGIN-03 or -04 · — · `refbox/src/app/mod.rs:5742`,
+  `uwh-common/src/uwhportal/mod.rs:214`, rebuilt `refbox/src/app/mod.rs:2757`
+- **SCR-PORTALLOGIN-06** · "CANCEL" `cancel` (red) · Leaves without sending the code · Always ·
+  Game Options page (SCR-GAMEOPTS) when the settings being edited are still open, which is the
+  normal case; the Portal detail page (SCR-PORTALDETAIL) when they are not (only reachable through
+  SCR-CONFIRM-05 / -06 after the operator has left Settings) ·
+  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:32`, landing
+  `refbox/src/app/mod.rs:7025`
+- **SCR-PORTALLOGIN-07** · "DONE" `done` (green), or "Loading..." `loading` · Sends the code and the
+  Refbox ID to the site for the held event (or, if no settings are being edited, the linked event).
+  The ACCESS TOKEN box on Game Options is set to "Checking..." `access-token-checking` while the
+  answer is awaited. DONE does not check for a game in progress itself. The label reads "Loading..."
+  once the code has been sent, but the page is left in the same step, so in practice the operator
+  never sees it · Always pressable · Leaves at once, like CANCEL: Game Options page (SCR-GAMEOPTS)
+  normally, the Portal detail page (SCR-PORTALDETAIL) when no settings are being edited. When the
+  site answers: (a) the key is accepted: it is saved at once against that site and event, ACCESS
+  TOKEN turns "Connected" (only if the held event is still the one the code was sent for), waiting
+  results are retried straight away, the schedule is fetched again, and the app opens the Game
+  Options page; (b) the code is wrong, or the site was not expecting this refbox: SCR-CONFIRM-05;
+  (c) the site sends a key that is empty or cannot be used: SCR-CONFIRM-06. (d) No answer within 10
+  seconds, or a network failure: nothing is shown on screen (a log line only), and ACCESS TOKEN keeps
+  showing "Checking..." until the Game Options page is opened again, which checks afresh. (e) An
+  answer from a site the refbox has since switched away from is thrown away silently and the screen
+  does not change. Note: on (a) the app always opens the Game Options page, which needs settings
+  being edited; if the operator has left Settings before the answer arrives there are none, and the
+  page's builder would then stop the app (code reading only, not run) ·
+  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:36`, sent
+  `refbox/src/app/mod.rs:6948`, Checking `refbox/src/app/mod.rs:6964`, request
+  `refbox/src/app/mod.rs:2457`, no-answer `refbox/src/app/mod.rs:2481`, timeout
+  `refbox/src/app/mod.rs:92`, answer `refbox/src/app/mod.rs:8318`, stale answer
+  `refbox/src/app/mod.rs:8319`, unusable key `refbox/src/app/mod.rs:8379`, saved
+  `refbox/src/app/mod.rs:8411`, retried `refbox/src/app/mod.rs:8432`, schedule
+  `refbox/src/app/mod.rs:8443`, Game Options `refbox/src/app/mod.rs:8448`, wrong code
+  `refbox/src/app/mod.rs:8454`, re-check on open `refbox/src/app/mod.rs:4429`, builder
+  `refbox/src/app/mod.rs:9405`
+
+### Portal detail page
+
+The "CONNECTION STATUS" page: a list of every game result still waiting to be sent, the last few
+that were sent, and any problem with the connection.
+
+How you reach it: tapping the Portal status tile in the time banner (SCR-BANNER-08) on any screen
+that shows it, this page included; SEE QUEUED RESULTS on SCR-CONFIRM-10; BACK and Retry / Discard
+on the Portal attention page (SCR-PORTALATTN); and, rarely, CANCEL or DONE on the Portal login page
+when no settings are being edited (SCR-PORTALLOGIN-06, -07). It always opens scrolled to the top.
+Built by `refbox/src/app/view_builders/portal_detail.rs:32`; drawn at `refbox/src/app/mod.rs:9463`.
+Shows the short time banner (not locked: tapping it opens Time Edit) but not the timeout ribbon.
+
+- **SCR-PORTALDETAIL-01** · "CONNECTION STATUS" `portal-summary-title` · Page title, above the list ·
+  Always · — · `refbox/src/app/view_builders/portal_detail.rs:46`
+- **SCR-PORTALDETAIL-02** · The list: three rows visible at a time, in this fixed order: the
+  connection-unavailable row (-03), the access-token row (-04), score errors (-05) oldest first,
+  scores not sent (-06) oldest first, stats not sent (-07) oldest first, then recent successes (-08)
+  newest first. Unused slots are blank grey bars. The list updates by itself while the page is open,
+  as results are sent or age · Always. With nothing waiting, no problem and nothing sent since the
+  app started, all three slots are blank · — ·
+  `refbox/src/app/view_builders/portal_detail.rs:70`, blank slots `portal_detail.rs:78`, order
+  `refbox/src/portal_manager/mod.rs:1338`
+- **SCR-PORTALDETAIL-03** · "Connection unavailable — results will not upload"
+  `portal-row-startup-failed` (red, cannot be tapped) · Says the Portal part of the app could not
+  start when the app launched (no connection to the site could be set up, or neither the settings
+  folder nor the temporary folder could be written), so nothing can be sent until the app is
+  restarted. While it shows, no row on the page responds to a tap except the access-token row, and
+  RETRY ALL is greyed · When the Portal part failed to start · — ·
+  `refbox/src/app/view_builders/portal_detail.rs:137`, set `refbox/src/app/mod.rs:4679`,
+  `refbox/src/app/mod.rs:4714`, taps ignored `refbox/src/app/mod.rs:6034`
+- **SCR-PORTALDETAIL-04** · "Access token expired — tap to re-login" `portal-row-token-expired` (red
+  button) · Says the site refused the refbox's access key the last time it was checked. Tapping opens
+  Game Options, where ACCESS TOKEN leads to the login page · When the latest key check reached the
+  site and the key was refused. Cleared by a successful login or a later check that passes. A check
+  that cannot reach the site does not show this row · Game Options page (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/portal_detail.rs:143`, set `refbox/src/portal_manager/mod.rs:1177`,
+  unreachable `refbox/src/portal_manager/mod.rs:1192`, cleared `refbox/src/portal_manager/mod.rs:1201`
+- **SCR-PORTALDETAIL-05** · "Game { game number } Score send error, tap to fix" `portal-row-stuck`
+  (red button) · A game whose score has not been accepted and has been waiting 30 minutes or more.
+  Tapping opens the attention page for that game · Score not accepted, waiting 30 minutes or more
+  (counted from when the game was queued, or from the last Retry / RETRY ALL). The tap does nothing
+  while SCR-PORTALDETAIL-03 shows · Portal attention page (SCR-PORTALATTN) ·
+  `refbox/src/app/view_builders/portal_detail.rs:150`, 30-minute rule
+  `refbox/src/portal_manager/mod.rs:513`, tap `refbox/src/app/mod.rs:6033`, outcome
+  `refbox/src/app/mod.rs:1237`
+- **SCR-PORTALDETAIL-06** · "Game { game number } Score not sent, tap to retry" `portal-row-pending`
+  followed by "(attempt { count })" `portal-row-attempt-suffix` (yellow button) · A game whose score
+  has not been accepted yet, still inside its first 30 minutes, and which the app is retrying by
+  itself; the count is how many tries have been made. Tapping asks for another try straight away and
+  stays on this page · Score not accepted, waiting under 30 minutes. The tap does nothing while
+  SCR-PORTALDETAIL-03 shows · — · `refbox/src/app/view_builders/portal_detail.rs:162`, suffix
+  `portal_detail.rs:174`, retry now `refbox/src/app/mod.rs:6060`,
+  `refbox/src/portal_manager/mod.rs:1126`
+- **SCR-PORTALDETAIL-07** · "Game { game number } Stats not sent, tap to fix"
+  `portal-row-stats-pending` (yellow button) · A game whose score was accepted but whose game stats
+  (goals, penalties) were not. It never turns red and has no attempt count. Tapping opens the
+  attention page for that game · Score accepted, stats outstanding. The tap does nothing while
+  SCR-PORTALDETAIL-03 shows · Portal attention page (SCR-PORTALATTN) ·
+  `refbox/src/app/view_builders/portal_detail.rs:184`, never red
+  `refbox/src/portal_manager/mod.rs:518`
+- **SCR-PORTALDETAIL-08** · "Game { game number } · Submitted { minutes } min ago"
+  `portal-row-recent` (green, cannot be tapped) · A game result that was sent. The minutes are whole
+  minutes, rounded down · The last 5 results sent since the app started; the list is held in memory
+  only and is empty after a restart · — · `refbox/src/app/view_builders/portal_detail.rs:194`, cap
+  `refbox/src/portal_manager/mod.rs:21`, minutes `refbox/src/portal_manager/mod.rs:1380`
+- **SCR-PORTALDETAIL-09** · Scroll arrows (up and down, no text) down the right of the list · Move the
+  list one row at a time · Shown always; pressable only when there are more than three rows, up when
+  not at the top and down when not at the bottom · — ·
+  `refbox/src/app/view_builders/portal_detail.rs:86`, rule
+  `refbox/src/app/view_builders/shared_elements.rs:73`, handler `refbox/src/app/mod.rs:5414`
+- **SCR-PORTALDETAIL-10** · "BACK" `back` (red, bottom left) · Closes the page · Always · Where the
+  page was first opened from: the Settings page that raised SCR-CONFIRM-10, when it was reached by
+  SEE QUEUED RESULTS (the settings being edited are kept, including when the operator went on to the
+  attention page and back, or tapped the status tile meanwhile); otherwise the Main screen, whatever
+  screen the status tile was tapped on ·
+  `refbox/src/app/view_builders/portal_detail.rs:97`, handler `refbox/src/app/mod.rs:5975`, target
+  `refbox/src/app/mod.rs:989`, remembered on open `refbox/src/app/mod.rs:1006`
+- **SCR-PORTALDETAIL-11** · "RETRY ALL" `portal-retry-all` (blue, bottom right) · Asks for every
+  waiting result to be sent again on the next try: red rows go back to yellow with the attempt count
+  at 0 and their 30-minute count restarted, and each stats-not-sent game gets one stats try. It is a
+  plain resend, not the overwrite that the attention page's Retry does. Stays on this page ·
+  Pressable only when the list has at least one red or yellow game row (-05, -06 or -07) and the
+  Portal part started (no SCR-PORTALDETAIL-03); greyed otherwise · — ·
+  `refbox/src/app/view_builders/portal_detail.rs:103`, rule `portal_detail.rs:63`, handler
+  `refbox/src/app/mod.rs:6082`, effect `refbox/src/portal_manager/mod.rs:1077`
+
+### Portal attention page
+
+The page for one game result that needs a decision: retry it or discard it.
+
+How you reach it: tapping a red "Score send error" row (SCR-PORTALDETAIL-05) or a yellow "Stats not
+sent" row (SCR-PORTALDETAIL-07) on the Portal detail page. It opens with the discard not yet armed.
+Built by `refbox/src/app/view_builders/portal_attention_action.rs:33`; drawn at
+`refbox/src/app/mod.rs:9470`; opened `refbox/src/app/mod.rs:6052`. Shows the short time banner (not
+locked) but not the timeout ribbon. Tapping the status tile in the banner goes to the Portal detail
+page.
+
+- **SCR-PORTALATTN-01** · "Game { game number } submission error" `portal-page-title-attention` ·
+  Page title, naming the game · Always · — ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:52`
+- **SCR-PORTALATTN-02** · "The game result has not been accepted" `portal-page-attention-info`, or
+  "The score was accepted. Only the game stats (goals, penalties) were not sent."
+  `portal-page-attention-stats-info` · First line of the grey note: what went wrong · The second
+  wording when the game's score was accepted and only its stats are outstanding (a "Stats not sent"
+  game); the first otherwise. The same test decides what Retry does · — ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:57`, test
+  `refbox/src/portal_manager/mod.rs:976`
+- **SCR-PORTALATTN-03** · "Stored game result: Light { white score } - Dark { black score }"
+  `portal-page-attention-score` · Second line: the score the refbox holds for the game, White as
+  "Light" and Black as "Dark" · Always · — ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:66`
+- **SCR-PORTALATTN-04** · "You can Retry if connection is verified, or discard to clear the error"
+  `portal-page-attention-remediation` · Third line: the two choices · Always · — ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:72`
+- **SCR-PORTALATTN-05** · "BACK" `back` (red, left) · Leaves without changing anything · Always ·
+  Portal detail page (SCR-PORTALDETAIL), scrolled to the top ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:102`, handler
+  `refbox/src/app/mod.rs:5980`
+- **SCR-PORTALATTN-06** · "Discard this game result" `portal-action-discard` (yellow, middle), then
+  "TAP AGAIN TO CONFIRM DISCARD" `portal-action-discard-confirm` (red) · Removes the game result from
+  the waiting list without sending it; whatever the site already holds for that game stands. The
+  first tap only arms it: the button turns red and changes its label, and the page stays. A second
+  tap carries out the discard. It stays armed until that second tap or until the page is left;
+  reopening the page starts it unarmed again. If the removal cannot be saved, the result is kept
+  (the row stays on the list) and only a log line says so · Always pressable. The red label shows
+  once armed · First tap: stays on this page. Second tap: Portal detail page (SCR-PORTALDETAIL),
+  scrolled to the top, whether or not the discard succeeded ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:84`, handler
+  `refbox/src/app/mod.rs:6088`, save failure `refbox/src/portal_manager/mod.rs:1143`
+- **SCR-PORTALATTN-07** · "Retry this / game result" `portal-action-force-submit` (green, right) ·
+  For a score not accepted: sends the score again marked to overwrite what the site holds for the
+  game, at once, with the attempt count at 0 and the 30-minute count restarted (so the row goes back
+  to yellow). For a "Stats not sent" game: one more try at sending the stats only; the score is not
+  sent again · Always pressable · Portal detail page (SCR-PORTALDETAIL), scrolled to the top ·
+  `refbox/src/app/view_builders/portal_attention_action.rs:98`, handler
+  `refbox/src/app/mod.rs:6067`, choice `refbox/src/app/mod.rs:1255`, overwrite
+  `refbox/src/portal_manager/mod.rs:1043`, stats `refbox/src/portal_manager/mod.rs:967`
+- **SCR-PORTALATTN-08** · The Portal detail page drawn in place of this page · If the game result
+  leaves the waiting list while the page is open (it was sent in the background, or it was removed),
+  the page is replaced by the Portal detail list, scrolled to the top. Its rows, BACK and RETRY ALL
+  work as on the detail page. Note: the app still counts itself as on the attention page, and the
+  scroll arrows' handler does not allow for that, so with more than three rows a tap on a scroll
+  arrow here would stop the app (code reading only, not run) · When the game is no longer waiting ·
+  — · `refbox/src/app/mod.rs:9487`, scroll handler `refbox/src/app/mod.rs:5424`
 
 ## Group (e): Beep Test
 

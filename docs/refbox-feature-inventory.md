@@ -136,8 +136,10 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
 - **SCR-RIBBON-01** · "BLACK / TIMEOUT" `dark-timeout-line-1` + `dark-timeout-line-2` (and the White
   mirror "WHITE / TIMEOUT" `light-timeout-line-1` + `light-timeout-line-2`) · Starts a team timeout for
   that team · No timeout running. Enabled only in the first or second half, while the team has
-  timeouts left; greyed otherwise (overtime, sudden death and breaks included) · — ·
-  `refbox/src/app/view_builders/shared_elements.rs:250`, rule
+  timeouts left; greyed otherwise (overtime, sudden death and breaks included). During a referee
+  timeout or a penalty shot both team buttons keep this label and are greyed · — ·
+  `refbox/src/app/view_builders/shared_elements.rs:250`, during a referee timeout or penalty shot
+  `shared_elements.rs:290`, `shared_elements.rs:365`, rule
   `refbox/src/tournament_manager/mod.rs:1005`
 - **SCR-RIBBON-02** · Hold to give back a used timeout: the greyed "BLACK / TIMEOUT" button; while held
   it turns red "HOLD TO / RESTORE" `revive-hold-line-1` + `revive-hold-line-2`, then after 3 seconds
@@ -193,7 +195,7 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
 ### Main screen
 
 How you reach it: it is the screen the app opens on in Hockey 6v6, Hockey 3v3 and Rugby (Beep Test has
-its own screen, group e). Most screens return to it when closed. It has no title. Built by
+its own screen, SCR-BEEPTEST). Most screens return to it when closed. It has no title. Built by
 `refbox/src/app/view_builders/main_view.rs:34`; called from `refbox/src/app/mod.rs:9310`.
 
 Layout: a Black column on the left, a centre column, a White column on the right, the time banner (tall
@@ -777,7 +779,7 @@ visibility `refbox/src/app/mod.rs:4520`. Shows the time banner (locked) and no t
 ## Group (b): Settings
 
 These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
-in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (group e) and normally never
+in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (SCR-BEEPSETTINGS) and normally never
 shows these pages (`refbox/src/app/mod.rs:6796`); the one exception is after the startup rollback
 notice, whose BACK leaves a Beep Test refbox on the game screens (SCR-UPDATES-06). Every page in this group shows the time banner (short version,
 not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
@@ -1930,7 +1932,252 @@ when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
 
 ## Group (e): Beep Test
 
-_To be written (Beep Test screen and Beep Test settings)._
+Beep Test is the app mode for running a referee or player fitness test: timed laps grouped into
+levels; in the standard schedules each level's laps are shorter than the last level's. The app is
+put into this mode with APP MODE on App Options (SCR-APPOPTS-01, then a restart) and opens on the
+Beep Test screen whenever it starts in this mode (`refbox/src/app/mod.rs:4725`). The game screens and their settings (groups a to d) are not used
+in this mode; the one exception is the startup rollback notice described at SCR-UPDATES-06.
+
+None of the Beep Test screens draws the time banner or the timeout ribbon (the Beep Test builders do
+not build a banner; ribbon left out at `refbox/src/app/mod.rs:9625`, `refbox/src/app/mod.rs:9630`).
+The test keeps running while the Beep Test settings pages are open: the app's 10-times-a-second
+Beep Test tick runs whatever screen is shown (`refbox/src/app/mod.rs:9675`). The rules that drive the
+test itself (lap timing, the whistle and buzzer, the end of the schedule) belong to Part 2; this part
+describes only what each screen shows and does.
+
+"The test has run" below means START has been pressed since the app started, since the last RESET, or
+since the schedule last finished (`refbox/src/app/mod.rs:8670`, cleared at
+`refbox/src/app/mod.rs:2251`).
+
+### Beep Test screen
+
+How you reach it: the screen the app opens on in Beep Test mode (`refbox/src/app/mod.rs:4725`); also
+BACK on the Beep Test settings page (SCR-BEEPSETTINGS-07). Built by
+`refbox/src/app/view_builders/beep_test.rs:45`; called from `refbox/src/app/mod.rs:9498`. It has no
+title. Layout: three readout tiles across the top, the levels table below them, and three buttons
+along the bottom.
+
+- **SCR-BEEPTEST-01** · First tile: "START IN" `beep-test-top-start-in-label` or "TIME"
+  `beep-test-top-time-label`, with a time as m:ss · Shows the time left in the current lap, counting
+  down. Before START it shows the length of the count-in before the first lap (10 seconds unless the
+  settings file says otherwise); during the count-in it counts that down. Not pressable · Always.
+  Reads START IN before START and during the count-in (level 0), TIME from the first lap on · — ·
+  `refbox/src/app/view_builders/beep_test.rs:78`, `beep_test.rs:84`, count-in length
+  `refbox/src/beep_test/snapshot.rs:55`, idle clock `refbox/src/beep_test/cadence.rs:203`
+- **SCR-BEEPTEST-02** · Second tile: "LEVEL" `beep-test-top-level-label` with a number · Shows the
+  level being run. 0 before START and during the count-in, then 1, 2 and so on. Not pressable · Always
+  · — · `refbox/src/app/view_builders/beep_test.rs:69`, `beep_test.rs:85`
+- **SCR-BEEPTEST-03** · Third tile: "LAP" `beep-test-top-lap-label` with a number · Shows the lap
+  being run, counted across the whole test, not restarting at each level: 0 before START and during
+  the count-in, 1 for the first lap of level 1, and so on. Not pressable · Always · — ·
+  `refbox/src/app/view_builders/beep_test.rs:73`, `beep_test.rs:86`, count
+  `refbox/src/beep_test/cadence.rs:314`
+- **SCR-BEEPTEST-04** · Levels table (numbers only, no text): one column per level, up to 10, left to
+  right. The column heading is the level number; under it one cell per lap in that level, each showing
+  the lap time in seconds. Headings are green for a level still to come, yellow for the level being
+  run, and grey for a finished level. Cells are grey for laps already run (all of a finished level's,
+  and the earlier laps of the current level), blue for the lap being run (also while paused), and
+  light grey otherwise · Shows the schedule and where the test is in it. Not pressable · Always. Before
+  START and during the count-in every heading is green and no cell is marked · — ·
+  `refbox/src/app/view_builders/beep_test.rs:210`, colours `beep_test.rs:347`, `beep_test.rs:381`,
+  marking `beep_test.rs:257`, count-in `beep_test.rs:332`
+- **SCR-BEEPTEST-05** · "RESET" `beep-test-reset` (red, or grey when not pressable) · Stops the test
+  and puts the screen back to its starting state: START IN with the count-in time, LEVEL 0, LAP 0, no
+  marking in the table, and START on the right-hand button. The same happens by itself when the last
+  lap of the last level ends · Pressable only when the test has run and is paused; greyed before
+  START and while the test is running · — · `refbox/src/app/view_builders/beep_test.rs:124`, handler
+  `refbox/src/app/mod.rs:8692`, reset `refbox/src/app/mod.rs:2251`, at the end
+  `refbox/src/app/mod.rs:8713`
+- **SCR-BEEPTEST-06** · "SETTINGS" `settings` (light grey) · Opens the Beep Test settings · Always,
+  also while the test is running (it keeps running) · Beep Test settings page (SCR-BEEPSETTINGS) ·
+  `refbox/src/app/view_builders/beep_test.rs:132`, handler `refbox/src/app/mod.rs:8765`
+- **SCR-BEEPTEST-07** · Start button, one of: "START" `beep-test-start` (green), "PAUSE"
+  `beep-test-pause` (yellow), "RESUME" `beep-test-resume` (blue) · START begins the count-in and then
+  the first lap. PAUSE stops the clock where it is. RESUME carries on from where it was paused, without
+  starting the lap again · START when the test has not run; PAUSE while the test is running; RESUME
+  while it is paused · — · `refbox/src/app/view_builders/beep_test.rs:108`, handlers
+  `refbox/src/app/mod.rs:8661`, `refbox/src/app/mod.rs:8684`
+
+### Beep Test settings page
+
+How you reach it: SETTINGS on the Beep Test screen (SCR-BEEPTEST-06); also the way back from its own
+sub-pages. Built by `refbox/src/app/view_builders/beep_test_settings.rs:46`; opened at
+`refbox/src/app/mod.rs:8765`. It has no title. Opening it holds a working copy of the settings, as
+the game settings do; only the APP MODE choice on this page is held (the other settings it reaches
+are held and saved by their own pages). Nothing in group (b) other than what this page reaches is
+available in Beep Test mode; in particular there is no Updates page, MANAGE REMOTES, ALARM BUTTON or
+player display brightness here.
+
+- **SCR-BEEPSETTINGS-01** · "APP MODE" `app-mode` with "HOCKEY6V6" `hockey6v6`, "HOCKEY3V3"
+  `hockey3v3`, "RUGBY" `rugby` or "BEEP TEST" `beep-test` · Chooses the mode to change to; each tap
+  moves to the next in that order, wrapping round. It opens on BEEP TEST. The choice is only held: it
+  takes effect through RESTART TO APPLY (SCR-BEEPSETTINGS-08). Note: opening SOUND SETTINGS, EDIT
+  LEVELS or LANGUAGE replaces the working copy with a fresh one, so a mode chosen here and not yet
+  applied is lost on the way back (it reads BEEP TEST again and RESTART TO APPLY is gone) · Pressable
+  only when the test has not run; greyed (still showing the held mode) otherwise · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:65`, handler `refbox/src/app/mod.rs:7409`, order
+  `refbox/src/app/view_builders/configuration.rs:254`, names `refbox/src/config.rs:735`, fresh copies `refbox/src/app/mod.rs:8819`, `refbox/src/app/mod.rs:8911`,
+  `refbox/src/app/mod.rs:9012`
+- **SCR-BEEPSETTINGS-02** · "EDIT LEVELS" `beep-test-edit-levels` · Opens the schedule editor ·
+  Pressable only when the test has not run; greyed otherwise · Edit Levels page (SCR-BEEPLEVELS) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:57`, handler `refbox/src/app/mod.rs:9012`
+- **SCR-BEEPSETTINGS-03** · "SOUND SETTINGS" `sound-settings` · Opens the sound settings · Always, also
+  while the test is running · Beep Test sound page (SCR-BEEPSOUND) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:53`, handler `refbox/src/app/mod.rs:8911`
+- **SCR-BEEPSETTINGS-04** · "DISPLAY LAYOUT" `front-display-layout` with "DEFAULT" `layout-default`,
+  "CLASSIC" `layout-classic`, "BIG TIME" `layout-big-time`, "CORNERS" `layout-corners` or "SCORES ONLY"
+  `layout-scores-only` · Chooses the layout of the player display windows; each tap moves to the next
+  in that order and changes the display windows at once. It is not saved: the app starts on DEFAULT
+  every time · Pressable only when no LED panel is connected and the test has not run. With an LED
+  panel it reads DEFAULT and is greyed `[hardware]`; after the test has run it is greyed but still
+  shows the layout chosen · — · `refbox/src/app/view_builders/beep_test_settings.rs:94`, panel rule
+  `refbox/src/sim_frame.rs:56`, handler `refbox/src/app/mod.rs:8751`, start value
+  `refbox/src/app/mod.rs:4788`
+- **SCR-BEEPSETTINGS-05** · "LANGUAGE" `language` · Opens the language picker · Pressable only when the
+  test has not run; greyed otherwise · Beep Test language page (SCR-BEEPLANG) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:76`, handler `refbox/src/app/mod.rs:8819`
+- **SCR-BEEPSETTINGS-06** · Layout preview (a picture, no text) · Shows how the player display looks
+  in the layout DISPLAY LAYOUT shows · Always · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:106`, pictures `beep_test_settings.rs:982`
+- **SCR-BEEPSETTINGS-07** · "BACK" `back` (red) · Leaves settings and drops a held APP MODE choice ·
+  Always (it never reads CANCEL) · Beep Test screen (SCR-BEEPTEST) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:137`, handler `refbox/src/app/mod.rs:8811`
+- **SCR-BEEPSETTINGS-08** · "RESTART TO APPLY" `restart-to-apply` (blue, bottom right) · Saves the new
+  mode and restarts the app in it, at once, with no confirmation page. It also unlinks the linked
+  event, and when the game source is the Portal it discards any game results still waiting to be sent
+  · Shown only when the mode held on APP MODE differs from the mode in use and the test has not run;
+  otherwise the slot is empty · — (the app restarts) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9196`,
+  discard `refbox/src/app/mod.rs:9221`
+
+### Beep Test sound page
+
+How you reach it: SOUND SETTINGS on the Beep Test settings page (SCR-BEEPSETTINGS-03); also on return
+from the Beep Test buzzer page. Built by `refbox/src/app/view_builders/beep_test_settings.rs:196`;
+opened at `refbox/src/app/mod.rs:8911`. It is a smaller Sound Options page (SCR-SOUNDOPTS): six of its
+settings, in two rows of three, with the same meaning and the same saved values. "Sound on" below
+means SOUND ENABLED is YES on the page. Not on this page: MANAGE REMOTES, ALARM BUTTON, AUTO SOUND
+START PLAY, AUTO SOUND STOP PLAY and REFRESH OUTPUT. Note: the buzzer at the end of each lap sounds
+only when AUTO SOUND START PLAY is on (`refbox/src/app/mod.rs:2229`), and that setting cannot be seen
+or changed in Beep Test mode.
+
+- **SCR-BEEPSOUND-01** · "SOUND ENABLED:" `sound-enabled` with YES / NO · As SCR-SOUNDOPTS-01 · Always ·
+  — · `refbox/src/app/view_builders/beep_test_settings.rs:205`
+- **SCR-BEEPSOUND-02** · "ABOVE WATER VOLUME:" `above-water-volume` with OFF / LOW / MEDIUM / HIGH /
+  MAX · As SCR-SOUNDOPTS-05 · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:215`
+- **SCR-BEEPSOUND-03** · "WHISTLE ENABLED:" `whistle-enabled` with YES / NO · Whether the whistle plays
+  (SCR-SOUNDOPTS-04); in Beep Test it is the whistle before the end of each lap · Greyed unless sound
+  is on · — · `refbox/src/app/view_builders/beep_test_settings.rs:227`, when
+  `refbox/src/app/mod.rs:2233`
+- **SCR-BEEPSOUND-04** · "BUZZER SOUND:" `buzzer-sound` with the sound's name in capitals (as
+  SCR-SOUNDOPTS-02) · Opens the buzzer picker · Greyed unless sound is on · Beep Test buzzer page
+  (SCR-BEEPBUZZER) · `refbox/src/app/view_builders/beep_test_settings.rs:241`, handler
+  `refbox/src/app/mod.rs:8974`
+- **SCR-BEEPSOUND-05** · "UNDERWATER VOLUME:" `underwater-volume` with OFF / LOW / MEDIUM / HIGH / MAX ·
+  As SCR-SOUNDOPTS-08 · Greyed unless sound is on · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:255`
+- **SCR-BEEPSOUND-06** · "WHISTLE VOLUME:" `whistle-volume` with OFF / LOW / MEDIUM / HIGH / MAX · As
+  SCR-SOUNDOPTS-07 · Greyed unless sound is on and WHISTLE ENABLED is YES · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:267`
+- **SCR-BEEPSOUND-07** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the page's held changes,
+  a buzzer chosen on the buzzer page included · Always pressable. Reads CANCEL once any sound setting
+  on the page differs from the saved settings · Beep Test settings page (SCR-BEEPSETTINGS) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:1014`, handler `refbox/src/app/mod.rs:8969`
+- **SCR-BEEPSOUND-08** · "APPLY" `apply` (green) · Saves all the sound settings on the page, the
+  buzzer sound included, and puts them into use · Greyed until something differs from the saved
+  settings · Beep Test settings page (SCR-BEEPSETTINGS) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:1019`, handler `refbox/src/app/mod.rs:8958`
+
+### Beep Test buzzer page
+
+How you reach it: BUZZER SOUND on the Beep Test sound page (SCR-BEEPSOUND-04), when sound is on. Built
+by `refbox/src/app/view_builders/beep_test_settings.rs:844`. It looks like the Buzzer Sound page
+(SCR-BUZZER) but its APPLY does not save.
+
+- **SCR-BEEPBUZZER-01** · Twelve sound buttons in three rows of four, named as in SCR-SOUNDOPTS-02
+  (fixed names) · Tap to choose a sound; the chosen one is blue · Always · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:854`, grid
+  `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:8982`
+- **SCR-BEEPBUZZER-02** · "CANCEL" `cancel` (red) · Returns and sets the held buzzer back to the saved
+  one. Note: this also drops a buzzer chosen on an earlier visit to this page and not yet saved on the
+  sound page · Always (does not change to BACK) · Beep Test sound page (SCR-BEEPSOUND) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:867`, handler `refbox/src/app/mod.rs:9003`
+- **SCR-BEEPBUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound, as SCR-BUZZER-03 · Always · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:871`, handler `refbox/src/app/mod.rs:8989`
+- **SCR-BEEPBUZZER-04** · "APPLY" `apply` (green) · Returns to the sound page with the chosen sound
+  held there; it is saved only by that page's APPLY (SCR-BEEPSOUND-08), unlike SCR-BUZZER-04 ·
+  Greyed until the choice differs from the saved buzzer sound · Beep Test sound page (SCR-BEEPSOUND)
+  · `refbox/src/app/view_builders/beep_test_settings.rs:875`, handler `refbox/src/app/mod.rs:8996`
+
+### Edit Levels page
+
+How you reach it: EDIT LEVELS on the Beep Test settings page (SCR-BEEPSETTINGS-02), only before the
+test has run. Built by `refbox/src/app/view_builders/beep_test_settings.rs:399`; opened at
+`refbox/src/app/mod.rs:9012`. It opens with the saved schedule and level 1 chosen. Every change on
+the page is held until APPLY. Left: the levels table with LEVEL, TIME and COUNT rows under it. Right:
+the court-length presets. The schedule as delivered is REF 25M (`refbox/src/config.rs:348`).
+
+- **SCR-BEEPLEVELS-01** · Levels table, as SCR-BEEPTEST-04 but pressable: one column per level (up to
+  10), heading = level number, one cell per lap showing the lap time in seconds. Headings are green,
+  the chosen level's yellow; cells are light grey, the chosen level's blue. Room is kept for five laps
+  per level; a level given more laps in the settings file shows only five · Tap any heading or cell to
+  choose that level for the rows below · Always · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:574`, colours `beep_test_settings.rs:649`,
+  `beep_test_settings.rs:678`, handler `refbox/src/app/mod.rs:9059`
+- **SCR-BEEPLEVELS-02** · "LEVEL" `beep-test-top-level-label` with the chosen level's number, then "-"
+  and "+" (blue, or grey when not pressable; fixed symbols) · "-" deletes the chosen level; the level
+  before it is then chosen (or, when the first level was deleted, the new first level). "+" copies
+  the chosen level, puts the copy right after it and chooses the copy, so the number goes up although
+  a level has been added, not moved to · "-" greyed when only one level is left; "+" greyed at 10
+  levels · — · `refbox/src/app/view_builders/beep_test_settings.rs:798`, handlers
+  `refbox/src/app/mod.rs:9140`, `refbox/src/app/mod.rs:9121`
+- **SCR-BEEPLEVELS-03** · "TIME" `beep-test-edit-time` with the chosen level's lap time in seconds,
+  then "-" and "+" · Each tap takes one second off or adds one, for every lap in that level · "-" greyed
+  at 1 second; "+" always pressable · — · `refbox/src/app/view_builders/beep_test_settings.rs:804`,
+  handlers `refbox/src/app/mod.rs:9095`, `refbox/src/app/mod.rs:9108`
+- **SCR-BEEPLEVELS-04** · "COUNT" `beep-test-edit-count` with the chosen level's number of laps, then
+  "-" and "+" · Each tap removes or adds one lap · "-" greyed at 1 lap; "+" greyed at 5 laps · — ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:814`, handlers `refbox/src/app/mod.rs:9069`,
+  `refbox/src/app/mod.rs:9082`
+- **SCR-BEEPLEVELS-05** · "PRESET" `beep-test-preset-heading` (heading, not pressable) over ten buttons
+  in five rows, longest pool first: "REF 25M" and "25M", "REF 23M" and "23M", "REF 25YD" and "25YD",
+  "REF 22M" and "22M", "REF 21M" and "21M" ("REF" is `beep-test-preset-ref`; the pool lengths are
+  fixed text) · Replaces the whole held schedule with the standard one for that pool length and
+  chooses level 1. The REF buttons give the shorter 26-lap referee schedule, the others the full
+  37-lap schedule. The button whose schedule matches the held schedule is blue; after any hand edit
+  none is · Always · — · `refbox/src/app/view_builders/beep_test_settings.rs:494`, order
+  `beep_test_settings.rs:472`, handler `refbox/src/app/mod.rs:9152`, schedules
+  `refbox/src/config.rs:322`
+- **SCR-BEEPLEVELS-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the held changes ·
+  Always pressable. Reads CANCEL once the held schedule differs from the saved one · Beep Test
+  settings page (SCR-BEEPSETTINGS) · `refbox/src/app/view_builders/beep_test_settings.rs:1014`,
+  handler `refbox/src/app/mod.rs:9191`
+- **SCR-BEEPLEVELS-07** · "APPLY" `apply` (green) · Saves the schedule and gives it to the Beep Test,
+  which goes back to its starting state · Greyed until the held schedule differs from the saved one ·
+  Beep Test settings page (SCR-BEEPSETTINGS) · `refbox/src/app/view_builders/beep_test_settings.rs:1019`,
+  handler `refbox/src/app/mod.rs:9168`
+
+### Beep Test language page
+
+How you reach it: LANGUAGE on the Beep Test settings page (SCR-BEEPSETTINGS-05), only before the test
+has run. Built by `refbox/src/app/view_builders/beep_test_settings.rs:904`; opened at
+`refbox/src/app/mod.rs:8819`. It opens with the language in use chosen. It works as the Language page
+(SCR-LANGUAGE), with a different way back.
+
+- **SCR-BEEPLANG-01** · The fifteen language buttons, as SCR-LANGUAGE-01 · Tap to choose; the chosen
+  one is blue · Always · — · `refbox/src/app/view_builders/beep_test_settings.rs:961`, grid
+  `refbox/src/app/view_builders/shared_elements.rs:1468`
+- **SCR-BEEPLANG-02** · Left footer button (red): "BACK" or "CANCEL" written in the chosen language, as
+  SCR-LANGUAGE-02 · Returns without changing the language · Always pressable. Reads CANCEL once the
+  choice differs from the language in use · Beep Test settings page (SCR-BEEPSETTINGS) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:930`, handler `refbox/src/app/mod.rs:8865`
+- **SCR-BEEPLANG-03** · Right footer button, written in the chosen language: "APPLY" (green) or
+  "RESTART TO APPLY" (blue), chosen as in SCR-LANGUAGE-03 · APPLY saves the language and switches the
+  screen to it at once. RESTART TO APPLY saves it and restarts the app, which opens on the Beep Test
+  screen again · Greyed until the choice differs from the language in use · Beep Test settings page,
+  or the app restarts · `refbox/src/app/view_builders/beep_test_settings.rs:942`, handler
+  `refbox/src/app/mod.rs:8870`, restart `refbox/src/app/mod.rs:8890`
 
 ## Not for operators
 

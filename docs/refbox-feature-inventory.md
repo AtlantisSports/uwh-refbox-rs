@@ -1448,8 +1448,10 @@ use chosen. Built by `refbox/src/app/view_builders/configuration.rs:2636`; opene
 - **SCR-LANGUAGE-01** · Fifteen language buttons, each written in its own language: "BAHASA INDONESIA",
   "BAHASA MELAYU", "DEUTSCH", "ENGLISH" / "ESPAÑOL", "FILIPINO", "FRANÇAIS", "한국어" / "ITALIANO",
   "NEDERLANDS", "日本語", "PORTUGUÊS" / "ภาษาไทย", "TÜRKÇE", "中文". All but ENGLISH, ESPAÑOL and FRANÇAIS
-  carry a small "(UNVERIFIED)" note written in that language · Tap to choose; the chosen one is blue ·
-  Always · — · `refbox/src/app/view_builders/shared_elements.rs:1468`, handler
+  carry a small "not verified" note in that language's own words, fixed in the code (not from the
+  translation files), for example "(NICHT VERIFIZIERT)" on DEUTSCH · Tap to choose; the chosen one is
+  blue · Always · — · `refbox/src/app/view_builders/shared_elements.rs:1468`, notes
+  `shared_elements.rs:1505`, handler
   `refbox/src/app/mod.rs:7415`
 - **SCR-LANGUAGE-02** · Left footer button (red): "BACK" or "CANCEL" written in the chosen language (for
   example "ATRÁS" / "CANCELAR" when ESPAÑOL is chosen) · Returns without changing the language · Always
@@ -2287,10 +2289,12 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   half time, or the one period) plus its minimum break. Three times are never in a timing rule and use
   the built-in defaults, whatever the settings file says: penalty shot 45 s, nominal break 15:00 (900
   s), post-game display 2:00 (120 s). The rule's "stop clock in the last 2 minutes" value is shown on
-  the game information table only and does not change the clock · 6v6 / 3v3 / Rugby · SCR-GITABLE-08,
+  the game information table only (not in Rugby, SCR-GITABLE-08) and does not change the clock · 6v6 /
+  3v3 / Rugby · SCR-GITABLE-08,
   SCR-GAMEOPTS-20 · conversion `uwh-common/src/uwhportal/schedule.rs:304`, defaults
   `uwh-common/src/uwhportal/schedule.rs:341`, Game Block `uwh-common/src/uwhportal/schedule.rs:364`,
-  taken on `refbox/src/tournament_manager/mod.rs:1898`, `refbox/src/tournament_manager/mod.rs:2364`
+  taken on `refbox/src/tournament_manager/mod.rs:1898`, `refbox/src/tournament_manager/mod.rs:2364`,
+  not in Rugby `refbox/src/app/view_builders/game_info_table.rs:211`
 
 - **BEH-GAME-FLOW-05** · At launch the app is between games and the break clock counts down the nominal
   break toward the first game. The nominal break is 15:00 (900 s) by default and has no on-screen
@@ -3805,17 +3809,18 @@ The APP MODE buttons are SCR-APPOPTS-01 and SCR-BEEPSETTINGS-01, and the confirm
 SCR-CONFIRM-08; the items below give the rules behind them. Every rule here was read from the code;
 none was run.
 
-- **BEH-MODE-01** · The app modes. APP MODE has four values, in this order: Hockey 6v6, Hockey 3v3,
-  Rugby and Beep Test. The default is Hockey 6v6. The mode is kept in the settings file and the app
-  starts in the saved mode. In Hockey and Rugby it is changed on App Options (SCR-APPOPTS-01), in Beep
-  Test on the Beep Test settings page (SCR-BEEPSETTINGS-01); nothing else on screen changes it. The app
-  opens on the Main screen in Hockey and Rugby and on the Beep Test screen in Beep Test, except after
-  an automatic revert (BEH-UPDATE-05), when it opens on the Updates page in every mode. The window
-  title is fixed English text that follows the mode: "UWH Ref Box" in Hockey 6v6 and 3v3, "UWR Ref Box"
-  in Rugby, "Beep Test" in Beep Test · all · SCR-APPOPTS-01, SCR-BEEPSETTINGS-01, SCR-UPDATES-06 ·
-  values and default `refbox/src/config.rs:726`, names `refbox/src/config.rs:735`, saved mode read
-  `refbox/src/config.rs:581`, first screen `refbox/src/app/mod.rs:4725`, revert
-  `refbox/src/app/mod.rs:4735`, title `refbox/src/main.rs:708`
+- **BEH-MODE-01** · The app modes. APP MODE has four values, in this order, shown on screen as
+  "HOCKEY6V6" `hockey6v6`, "HOCKEY3V3" `hockey3v3`, "RUGBY" `rugby` and "BEEP TEST" `beep-test` (below:
+  Hockey 6v6, Hockey 3v3, Rugby and Beep Test). The default is Hockey 6v6. The mode is kept in the
+  settings file and the app starts in the saved mode. In Hockey and Rugby it is changed on App Options
+  (SCR-APPOPTS-01), in Beep Test on the Beep Test settings page (SCR-BEEPSETTINGS-01); nothing else on
+  screen changes it. The app opens on the Main screen in Hockey and Rugby and on the Beep Test screen
+  in Beep Test, except after an automatic revert (BEH-UPDATE-05), when it opens on the Updates page in
+  every mode. The window title is fixed English text that follows the mode: "UWH Ref Box" in Hockey 6v6
+  and 3v3, "UWR Ref Box" in Rugby, "Beep Test" in Beep Test · all · SCR-APPOPTS-01,
+  SCR-BEEPSETTINGS-01, SCR-UPDATES-06 · values and default `refbox/src/config.rs:726`, names
+  `refbox/src/config.rs:735`, saved mode read `refbox/src/config.rs:581`, first screen
+  `refbox/src/app/mod.rs:4725`, revert `refbox/src/app/mod.rs:4735`, title `refbox/src/main.rs:708`
 
 - **BEH-MODE-02** · Changing between Hockey 6v6 and Hockey 3v3. APPLY on App Options saves the change
   at once, with no confirmation and no restart, during a game too. From then on the penalty buttons,
@@ -3852,12 +3857,14 @@ none was run.
   while the test has not run (SCR-BEEPSETTINGS-01). The choice is only held: BACK drops it, and so does
   opening SOUND SETTINGS, EDIT LEVELS or LANGUAGE. RESTART TO APPLY, shown only when the held mode
   differs from the mode in use, saves the new mode, unlinks the event, discards the waiting results
-  when the source is the Portal (normally there are none, BEH-PORTAL-19) and restarts the app at once,
-  with no confirmation page (BEH-MODE-05). No other setting is changed by it · Beep Test ·
+  when the source is the Portal (BEH-PORTAL-19). In Beep Test the source is never the Portal at launch,
+  only MANUAL or a saved custom site; only the route of BEH-MODE-07 can make it the Portal, and that
+  route never leads back to this page, so this discard does not happen in practice and restarts the app
+  at once, with no confirmation page (BEH-MODE-05). No other setting is changed by it · Beep Test ·
   SCR-BEEPSETTINGS-01, SCR-BEEPSETTINGS-07, SCR-BEEPSETTINGS-08 · shown
-  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9196`, held
-  choice dropped `refbox/src/app/mod.rs:8811`, `refbox/src/app/mod.rs:8819`,
-  `refbox/src/app/mod.rs:8911`, `refbox/src/app/mod.rs:9012`
+  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9196`,
+  launch source `refbox/src/app/mod.rs:4566`, held choice dropped `refbox/src/app/mod.rs:8811`,
+  `refbox/src/app/mod.rs:8819`, `refbox/src/app/mod.rs:8911`, `refbox/src/app/mod.rs:9012`
 
 - **BEH-MODE-05** · What a restart for a mode change keeps. The app closes with its display windows and
   starts again in the new mode, with the same launch options (except `--language`, BEH-LANGUAGE-02);
@@ -3951,14 +3958,18 @@ here was read from the code; none was run.
   `refbox/src/beep_test/cadence.rs:373`, 0.1 seconds `refbox/src/app/mod.rs:9681`
 
 - **BEH-BEEP-03** · Sounds. The whistle sounds when the shown clock changes to 0:05 and the buzzer when
-  it changes to 0:00, in every lap and in the count-in too, so a buzzer marks the start of lap 1 and
-  the end of every lap, the last one included. The buzzer needs AUTO SOUND START PLAY on, which cannot
-  be seen or changed in Beep Test (BEH-SOUND-13). Because the clock is rounded (BEH-BEEP-02), the
-  buzzer comes about half a second before the lap actually ends. A paused clock makes no sound, and
-  START, RESUME and RESET make none of their own. Each buzzer flashes the displays (BEH-PANEL-07) ·
-  Beep Test · SCR-BEEPSOUND-01 to -08, SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2216`, count-in
-  included `refbox/src/app/mod.rs:2225`, buzzer `refbox/src/app/mod.rs:2234`, last lap
-  `refbox/src/app/mod.rs:8713`
+  it changes to 0:00, in the count-in and in every lap long enough to show those values, so a buzzer
+  marks the start of lap 1 and the end of every lap, the last one included. The buzzer needs AUTO SOUND
+  START PLAY on, which cannot be seen or changed in Beep Test (BEH-SOUND-13). Because the clock is
+  rounded (BEH-BEEP-02), the buzzer comes about half a second before the lap actually ends. A paused
+  clock makes no sound, and START, RESUME and RESET make none of their own. A lap must be longer than 5
+  seconds for its whistle to come at 0:05: a lap of exactly 5 seconds shows 0:05 from its start, so its
+  whistle is asked for just after the buzzer and waits for it to end (BEH-SOUND-10); a lap of 4 seconds
+  or less never shows 0:05 and has no whistle. Edit Levels allows laps down to 1 second (BEH-BEEP-01).
+  Each buzzer flashes the displays (BEH-PANEL-07) · Beep Test · SCR-BEEPSOUND-01 to -08,
+  SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2216`, count-in included `refbox/src/app/mod.rs:2225`,
+  whistle and buzzer `refbox/src/app/mod.rs:2234`, rounding `refbox/src/beep_test/cadence.rs:253`, last
+  lap `refbox/src/app/mod.rs:8713`
 
 - **BEH-BEEP-04** · Pause, resume and reset. PAUSE stops the clock where it is; RESUME carries on with
   the same lap from the time left. A pause has no time limit. RESET is offered only while paused: it
@@ -3991,13 +4002,13 @@ here was read from the code; none was run.
   from the next sound, during the test too. The test keeps running while any settings page is open.
   Saved between launches: the schedule, the sound settings, the language and the mode. Not saved: the
   display layout (DEFAULT at every launch) and the test's progress, so the app always opens on an idle
-  test. Not available in Beep Test: the Updates page, the Remotes page (remotes still work,
-  BEH-REMOTE-06), the countdown settings, ALARM BUTTON, AUTO SOUND START PLAY, AUTO SOUND STOP PLAY,
-  STARTING SIDES (ignored, BEH-PANEL-09) and PLAYER DISPLAY BRIGHTNESS (the saved level is used,
-  BEH-PANEL-10) · Beep Test · SCR-BEEPSETTINGS-01 to -08, SCR-BEEPSOUND-08 · greyed
-  `refbox/src/app/view_builders/beep_test_settings.rs:57`, sound `refbox/src/app/mod.rs:8958`, keeps
-  running `refbox/src/app/mod.rs:9675`, layout `refbox/src/app/mod.rs:4788`, idle at launch
-  `refbox/src/beep_test/cadence.rs:55`
+  test. Not available in Beep Test: the Updates page (except after an automatic revert, BEH-MODE-07),
+  the Remotes page (remotes still work, BEH-REMOTE-06), the countdown settings, ALARM BUTTON, AUTO
+  SOUND START PLAY, AUTO SOUND STOP PLAY, STARTING SIDES (ignored, BEH-PANEL-09) and PLAYER DISPLAY
+  BRIGHTNESS (the saved level is used, BEH-PANEL-10) · Beep Test · SCR-BEEPSETTINGS-01 to -08,
+  SCR-BEEPSOUND-08 · greyed `refbox/src/app/view_builders/beep_test_settings.rs:57`, sound
+  `refbox/src/app/mod.rs:8958`, keeps running `refbox/src/app/mod.rs:9675`, layout
+  `refbox/src/app/mod.rs:4788`, idle at launch `refbox/src/beep_test/cadence.rs:55`
 
 ## LANGUAGE
 
@@ -4008,13 +4019,15 @@ below give the rules behind them. Every rule here was read from the code; none w
 
 - **BEH-LANGUAGE-01** · The languages. There are fifteen: English, French, Spanish, Chinese
   (Simplified, "中文"), Korean, Italian, German, Filipino, Indonesian, Dutch, Japanese, Malay,
-  Portuguese, Thai and Turkish. All but English, Spanish and French carry "(UNVERIFIED)" on the picker.
-  One setting serves every mode: it is chosen on the Language page in Hockey and Rugby and on the Beep
-  Test language page in Beep Test, which works the same way and saves to the same place, so a language
+  Portuguese, Thai and Turkish. On the picker every language but English, Spanish and French carries a
+  small note meaning "unverified", written in that language and fixed in the code rather than taken
+  from the translation files, for example "(NICHT VERIFIZIERT)" on DEUTSCH and "(未検証)" on 日本語. One
+  setting serves every mode: it is chosen on the Language page in Hockey and Rugby and on the Beep Test
+  language page in Beep Test, which works the same way and saves to the same place, so a language
   chosen in one mode is used in the others. It changes the refbox's own screens only (BEH-LANGUAGE-05)
   · all · SCR-SETTINGS-04, SCR-LANGUAGE-01, SCR-BEEPSETTINGS-05, SCR-BEEPLANG-01 · list
-  `refbox/src/app/languages.rs:5`, setting `refbox/src/config.rs:452`, saved
-  `refbox/src/app/mod.rs:7425`, `refbox/src/app/mod.rs:8886`
+  `refbox/src/app/languages.rs:5`, notes `refbox/src/app/view_builders/shared_elements.rs:1506`,
+  setting `refbox/src/config.rs:452`, saved `refbox/src/app/mod.rs:7425`, `refbox/src/app/mod.rs:8886`
 
 - **BEH-LANGUAGE-02** · The language at launch. The app starts in the language given by the
   `--language` launch option, when there is one (a command-line option, not for operators); otherwise
@@ -4043,14 +4056,15 @@ below give the rules behind them. Every rule here was read from the code; none w
 - **BEH-LANGUAGE-04** · Text with no translation. A message missing from the chosen language is shown
   in English (US), the fallback language. A released app is not expected to show this: a release build
   refuses to build when one language's file lacks a message that another has, and the project's tests
-  check every language against English. On the Raspberry Pi a character that the typeface in use does
-  not have is drawn blank, with no other font tried (a desktop computer may fall back to another font)
-  `[hardware]`. The build checks the translation files against the bundled typefaces, so the app's own
-  translated text is covered; text that comes from elsewhere, such as team names from a site, is not
-  checked and can show blank characters (code reading only, not run) · all · — · fallback
-  `refbox/i18n.toml:1`, release check `refbox/build.rs:67`, tests
-  `refbox/src/translation_consistency.rs:1`, blank characters `refbox/build.rs:105`, typeface check
-  `refbox/build.rs:91`
+  check every language against English. A character that the typeface in use does not have is drawn
+  blank: the app draws all its text in one named typeface and no other font is tried. It is drawn blank
+  on the Raspberry Pi and on a Linux desktop, even one with other fonts installed (seen on a Linux
+  desktop by the product owner, 2026-08-29) (UNCONFIRMED: Windows and macOS). The build checks the
+  translation files against the bundled typefaces, so the app's own translated text is covered; text
+  that comes from elsewhere, such as team names from a site, is not checked and can show blank
+  characters (code reading only, not run) · all · — · fallback `refbox/i18n.toml:1`, release check
+  `refbox/build.rs:67`, tests `refbox/src/translation_consistency.rs:1`, one typeface
+  `refbox/src/main.rs:91`, typeface check `refbox/build.rs:91`
 
 - **BEH-LANGUAGE-05** · What is never translated. Fixed English whatever the language: everything on
   the display windows and the LED panel (period names, "BEEP TEST" and the words of the layouts,

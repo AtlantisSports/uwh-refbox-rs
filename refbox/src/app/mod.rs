@@ -8307,8 +8307,10 @@ impl RefBoxApp {
                                         restore_num.as_ref(),
                                         tm.next_game_info().as_ref().map(|info| &info.number),
                                         self.next_game_picked_by_hand.as_ref(),
-                                        self.last_played.as_ref(),
-                                        self.last_played_start,
+                                        self.last_played.as_ref().map(|game| Anchor {
+                                            game,
+                                            remembered_start: self.last_played_start,
+                                        }),
                                         self.current_court.as_deref(),
                                         time::OffsetDateTime::now_utc(),
                                     );
@@ -11101,6 +11103,15 @@ fn search_past_skipped_game(
     }
 }
 
+/// The game last played to a recorded result on this court — the anchor the
+/// schedule search starts from — with the start time written down when it was
+/// played (`None` if none was), used when the game is no longer in the schedule.
+#[derive(Debug, Clone, Copy)]
+struct Anchor<'a> {
+    game: &'a GameNumber,
+    remembered_start: Option<time::OffsetDateTime>,
+}
+
 /// Decide what a freshly-received schedule means for the upcoming game.
 ///
 /// The refbox never invents a game: every answer here comes from the schedule or
@@ -11128,26 +11139,24 @@ fn search_past_skipped_game(
 /// 4. With no anchor there is no safe automatic answer: a court the refbox holds
 ///    no record for is a fresh morning or a replacement box mid-day, and it
 ///    cannot tell them apart. Ask.
-#[allow(clippy::too_many_arguments)]
 fn next_game_from_schedule(
     schedule: &Schedule,
     restore_num: Option<&GameNumber>,
     engine_next: Option<&GameNumber>,
     picked_by_hand: Option<&GameNumber>,
-    last_played: Option<&GameNumber>,
-    last_played_start: Option<time::OffsetDateTime>,
+    last_played: Option<Anchor<'_>>,
     court: Option<&str>,
     now: time::OffsetDateTime,
 ) -> NextGameFromSchedule {
     // Prefer the schedule's own copy of the anchor's start time; fall back to the
     // one written down when it was played, so a game moved off this court since
     // does not blind the search.
-    let anchor_start = last_played.and_then(|anchor| {
+    let anchor_start = last_played.as_ref().and_then(|anchor| {
         schedule
             .games
-            .get(anchor)
+            .get(anchor.game)
             .map(|game| game.start_time)
-            .or(last_played_start)
+            .or(anchor.remembered_start)
     });
 
     if let Some(num) = restore_num {
@@ -11215,6 +11224,17 @@ mod refresh_next_game_tests {
         Game, GameList, GameScore, GameScoreSide, ScheduledTeam,
     };
 
+    /// The anchor argument: `game` last played, with an optional remembered start.
+    fn anchor(
+        game: &GameNumber,
+        remembered_start: Option<time::OffsetDateTime>,
+    ) -> Option<Anchor<'_>> {
+        Some(Anchor {
+            game,
+            remembered_start,
+        })
+    }
+
     /// A fixed "now", before every game in these schedules starts.
     const NOW: time::OffsetDateTime = time::macros::datetime!(2026-08-05 08:00 UTC);
 
@@ -11265,8 +11285,7 @@ mod refresh_next_game_tests {
                 None,
                 Some(&num("11")),
                 None,
-                Some(&num("9")),
-                None,
+                anchor(&num("9"), None),
                 Some("Court 1"),
                 NOW,
             ),
@@ -11283,8 +11302,7 @@ mod refresh_next_game_tests {
                 None,
                 Some(&num("11")),
                 Some(&num("11")),
-                Some(&num("9")),
-                None,
+                anchor(&num("9"), None),
                 Some("Court 1"),
                 NOW,
             ),
@@ -11301,8 +11319,7 @@ mod refresh_next_game_tests {
                 None,
                 Some(&num("11")),
                 None,
-                Some(&num("9")),
-                None,
+                anchor(&num("9"), None),
                 Some("Court 1"),
                 NOW,
             ),
@@ -11321,8 +11338,7 @@ mod refresh_next_game_tests {
                 None,
                 Some(&num("13")),
                 None,
-                Some(&num("9")),
-                None,
+                anchor(&num("9"), None),
                 Some("Court 1"),
                 now,
             )
@@ -11347,7 +11363,6 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                None,
                 Some("Court 1"),
                 NOW,
             ),
@@ -11364,8 +11379,7 @@ mod refresh_next_game_tests {
                 None,
                 Some(&num("13")),
                 None,
-                Some(&num("11")),
-                None,
+                anchor(&num("11"), None),
                 Some("Court 1"),
                 NOW,
             ),
@@ -11439,9 +11453,8 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                None,
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("12".to_string())
         );
@@ -11458,10 +11471,9 @@ mod refresh_next_game_tests {
                 None,
                 Some(&"12".to_string()),
                 None,
-                Some(&"9".to_string()),
-                None,
+                anchor(&"9".to_string(), None),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("12".to_string())
         );
@@ -11477,10 +11489,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"9".to_string()),
-                None,
+                anchor(&"9".to_string(), None),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11495,10 +11506,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"11".to_string()),
-                None,
+                anchor(&"11".to_string(), None),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::CourtFinished
         );
@@ -11520,9 +11530,8 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                None,
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11532,10 +11541,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"11".to_string()),
-                None,
+                anchor(&"11".to_string(), None),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::CourtFinished
         );
@@ -11547,16 +11555,7 @@ mod refresh_next_game_tests {
         // anchor and would have been confidently offered game 9, played hours ago.
         let schedule = two_court_schedule();
         assert_eq!(
-            next_game_from_schedule(
-                &schedule,
-                None,
-                None,
-                None,
-                None,
-                None,
-                Some("Court 1"),
-                NOW
-            ),
+            next_game_from_schedule(&schedule, None, None, None, None, Some("Court 1"), NOW),
             NextGameFromSchedule::NeedsPick
         );
     }
@@ -11565,16 +11564,7 @@ mod refresh_next_game_tests {
     fn a_court_with_no_games_is_not_a_finished_court() {
         let schedule = two_court_schedule();
         assert_eq!(
-            next_game_from_schedule(
-                &schedule,
-                None,
-                None,
-                None,
-                None,
-                None,
-                Some("Court 7"),
-                NOW
-            ),
+            next_game_from_schedule(&schedule, None, None, None, None, Some("Court 7"), NOW),
             NextGameFromSchedule::NothingScheduled
         );
     }
@@ -11596,10 +11586,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"11".to_string()),
-                None,
+                anchor(&"11".to_string(), None),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("13".to_string())
         );
@@ -11617,10 +11606,12 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"absent".to_string()),
-                Some(time::macros::datetime!(2026-08-05 09:00 UTC)),
+                anchor(
+                    &"absent".to_string(),
+                    Some(time::macros::datetime!(2026-08-05 09:00 UTC)),
+                ),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11638,10 +11629,12 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"9".to_string()),
-                Some(time::macros::datetime!(2026-08-05 10:00 UTC)),
+                anchor(
+                    &"9".to_string(),
+                    Some(time::macros::datetime!(2026-08-05 10:00 UTC)),
+                ),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Game("11".to_string())
         );
@@ -11656,10 +11649,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"absent".to_string()),
-                None,
+                anchor(&"absent".to_string(), None),
                 Some("Court 1"),
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Unknown
         );
@@ -11674,10 +11666,9 @@ mod refresh_next_game_tests {
                 None,
                 None,
                 None,
-                Some(&"9".to_string()),
+                anchor(&"9".to_string(), None),
                 None,
-                None,
-                NOW
+                NOW,
             ),
             NextGameFromSchedule::Unknown
         );

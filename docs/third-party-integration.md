@@ -1354,6 +1354,11 @@ none is left, the court's schedule is finished. refbox learns of a mark only whe
 the schedule (at the end of each game, on REFRESH, and at start-up or event pick), so a mark added
 while a game is running does not stop that game.
 
+One exception: a game the operator picks by hand in Settings is run even when it is marked
+skipped — the marks steer only refbox's own choice of next game. A hand pick is not remembered
+across a restart. In the Settings game picker a skipped game is still listed, with ` · FORFEITED`
+or ` · NOT PLAYED` after its name, so the operator can see why refbox passed over it.
+
 These fields are read as part of the schedule, so a value
 of the wrong type (for example `"forfeit": "yes"`) fails the whole schedule parse, not just that game.
 

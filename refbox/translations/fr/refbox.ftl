@@ -508,8 +508,6 @@ gi-ref-water-3 = Arbitre Aquatique 3
 gi-ref-water-referees = Arbitres Aquatiques
 gi-ref-deck-referees = Arbitres de Bord
 gi-unknown = ???
-gi-game-forfeited-skipped = Match { $game } forfait, ignoré
-gi-game-not-played-skipped = Match { $game } non joué, ignoré
 game-forfeited = FORFAIT
 game-not-played = NON JOUÉ
 

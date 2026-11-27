@@ -505,8 +505,6 @@ gi-ref-water-3 = Árbitro Aquático 3
 gi-ref-water-referees = Árbitros Aquáticos
 gi-ref-deck-referees = Árbitros de Bordo
 gi-unknown = ???
-gi-game-forfeited-skipped = Jogo { $game } perdido por falta de comparência, ignorado
-gi-game-not-played-skipped = Jogo { $game } não jogado, ignorado
 game-forfeited = FALTA DE COMPARÊNCIA
 game-not-played = NÃO JOGADO
 

@@ -501,8 +501,6 @@ gi-ref-water-3 = 水下裁判3
 gi-ref-water-referees = 水下裁判
 gi-ref-deck-referees = 岸上裁判
 gi-unknown = ???
-gi-game-forfeited-skipped = 比赛 { $game } 弃权，已排除
-gi-game-not-played-skipped = 比赛 { $game } 未进行，已排除
 game-forfeited = 弃权
 game-not-played = 未进行
 

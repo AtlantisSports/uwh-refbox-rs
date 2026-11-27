@@ -505,8 +505,6 @@ gi-ref-water-3 = Arbitro di Vasca 3
 gi-ref-water-referees = Arbitri di Vasca
 gi-ref-deck-referees = Arbitri di Bordo
 gi-unknown = ???
-gi-game-forfeited-skipped = Partita { $game } persa a tavolino, saltata
-gi-game-not-played-skipped = Partita { $game } non giocata, saltata
 game-forfeited = A TAVOLINO
 game-not-played = NON GIOCATA
 

@@ -186,9 +186,10 @@ Rules (replace the doc comment's numbered list to match):
   the automatic next game as picked by hand, so its later forfeit would not have been skipped.
 - **Task 3 picker label:** the ` · FORFEITED` / ` · NOT PLAYED` suffix is added in the picker only, not inside the
   shared `game_string_long`, which other screens use.
-- **Task 3 note window:** notes appear only when the last game and the upcoming game are on the same court.
-- **Task 3 placement:** the info table is shared, so the "Game N … skipped" lines also show on the main screen
-  between games, not only on INFORMATION. Left for the PO walk to judge.
+- **Task 3 skipped-games note removed (PO ruling 2026-11-27):** the "Game N forfeited, skipped" lines in the
+  game-info table are gone entirely, with their two translation keys. The info table is shared with the main
+  screen, where the notes could squeeze other rows to nothing. The picker's ` · FORFEITED` / ` · NOT PLAYED`
+  marks and the "Skipping game" log line remain.
 - **Task 3 CJK wording:** ja-JP, ko-KR and zh-CN text uses only characters already in the bundled CJK font subset.
 - **Known limit:** a hand pick is not remembered across a restart. After a restart, a restored out-of-order pick is
   treated as automatic, and an earlier playable game that has not started yet takes its place on the next refresh.

@@ -4,6 +4,9 @@
 same day. Cross-repo shape AGREED 2026-11-02 (see "Agreement" below), including R9's not-played mark. Nothing is built; the portal pieces build after #118.
 Builder check run 2026-11-02 (fresh reviewer): two false claims corrected (overlay name source; end-of-game
 CANCEL), one gap closed (held next game must yield to a forfeit), one PO question (R8).
+**Build status (2026-11-27):** Part 1 built on `feat/uwh-common/forfeit-skip` (plan
+`docs/superpowers/plans/2026-11-27-forfeit-skip.md`). The game-info "Game N forfeited, skipped" line (R9 and the Part 1
+sketch) was removed by PO ruling 2026-11-27 — see the plan's Deviations. Part 2 (colour swap) is parked.
 **Source:** portal register `#152` (uwh-portal `docs/superpowers/specs/2026-09-26-feature-requests-register.md`,
 branch `docs/feature-requests-register`), handed to the refbox design lane under the PO's "split by workspace"
 ruling (2026-11-02). The portal keeps its own server pieces; this document is the refbox's half.

@@ -1,5 +1,8 @@
 # Skip a forfeited game (#152 Part 1) Implementation Plan
 
+**Status (2026-11-27):** built on `feat/uwh-common/forfeit-skip`. The game-info "Game N forfeited, skipped" line
+this plan describes was removed by PO ruling the same day — see Deviations; everything else is as written there.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Between games, the refbox steps past any game the portal has marked forfeited (or "not played"), counting

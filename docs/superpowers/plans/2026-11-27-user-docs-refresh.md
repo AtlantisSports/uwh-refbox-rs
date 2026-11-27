@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Code source: `~/projects/uwh-refbox-rs-docs` only (detached at `origin/master` `208b38bd`). Never search or build the main checkout.
+- Code source: `~/projects/uwh-refbox-rs-docs` only (detached at `origin/master` `7ecf3fad`). Never search or build the main checkout.
 - No refbox code, translation or behaviour change. A bug found while documenting is reported to the lead session, not fixed.
 - Every inventory item has a source (`path:line` on the pinned commit) or the tag `UNCONFIRMED: <what could not be checked>`.
 - On-screen labels are quoted exactly as `refbox/translations/<lang>/refbox.ftl` renders them (`en-US`, `es`, `fr`).
@@ -44,7 +44,7 @@
 - Read: `refbox/src/app/view_builders/**`, `refbox/src/app/{mod.rs,message.rs}`, `refbox/translations/en-US/refbox.ftl`, `refbox/src/config.rs`, `uwh-common/src/config.rs`
 
 **Interfaces:**
-- Produces: the inventory file; header states pinned commit `208b38bd`. Item IDs `SCR-<SCREEN>-NN` (e.g. `SCR-MAIN-03`). Each item line: ID · on-screen label (en-US text + its ftl key in backticks) · what it does · shown when · goes to · source or UNCONFIRMED. Hardware-only items tagged `[hardware]`. A closing subsection "Not for operators" lists command-line options and developer settings.
+- Produces: the inventory file; header states pinned commit `7ecf3fad`. Item IDs `SCR-<SCREEN>-NN` (e.g. `SCR-MAIN-03`). Each item line: ID · on-screen label (en-US text + its ftl key in backticks) · what it does · shown when · goes to · source or UNCONFIRMED. Hardware-only items tagged `[hardware]`. A closing subsection "Not for operators" lists command-line options and developer settings.
 
 Work in five screen groups (one helper each is fine, run one at a time):
 (a) main/game: `main_view`, `shared_elements`, `time_edit`, `score_edit`, `sudden_death_edit`, `penalties`, `game_info`, `game_info_table`, `confirmation`, `power`, keypad pages `score_add`, `penalty_edit`, `team_timeout_edit`, `game_number_edit`, `player_grid`;
@@ -143,7 +143,7 @@ Work in five screen groups (one helper each is fine, run one at a time):
 ### Task 10: Resolve UNCONFIRMED and check master drift
 
 - [ ] **Step 1:** Resolve what the capture run showed; ask the PO the rest, grouped, one message per group.
-- [ ] **Step 2:** `git log 208b38bd..origin/master -- refbox/src/app refbox/translations/en-US` — update affected inventory items and English pages; re-pin the inventory header.
+- [ ] **Step 2:** `git log 7ecf3fad..origin/master -- refbox/src refbox/build.rs refbox/i18n.toml refbox/resources refbox/translations/en-US uwh-common/src matrix-drawing/src led-panel-sim/src wireless-modes/src led-panel` — update affected inventory items and English pages; re-pin the inventory header.
 - [ ] **Step 3:** Anything still unconfirmed is removed from the documents (kept tagged in the inventory).
 
 ## Phase 5 — Spanish and French

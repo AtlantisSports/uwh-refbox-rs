@@ -7,10 +7,12 @@ that decide what it does. It has two uses: it is the source for the refbox user 
 checklist for comparing the web refbox against the desktop app. It is written for someone who knows
 underwater hockey but not this code.
 
-**Checked against:** commit `208b38bd` on `origin/master`. Every source reference below is a
+**Checked against:** commit `7ecf3fad` on `origin/master`. Every source reference below is a
 `path:line` at that commit, relative to the repository root. Later commits are not covered; before the
-manual is promoted, commits since `208b38bd` that touch `refbox/src/app/` or
-`refbox/translations/en-US/` must be reviewed and the affected entries updated.
+manual is promoted, commits since `7ecf3fad` that touch any path cited here (`refbox/src`,
+`refbox/build.rs`, `refbox/i18n.toml`, `refbox/resources`, `refbox/translations/en-US`,
+`uwh-common/src`, `matrix-drawing/src`, `led-panel-sim/src`, `wireless-modes/src`, `led-panel`) must be
+reviewed and the affected entries updated.
 
 **Two parts.**
 - **Part 1, Screens.** One section per screen: how you reach it, then every element on it.
@@ -46,7 +48,7 @@ when FORCE KEYPAD `force-keypad-numbers` is on or TRACK CAP NUMBER is off (`refb
 this is written "keypad forced" below.
 
 **Game source.** "Remote source" means the game source is the Portal or a custom site (anything but
-MANUAL); see `uses_remote` at `refbox/src/app/mod.rs:2493`.
+MANUAL); see `uses_remote` at `refbox/src/app/mod.rs:2574`.
 
 **Legend.**
 - `[hardware]`: the item depends on hardware the web app does not have (Raspberry Pi power control,
@@ -100,7 +102,7 @@ Score Confirmation, the Confirmation page and the Power page.
   Main screen only, when SHOW BEHIND TIME/DELAY `show-behind-schedule-time` is on, no timeout is
   running, and the projected lateness is 1 minute or more (below 1 minute it stays blank) · — ·
   `refbox/src/app/view_builders/main_view.rs:20`, `refbox/src/app/view_builders/shared_elements.rs:884`,
-  setting read at `refbox/src/app/mod.rs:9312`
+  setting read at `refbox/src/app/mod.rs:9428`
 - **SCR-BANNER-06** · Red flash (the whole banner turns red, text black) · Warns the operator the clock
   is about to run out · Not on the locked screens. During a team timeout: on the even seconds of its
   last 10 seconds, and at 15 seconds left. During a referee timeout or penalty shot: never. With no
@@ -110,14 +112,14 @@ Score Confirmation, the Confirmation page and the Power page.
   `refbox/src/app/view_builders/shared_elements.rs:650`
 - **SCR-BANNER-07** · The banner itself (tap target) · Stops the game clock and opens the time editor ·
   Pressable on every screen except the locked ones (there a tap does nothing) · Time Edit
-  (SCR-TIMEEDIT) · `refbox/src/app/view_builders/shared_elements.rs:962`, `refbox/src/app/mod.rs:5101`
+  (SCR-TIMEEDIT) · `refbox/src/app/view_builders/shared_elements.rs:962`, `refbox/src/app/mod.rs:5197`
 - **SCR-BANNER-08** · Portal health tile (a logo above a coloured dot) · Shows the connection to the
   game site: the dot is green, yellow or red. The logo is the UWR logo in Rugby, the UWH Portal logo in
   Hockey, and a globe when the site is a custom (third-party) site. Tapping it opens the Portal detail
   page · Shown when the game source is remote and an event is linked, or when the source is MANUAL and
   game results are still waiting to be sent; hidden otherwise · Portal detail page (SCR-PORTALDETAIL) ·
   `refbox/src/app/view_builders/shared_elements.rs:478`, `refbox/src/app/view_builders/shared_elements.rs:977`,
-  rule `refbox/src/app/mod.rs:1214`, emblem choice `refbox/src/app/mod.rs:9292`
+  rule `refbox/src/app/mod.rs:1295`, emblem choice `refbox/src/app/mod.rs:9408`
 - **SCR-BANNER-09** · Play/pause button (a play triangle or a pause icon, no text) · Starts or stops the
   game clock. Shows pause while the clock runs (tap stops it) and play while it is stopped (tap starts
   it) · Rugby mode only. Does not respond on the locked screens · — ·
@@ -128,7 +130,7 @@ Score Confirmation, the Confirmation page and the Power page.
 How you reach it: it is a row of four buttons drawn at the bottom of every screen in this group and on
 the settings screens, except: Score Edit when entering the final score, Score Confirmation, the Power
 page, and the Beep Test screens. Left to right: Black timeout, referee timeout, penalty shot, White
-timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
+timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9732`.
 
 "Team timeout grace" below means the first 15 seconds after a team timeout starts
 (`refbox/src/app/view_builders/shared_elements.rs:185`).
@@ -148,17 +150,17 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
   Letting go before then gives nothing back; letting go after it only clears the yellow RESTORED face · No timeout running, first or second half, and the team has used
   all its allowed timeouts (at least one) · — ·
   `refbox/src/app/view_builders/shared_elements.rs:217`, rule
-  `refbox/src/tournament_manager/mod.rs:1247`, hold handling `refbox/src/app/mod.rs:8592`, give-back
-  `refbox/src/app/mod.rs:8631`
+  `refbox/src/tournament_manager/mod.rs:1247`, hold handling `refbox/src/app/mod.rs:8696`, give-back
+  `refbox/src/app/mod.rs:8735`
 - **SCR-RIBBON-03** · "CANCEL / TIMEOUT" `cancel-timeout-line-1` + `cancel-timeout-line-2` (orange) ·
   Cancels the team timeout as if it never happened and resumes play · On the button of the team whose
   timeout is running, during its first 15 seconds · — ·
-  `refbox/src/app/view_builders/shared_elements.rs:260`, `refbox/src/app/mod.rs:7918`
+  `refbox/src/app/view_builders/shared_elements.rs:260`, `refbox/src/app/mod.rs:8022`
 - **SCR-RIBBON-04** · "END / TIMEOUT" `end-timeout-line-1` + `end-timeout-line-2` (red) · Ends the
   team timeout. A team timeout always leaves the game clock stopped, so in practice ending one never
   ends the game · On the button of the team whose timeout is running, after its first 15 seconds ·
   Stays · `refbox/src/app/view_builders/shared_elements.rs:270`,
-  `refbox/src/app/mod.rs:7863`
+  `refbox/src/app/mod.rs:7967`
 - **SCR-RIBBON-05** · "SWITCH TO / BLACK" `switch-to` + `dark-team-name-caps` (or "SWITCH TO / WHITE"
   `switch-to` + `light-team-name-caps`) · Turns the other team's running timeout into this team's
   timeout · On the other team's button while a team timeout is in its first 15 seconds and this team
@@ -173,7 +175,7 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
 - **SCR-RIBBON-07** · "CANCEL REF / TIMEOUT" `cancel-ref-timeout-line-1` + `cancel-ref-timeout-line-2`
   (orange) · Ends the referee timeout · While a referee timeout is running · Score Confirmation if
   ending it ends the game; otherwise stays · `refbox/src/app/view_builders/shared_elements.rs:380`,
-  `refbox/src/app/mod.rs:7863`
+  `refbox/src/app/mod.rs:7967`
 - **SCR-RIBBON-08** · "SWITCH TO / REF" `switch-to` + `ref` · Turns the running penalty shot into a
   referee timeout · While a penalty shot is running · — ·
   `refbox/src/app/view_builders/shared_elements.rs:388`, rule
@@ -196,7 +198,7 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
 
 How you reach it: it is the screen the app opens on in Hockey 6v6, Hockey 3v3 and Rugby (Beep Test has
 its own screen, SCR-BEEPTEST). Most screens return to it when closed. It has no title. Built by
-`refbox/src/app/view_builders/main_view.rs:34`; called from `refbox/src/app/mod.rs:9310`.
+`refbox/src/app/view_builders/main_view.rs:34`; called from `refbox/src/app/mod.rs:9426`.
 
 Layout: a Black column on the left, a centre column, a White column on the right, the time banner (tall
 version) at the top of the centre column, and the timeout ribbon along the bottom.
@@ -206,7 +208,7 @@ version) at the top of the centre column, and the timeout ribbon along the botto
   would have buzzed at its end · No timeout running, and the period is a break: between games, half
   time, pre-overtime break, overtime half time or pre-sudden-death break. Greyed when the selected court
   has no further games · — · `refbox/src/app/view_builders/main_view.rs:128`, handler
-  `refbox/src/app/mod.rs:5205`, buzzer rule `refbox/src/app/mod.rs:1523`
+  `refbox/src/app/mod.rs:5305`, buzzer rule `refbox/src/app/mod.rs:1604`
 - **SCR-MAIN-02** · "ADD WARNING" `add-warning` (blue) · Opens the page for recording a warning ·
   Fouls tracked, and either: a break with no timeout (beside START NOW); a playing period with no
   timeout (beside ADD FOUL); or any timeout running (beside ADD FOUL) · Add Warning page (SCR-ADDWARNING) ·
@@ -230,8 +232,8 @@ version) at the top of the centre column, and the timeout ribbon along the botto
   sounding by accident. The spacebar does the same · Shown when SOUND `sound-enabled` and ALARM
   `alarm-button` are both on. Red face during a playing period with no timeout; blue face otherwise.
   Darker while held · — · `refbox/src/app/view_builders/main_view.rs:174`, setting read
-  `refbox/src/app/mod.rs:9324`, hold times `refbox/src/app/mod.rs:4954`, press/release
-  `refbox/src/app/mod.rs:8504`
+  `refbox/src/app/mod.rs:9440`, hold times `refbox/src/app/mod.rs:5036`, press/release
+  `refbox/src/app/mod.rs:8608`
 - **SCR-MAIN-06** · "INFORMATION" `game-info` · Opens the game information screen · Shown only when
   the alarm button is shown and fouls are tracked (it replaces the game information table, which has
   no room) · Game Information (SCR-GAMEINFO) · `refbox/src/app/view_builders/main_view.rs:229`
@@ -267,10 +269,12 @@ version) at the top of the centre column, and the timeout ribbon along the botto
 - **SCR-MAIN-11** · "SCORE / BLACK" `dark-score-line-1` + `dark-score-line-2` (or "SCORE / WHITE"
   `light-score-line-1` + `light-score-line-2`) · Records a goal for that team. With TRACK CAP NUMBER
   `track-cap-number` on it first opens the scorer page; with it off the goal is added at once with no
-  scorer. A goal in sudden death ends the game and opens the score confirmation, whatever CONFIRM SCORE
-  is set to · Pressable in every period except between games · Add Score page (SCR-ADDSCORE) when
-  TRACK CAP NUMBER is on; otherwise stays, or Score Confirmation in sudden death ·
-  `refbox/src/app/view_builders/main_view.rs:441`, handler `refbox/src/app/mod.rs:5239`
+  scorer, and a second tap for the same team less than 1 second after that team's last tap is ignored
+  (BEH-SCORE-01). A goal in sudden death ends the game and opens the score confirmation, whatever
+  CONFIRM SCORE is set to · Pressable in every period except between games · Add Score page
+  (SCR-ADDSCORE) when TRACK CAP NUMBER is on; otherwise stays, or Score Confirmation in sudden death ·
+  `refbox/src/app/view_builders/main_view.rs:441`, handler `refbox/src/app/mod.rs:5339`, repeat
+  `refbox/src/app/mod.rs:5354`
 - **SCR-MAIN-12** · "PENALTIES" `penalties` with the team's penalty list below it. Each line reads
   "#7 - 1:23" (time left), "#7 - Served" `served`, or "#7 - TD" `total-dismissal` · Shows the team's
   penalties. Tapping opens the penalty list for both teams. The button turns red on the even seconds
@@ -352,11 +356,11 @@ screen (SCR-MAIN-06/07/08), or "BACK" on the Power page. No title. Built by
   game settings page · Always · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/game_info.rs:101`
 - **SCR-GAMEINFO-03** · "BACK" `back` (red) · Returns to the Main screen · Always · Main screen ·
-  `refbox/src/app/view_builders/game_info.rs:117`, handler `refbox/src/app/mod.rs:6790`
+  `refbox/src/app/view_builders/game_info.rs:117`, handler `refbox/src/app/mod.rs:6897`
 - **SCR-GAMEINFO-04** · "REFRESH" `refresh` · Fetches the schedule from the game site again · Remote
   source, between games, no refresh already running. Greyed when the saved login for the site has
   expired · — · `refbox/src/app/view_builders/game_info.rs:75`, rule `game_info.rs:27`, handler
-  `refbox/src/app/mod.rs:6127`
+  `refbox/src/app/mod.rs:6234`
 - **SCR-GAMEINFO-05** · "REFRESHING..." `refreshing` · Shows that a refresh is running; does nothing
   when tapped · Remote source while a refresh is running (any period) · — ·
   `refbox/src/app/view_builders/game_info.rs:71`
@@ -364,7 +368,7 @@ screen (SCR-MAIN-06/07/08), or "BACK" on the Power page. No title. Built by
   court back between games, ready to start it again · Remote source, any period other than between
   games, no refresh running. Greyed when the saved login for the site has expired · Confirmation page,
   restart variant (SCR-CONFIRM-13) · `refbox/src/app/view_builders/game_info.rs:80`, handler
-  `refbox/src/app/mod.rs:6119`
+  `refbox/src/app/mod.rs:6226`
 - **SCR-GAMEINFO-07** · Middle slot empty · No REFRESH or RESTART button · Game source is MANUAL · — ·
   `refbox/src/app/view_builders/game_info.rs:70`
 - **SCR-GAMEINFO-08** · "SETTINGS" `settings` · Opens the settings · Always · Settings main page
@@ -374,8 +378,8 @@ screen (SCR-MAIN-06/07/08), or "BACK" on the Power page. No title. Built by
 
 How you reach it: tap the time banner on any screen where it is not locked (SCR-BANNER-07). Opening it
 stops the game clock; closing it restarts the clock if it was running. No title. Built by
-`refbox/src/app/view_builders/time_edit.rs:9`; handlers `refbox/src/app/mod.rs:5101` (open) and
-`refbox/src/app/mod.rs:5152` (close). Shows the time banner (locked) and the timeout ribbon.
+`refbox/src/app/view_builders/time_edit.rs:9`; handlers `refbox/src/app/mod.rs:5197` (open) and
+`refbox/src/app/mod.rs:5252` (close). Shows the time banner (locked) and the timeout ribbon.
 
 - **SCR-TIMEEDIT-01** · "GAME TIME" `game-time` editor: the time, "+" and "-" buttons for minutes on
   the left, for seconds on the right, and "= 0" `zero` below the time · Changes the game clock by one
@@ -383,7 +387,11 @@ stops the game clock; closing it restarts the clock if it was running. No title.
   `refbox/src/app/view_builders/time_edit.rs:26`, editor
   `refbox/src/app/view_builders/shared_elements.rs:1017`
 - **SCR-TIMEEDIT-02** · "TIMEOUT" `timeout` editor (same controls) · Changes the running timeout's
-  clock · Only while a timeout is running · — · `refbox/src/app/view_builders/time_edit.rs:32`
+  clock. If the timeout ends while the page is open (END TIMEOUT or CANCEL TIMEOUT on the timeout
+  ribbon), the page drops the timeout's time and any change made to it; a "+" or "-" tap on this editor
+  that arrives after that is ignored, with a log line only · Only while a timeout is running · — ·
+  `refbox/src/app/view_builders/time_edit.rs:32`, dropped `refbox/src/app/mod.rs:8016`,
+  `refbox/src/app/mod.rs:8043`, ignored `refbox/src/app/mod.rs:5217`
 - **SCR-TIMEEDIT-03** · "Note: Game time is paused while on this screen" `Note-Game-time-is-paused` ·
   Tells the operator the clock is stopped · Always · — · `refbox/src/app/view_builders/time_edit.rs:50`
 - **SCR-TIMEEDIT-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without changing the clocks
@@ -391,16 +399,18 @@ stops the game clock; closing it restarts the clock if it was running. No title.
   (in whole seconds) from when the screen opened, BACK otherwise · The previous screen ·
   `refbox/src/app/view_builders/time_edit.rs:56`, label rule
   `refbox/src/app/view_builders/shared_elements.rs:1273`
-- **SCR-TIMEEDIT-05** · "APPLY" `apply` (green) · Sets the clocks to the edited times and returns to the
-  previous screen · Greyed until either time differs (in whole seconds) from when the screen opened · The
-  previous screen · `refbox/src/app/view_builders/time_edit.rs:61`
+- **SCR-TIMEEDIT-05** · "APPLY" `apply` (green) · Sets the game clock, and the timeout clock if the
+  timeout is still running (SCR-TIMEEDIT-02), to the edited times and returns to the previous screen ·
+  Greyed until either time differs (in whole seconds) from when the screen opened · The previous
+  screen · `refbox/src/app/view_builders/time_edit.rs:61`, timeout only if held
+  `refbox/src/app/mod.rs:5270`
 
 ### Score Edit screen
 
 How you reach it: two ways. (1) Tap a team score on the Main screen (SCR-MAIN-10): edit mode. (2)
 Answer "NO" on the Score Confirmation: final-score mode. No title. Built by
-`refbox/src/app/view_builders/score_edit.rs:9`; handlers `refbox/src/app/mod.rs:5230` and
-`refbox/src/app/mod.rs:5287`. In edit mode it shows the time banner (tappable) and the timeout ribbon;
+`refbox/src/app/view_builders/score_edit.rs:9`; handlers `refbox/src/app/mod.rs:5330` and
+`refbox/src/app/mod.rs:5394`. In edit mode it shows the time banner (tappable) and the timeout ribbon;
 in final-score mode the banner is locked and there is no ribbon.
 
 - **SCR-SCOREEDIT-01** · Black panel: "BLACK" `dark-team-name-caps`, the score, and "+" / "-" buttons
@@ -420,14 +430,14 @@ in final-score mode the banner is locked and there is no ribbon.
   an edit that leaves the scores unequal ends the game and opens the score confirmation · Edit mode only;
   greyed until a score differs from when the screen opened · Main screen, or Score Confirmation in
   sudden death · `refbox/src/app/view_builders/score_edit.rs:134`, handler
-  `refbox/src/app/mod.rs:5287`
+  `refbox/src/app/mod.rs:5394`
 - **SCR-SCOREEDIT-06** · "DONE" `done` (green) · Final-score mode: saves the final score and closes the
   score-confirmation window. Scores unequal: the game ends and the app moves to between games. Scores
   level: after the second half the pre-overtime break starts (overtime allowed), else the
   pre-sudden-death break (sudden death allowed), else the game ends as a draw; after the overtime
   second half the pre-sudden-death break or a draw; in sudden death, sudden death carries on unless its
   maximum time had run out (then a draw) (BEH-SCORE-06) · Final-score mode only; always pressable ·
-  Main screen · `refbox/src/app/view_builders/score_edit.rs:130`, handler `refbox/src/app/mod.rs:5297`,
+  Main screen · `refbox/src/app/view_builders/score_edit.rs:130`, handler `refbox/src/app/mod.rs:5404`,
   outcome `refbox/src/tournament_manager/mod.rs:3485`
 
 ### Score Confirmation screen
@@ -437,14 +447,14 @@ of every second half and overtime second half, whatever the score (also when the
 overtime or sudden death), and when a sudden death with a maximum time runs out; also after a goal or
 score edit that ends a game in sudden death, and when ending a timeout ends
 the game. No title. Built by `refbox/src/app/view_builders/confirmation.rs:266`; raised at
-`refbox/src/app/mod.rs:7705`, `refbox/src/app/mod.rs:5239`, `refbox/src/app/mod.rs:7863`. Shows the time
+`refbox/src/app/mod.rs:7809`, `refbox/src/app/mod.rs:5339`, `refbox/src/app/mod.rs:7967`. Shows the time
 banner (locked) and no timeout ribbon.
 
 - **SCR-SCORECONFIRM-01** · "Connection issue detected. Score will still be queued — find an admin to
   resolve." `portal-advisory-at-game-end` (white on red) · Warns that the result could not be sent yet
   · Only when this game's result will be queued (remote source with a linked event) and the connection
   indicator is red. Never on MANUAL · — · `refbox/src/app/view_builders/confirmation.rs:259`,
-  `confirmation.rs:306`, queued test `refbox/src/app/mod.rs:9461`
+  `confirmation.rs:306`, queued test `refbox/src/app/mod.rs:9577`
 - **SCR-SCORECONFIRM-02** · "Is this score correct? / Confirm with chief referee." `confirm-score`, with
   the Black and White scores and a countdown · Asks the operator to confirm the final score with the
   chief referee · Always · — · `refbox/src/app/view_builders/confirmation.rs:282`
@@ -452,7 +462,7 @@ banner (locked) and no timeout ribbon.
   unequal: the game ends. Scores level: the game goes on to the pre-overtime or pre-sudden-death break
   when allowed, sudden death carries on (unless its maximum had run out), otherwise the game ends as a
   draw (BEH-SCORE-06) · Always · Main screen · `refbox/src/app/view_builders/confirmation.rs:291`,
-  handler `refbox/src/app/mod.rs:7758`
+  handler `refbox/src/app/mod.rs:7862`
 - **SCR-SCORECONFIRM-04** · "NO" `no` (red) · Opens the score editor in final-score mode · Always ·
   Score Edit, final-score mode (SCR-SCOREEDIT) · `refbox/src/app/view_builders/confirmation.rs:294`
 - **SCR-SCORECONFIRM-05** · Automatic confirmation (no label of its own; the countdown is shown in
@@ -466,13 +476,13 @@ banner (locked) and no timeout ribbon.
   allowed), else the minimum break alone; after the overtime second half, the pre-sudden-death break or
   the minimum break; after sudden death, half the minimum break · Whenever a game-end confirmation is
   up · Main screen · countdown `refbox/src/tournament_manager/mod.rs:3360`, expiry
-  `refbox/src/tournament_manager/mod.rs:2709`, app `refbox/src/app/mod.rs:7789`
+  `refbox/src/tournament_manager/mod.rs:2709`, app `refbox/src/app/mod.rs:7893`
 
 ### Penalties screen (penalty list for both teams)
 
 How you reach it: tap "PENALTIES" on either team's column of the Main screen (SCR-MAIN-12). Changes
 made here are held until APPLY. No title. Built by `refbox/src/app/view_builders/penalties.rs:11`;
-handlers `refbox/src/app/mod.rs:5340` (open) and `refbox/src/app/mod.rs:5431` (close). Shows the time
+handlers `refbox/src/app/mod.rs:5447` (open) and `refbox/src/app/mod.rs:5538` (close). Shows the time
 banner and the timeout ribbon.
 
 - **SCR-PENALTIES-01** · "BLACK PENALTIES" `black-penalties` and "WHITE PENALTIES" `white-penalties`
@@ -499,7 +509,7 @@ banner and the timeout ribbon.
   8 penalties still running, or the save fails part-way, the Confirmation page error variant opens
   instead of the Main screen · Greyed until something has been added, edited or deleted · Main screen,
   or the Confirmation page error variant (SCR-CONFIRM-03) ·
-  `refbox/src/app/view_builders/penalties.rs:71`, handler `refbox/src/app/mod.rs:5431`, limit
+  `refbox/src/app/view_builders/penalties.rs:71`, handler `refbox/src/app/mod.rs:5538`, limit
   `refbox/src/penalty_editor.rs:425`
 
 ### Keypad panel (shared by the number-entry pages)
@@ -514,8 +524,8 @@ banner and the timeout ribbon.
   NUMBER:" `player-number` (Add Score, Penalty, Add Foul, Add Warning), "GAME / NUMBER:" `game-number`
   (Game Number), "CODE" `portal-login-code` (Portal login) · Shows what is being entered and the
   number so far. On the player pages it shows "-" (a fixed symbol) when no player is chosen · Always · — ·
-  `refbox/src/app/view_builders/keypad_pages/mod.rs:296`, labels `refbox/src/app/message.rs:1098`,
-  value `keypad_pages/mod.rs:235`, Portal login label `refbox/src/app/message.rs:1107`
+  `refbox/src/app/view_builders/keypad_pages/mod.rs:296`, labels `refbox/src/app/message.rs:1359`,
+  value `keypad_pages/mod.rs:235`, Portal login label `refbox/src/app/message.rs:1368`
 - **SCR-KEYPAD-02** · Number pad: "7" "8" "9" / "4" "5" "6" / "1" "2" "3" / "0" and a backspace icon
   (digits are fixed symbols, not translated) · Each digit adds to the end of the number; backspace
   removes the last digit. A digit that would go past the page's maximum is ignored (player 99, game
@@ -523,8 +533,8 @@ banner and the timeout ribbon.
   Greyed and not pressable when the entry names no player: a team goal, an "equal" foul, or a team
   warning · — ·
   `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:255`, digit
-  handling `refbox/src/app/mod.rs:5750`, maximums `refbox/src/app/message.rs:1086`,
-  Portal login `refbox/src/app/message.rs:1094`
+  handling `refbox/src/app/mod.rs:5857`, maximums `refbox/src/app/message.rs:1347`,
+  Portal login `refbox/src/app/message.rs:1355`
 - **SCR-KEYPAD-03** · Player grid: the team's cap numbers as buttons in the team's colour, in rows of
   three, lowest first, each number once (6 cells in Hockey 3v3, 12 in Hockey 6v6, 15 in Rugby; leftover
   cells blank). On a roster larger than that, the highest numbers are left off and can only be entered
@@ -534,18 +544,18 @@ banner and the timeout ribbon.
   game site (between games the roster for the next game is read live; during a game the copy taken at
   kick-off is used); and the number already entered, if any, is on that roster. Otherwise the number
   pad is shown · — · `refbox/src/app/view_builders/keypad_pages/player_grid.rs:108`,
-  `player_grid.rs:360`, size limit `player_grid.rs:82`, roster choice `refbox/src/app/mod.rs:9365`
+  `player_grid.rs:360`, size limit `player_grid.rs:82`, roster choice `refbox/src/app/mod.rs:9481`
 - **SCR-KEYPAD-04** · Tapping a team button clears the number · Tapping either team button on a player
   page (the chosen one included) resets the number to none, because a number means a different person
   on each roster · Player pages · — ·
-  `refbox/src/app/mod.rs:5818`, reset `refbox/src/app/mod.rs:5835`
+  `refbox/src/app/mod.rs:5925`, reset `refbox/src/app/mod.rs:5942`
 
 ### Add Score page (scorer entry)
 
 How you reach it: "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRACK CAP NUMBER
 `track-cap-number` is on (SCR-MAIN-11). It opens with that team chosen and no player. Built by
 `refbox/src/app/view_builders/keypad_pages/score_add.rs:13`; close handler
-`refbox/src/app/mod.rs:5851`. Left panel: the keypad panel (SCR-KEYPAD).
+`refbox/src/app/mod.rs:5958`. Left panel: the keypad panel (SCR-KEYPAD).
 
 - **SCR-ADDSCORE-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose which
   team scored; the chosen one is highlighted · Always · — ·
@@ -554,7 +564,7 @@ How you reach it: "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRA
   buttons) · Marks the goal as the team's, with no individual scorer (an unknown scorer, or a penalty
   goal). Turning it on clears any player number and greys the keypad panel; tap again to turn it off ·
   Always · — · `refbox/src/app/view_builders/keypad_pages/score_add.rs:36`, handler
-  `refbox/src/app/mod.rs:7175`
+  `refbox/src/app/mod.rs:7279`
 - **SCR-ADDSCORE-03** · "CANCEL" `cancel` (red) · Closes without adding a goal · Always · Main screen ·
   `refbox/src/app/view_builders/keypad_pages/score_add.rs:46`
 - **SCR-ADDSCORE-04** · "DONE" `done` (green) · Adds the goal for the chosen team and scorer. In sudden
@@ -567,7 +577,7 @@ How you reach it: "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRA
 How you reach it: from the Penalties screen (SCR-PENALTIES-01, -02, -05): a row to edit an existing
 penalty, the empty row or "NEW" for a new one. Built by
 `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:13`; close handler
-`refbox/src/app/mod.rs:5536`. Left panel: the keypad panel (SCR-KEYPAD). Changes made here are held on
+`refbox/src/app/mod.rs:5643`. Left panel: the keypad panel (SCR-KEYPAD). Changes made here are held on
 the Penalties screen until its APPLY.
 
 - **SCR-PENALTYEDIT-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose the
@@ -615,7 +625,7 @@ page and are saved by its APPLY. No title. Built by
 - **SCR-TEAMTIMEOUTS-04** · "CANCEL" `cancel` (red) · Returns without keeping the choices · Always (does
   not change to BACK) · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:143`, return
-  `refbox/src/app/mod.rs:7022`
+  `refbox/src/app/mod.rs:7126`
 - **SCR-TEAMTIMEOUTS-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game Options page ·
   Always pressable (no has-changes check on this page) · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:148`
@@ -635,7 +645,7 @@ Changes go back to that page and are saved by its APPLY. No title. Built by
   `refbox/src/config.rs:437`
 - **SCR-GAMENUMBER-02** · "CANCEL" `cancel` (red) · Returns without keeping the changes · Always ·
   Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:54`,
-  return `refbox/src/app/mod.rs:7019`
+  return `refbox/src/app/mod.rs:7123`
 - **SCR-GAMENUMBER-03** · "APPLY" `apply` (green) · Returns and keeps the number and court count for the
   Game Options page · Greyed until the number or the court count differs from when the page opened ·
   Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:58`,
@@ -646,7 +656,7 @@ Changes go back to that page and are saved by its APPLY. No title. Built by
 How you reach it: the SUDDEN DEATH tile on the Game Options page (SCR-GAMEOPTS). Choices go back to that
 page and are saved by its APPLY. No title. Built by
 `refbox/src/app/view_builders/sudden_death_edit.rs:125`; reached from
-`refbox/src/app/view_builders/configuration.rs:1053`; opened at `refbox/src/app/mod.rs:6852`. Shows
+`refbox/src/app/view_builders/configuration.rs:1053`; opened at `refbox/src/app/mod.rs:6959`. Shows
 the time banner and the timeout ribbon.
 
 - **SCR-SUDDENDEATH-01** · "SUDDEN DEATH" `sudden-death` with "NO" `no` and "YES" `yes` · Choose whether
@@ -663,7 +673,7 @@ the time banner and the timeout ribbon.
 - **SCR-SUDDENDEATH-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the
   choices · Always. Reads CANCEL once anything differs from when the page opened (the time counts only
   under SET) · Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/sudden_death_edit.rs:189`,
-  return `refbox/src/app/mod.rs:7013`
+  return `refbox/src/app/mod.rs:7117`
 - **SCR-SUDDENDEATH-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game Options page ·
   Greyed until something changed, and while SET with 0:00 is chosen and sudden death is YES · Game Options
   page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/sudden_death_edit.rs:194`, rule
@@ -674,7 +684,7 @@ the time banner and the timeout ribbon.
 How you reach it: it is raised by an action that needs a decision, mostly a settings APPLY (the Settings pages)
 and RESTART on the Game Information screen. It shows one message and one to four buttons; which ones
 depend on what raised it. No title. Built by `refbox/src/app/view_builders/confirmation.rs:12`;
-choices handled at `refbox/src/app/mod.rs:7515`. Shows the time banner (locked) and the timeout ribbon.
+choices handled at `refbox/src/app/mod.rs:7619`. Shows the time banner (locked) and the timeout ribbon.
 The button labels used across the variants are: "GO BACK TO EDITOR" `go-back-to-editor`, "DISCARD
 CHANGES" `discard-changes`, "END CURRENT GAME AND APPLY CHANGES" `end-current-game-and-apply-changes`,
 "END CURRENT GAME AND APPLY CHANGE" `end-current-game-and-apply-change`, "KEEP CURRENT GAME AND APPLY
@@ -690,43 +700,43 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   GAME AND APPLY CHANGES · Raised by the Game Options page APPLY when game settings change during a game · GO
   BACK TO EDITOR: Game Options page. DISCARD CHANGES: Settings main page. END CURRENT GAME AND
   APPLY CHANGES: Settings main page · `refbox/src/app/view_builders/confirmation.rs:25`, raised
-  `refbox/src/app/mod.rs:3771`, choices `refbox/src/app/mod.rs:3902`, END landing
-  `refbox/src/app/mod.rs:4030`
+  `refbox/src/app/mod.rs:3852`, choices `refbox/src/app/mod.rs:3983`, END landing
+  `refbox/src/app/mod.rs:4111`
 - **SCR-CONFIRM-02** · "How would you like to apply this game number change?"
   `apply-this-game-number-change` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES, KEEP CURRENT GAME AND
   APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game Options page APPLY when the game number
   changes during a game · GO BACK TO EDITOR: Game Options page. DISCARD CHANGES: Settings main page.
   KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings main page ·
-  `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3837`, landings
-  `refbox/src/app/mod.rs:4030`, `refbox/src/app/mod.rs:4077`
+  `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3918`, landings
+  `refbox/src/app/mod.rs:4111`, `refbox/src/app/mod.rs:4158`
 - **SCR-CONFIRM-03** · An error message (English text, not from the translation file) · Button: OK ·
   Raised after APPLY on the penalty, warning or foul list when (a) a team has more than 8 penalties
   still running: the changes ARE saved, and the message only warns that some penalties will not show
   on the Main screen (penalty list only); or (b) applying the changes failed part-way: the message says
   some of the changes may have been applied · OK: Main screen · `refbox/src/app/view_builders/confirmation.rs:29`, raised
-  `refbox/src/app/mod.rs:5450`, `mod.rs:5472`, `mod.rs:5494`, OK `refbox/src/app/mod.rs:7659`; saved
-  then warned `refbox/src/penalty_editor.rs:363`, too-long text `refbox/src/app/mod.rs:5437`, part-way
-  text `refbox/src/app/mod.rs:5441`
+  `refbox/src/app/mod.rs:5557`, `mod.rs:5579`, `mod.rs:5601`, OK `refbox/src/app/mod.rs:7763`; saved
+  then warned `refbox/src/penalty_editor.rs:363`, too-long text `refbox/src/app/mod.rs:5544`, part-way
+  text `refbox/src/app/mod.rs:5548`
 - **SCR-CONFIRM-04** · "When { UWH or UWR }PORTAL is enabled, all fields must be filled out."
   `portal-enabled` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES · Raised by the Game Options page APPLY when
   the Portal is on but the event, court or game is not all chosen · As SCR-CONFIRM-01 ·
-  `refbox/src/app/view_builders/confirmation.rs:30`, raised `refbox/src/app/mod.rs:3709`
+  `refbox/src/app/view_builders/confirmation.rs:30`, raised `refbox/src/app/mod.rs:3790`
 - **SCR-CONFIRM-05** · "Invalid code entered. / Please try again." `uwhportal-token-invalid-code`, or
   "The connection is not expecting communication. / Please try again."
   `uwhportal-token-no-pending-link` · Button: OK · Raised when linking to the game site fails with that
   reply · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:33`, raised
-  `refbox/src/app/mod.rs:8454`, OK `refbox/src/app/mod.rs:7660`
+  `refbox/src/app/mod.rs:8558`, OK `refbox/src/app/mod.rs:7764`
 - **SCR-CONFIRM-06** · "The site sent an access key this refbox cannot use. / Ask the site for the key
   again." `uwhportal-token-unusable-key` · Button: OK · Raised when the site's access key cannot be
   used · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:40`, raised
-  `refbox/src/app/mod.rs:8379`
+  `refbox/src/app/mod.rs:8483`
 - **SCR-CONFIRM-07** · "Switching to manual will clear the loaded schedule and reset the time before the
   next game. A game is in progress." `apply-switch-to-manual` · Buttons: GO BACK TO EDITOR, DISCARD
   CHANGES, KEEP CURRENT GAME AND APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game Options
   page APPLY when the Portal is turned off during a game · GO BACK TO EDITOR: Game Options page.
   DISCARD CHANGES, KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings main
-  page · `refbox/src/app/view_builders/confirmation.rs:41`, raised `refbox/src/app/mod.rs:3721`,
-  landings `refbox/src/app/mod.rs:4276`, `mod.rs:4301`, `mod.rs:4305`, `mod.rs:4307`
+  page · `refbox/src/app/view_builders/confirmation.rs:41`, raised `refbox/src/app/mod.rs:3802`,
+  landings `refbox/src/app/mod.rs:4357`, `mod.rs:4382`, `mod.rs:4386`, `mod.rs:4388`
 - **SCR-CONFIRM-08** · "Changing the app mode will disable the link to { UWH } Portal and you must
   re-connect to { UWR } Portal." `mode-switch-portal-tenant`, or, when the source is a custom site,
   "Changing the app mode needs a restart. Your custom site stays connected." `mode-switch-custom-site` ·
@@ -734,13 +744,13 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   between Hockey and Rugby, or to or from Beep Test (not between Hockey 6v6 and 3v3). When Beep Test is
   one side, its portal name is blank, so the message reads, for example, "...and you must re-connect
   to  Portal." with no name · CANCEL: App Options page. RESTART TO APPLY: restarts the
-  app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3492`
+  app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3573`
   (`crosses_portal`, `refbox/src/app/view_builders/shared_elements.rs:459`), CANCEL landing
-  `refbox/src/app/mod.rs:3939`
+  `refbox/src/app/mod.rs:4020`
 - **SCR-CONFIRM-09** · "The game source can not be changed while a game is in progress."
   `source-locked-game` · Button: GO BACK TO EDITOR · Raised when an APPLY or source tap would change the
   site during a game · The settings page it came from, with your unsaved changes kept ·
-  `refbox/src/app/view_builders/confirmation.rs:57`, return `refbox/src/app/mod.rs:7520`
+  `refbox/src/app/view_builders/confirmation.rs:57`, return `refbox/src/app/mod.rs:7624`
 - **SCR-CONFIRM-10** · "Game results are still waiting to be sent. If you switch now, they will be
   discarded and lost." `results-waiting-switch` · Buttons: GO BACK, SEE QUEUED RESULTS, SWITCH ANYWAY ·
   Raised when a source switch would leave results waiting to be sent · SEE QUEUED RESULTS: Portal detail
@@ -749,12 +759,12 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   results, then: after a source button tap, Game Options page with the switch made; after an APPLY,
   back to that settings page and the APPLY runs again, which may raise its own confirmation. If the
   results cannot be discarded, nothing changes and the page stays ·
-  `refbox/src/app/view_builders/confirmation.rs:58`, choices `refbox/src/app/mod.rs:2643`, re-check
-  `refbox/src/app/mod.rs:2674`, discard failure `refbox/src/app/mod.rs:2682`, tap
-  `refbox/src/app/mod.rs:2689`, apply `refbox/src/app/mod.rs:2694`, GO BACK `refbox/src/app/mod.rs:2706`
+  `refbox/src/app/view_builders/confirmation.rs:58`, choices `refbox/src/app/mod.rs:2724`, re-check
+  `refbox/src/app/mod.rs:2755`, discard failure `refbox/src/app/mod.rs:2763`, tap
+  `refbox/src/app/mod.rs:2770`, apply `refbox/src/app/mod.rs:2775`, GO BACK `refbox/src/app/mod.rs:2787`
 - **SCR-CONFIRM-11** · "You can not connect to the game source while a game is in progress."
   `link-locked-game` · Button: GO BACK TO EDITOR · Raised when linking is tried during a game · Game Options
-  page · `refbox/src/app/view_builders/confirmation.rs:59`, return `refbox/src/app/mod.rs:7541`
+  page · `refbox/src/app/view_builders/confirmation.rs:59`, return `refbox/src/app/mod.rs:7645`
 - **SCR-CONFIRM-12** · "Switching to { source } will clear the event, court and game you have
   selected." `source-switch-clears-selection`, where { source } is "UWH PORTAL" / "UWR PORTAL"
   `source-portal` or "CUSTOM" `source-custom` (`manual-games` "MANUAL GAMES:" exists in the same
@@ -762,25 +772,25 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   Raised by a source button tap that would clear a fully linked game · GO BACK TO EDITOR: Game Options
   page. SWITCH AND CLEAR SELECTION: Game Options page after switching, or SCR-CONFIRM-09 / -10
   if a game or waiting results block it · `refbox/src/app/view_builders/confirmation.rs:60`, names
-  `refbox/src/app/view_builders/shared_elements.rs:468`, choices `refbox/src/app/mod.rs:7553`
+  `refbox/src/app/view_builders/shared_elements.rs:468`, choices `refbox/src/app/mod.rs:7657`
 - **SCR-CONFIRM-13** · "Restart this game? The score, fouls and penalties will be lost and nothing is
   sent to the Portal." `restart-game-confirm` · Buttons: GO BACK (green), RESTART GAME (red) · Raised by
   RESTART on the Game Information screen · GO BACK: Game Information. RESTART GAME: Main screen, on
   every path, including the ones where the restart is not carried out (for example when the game
   source is no longer remote) · `refbox/src/app/view_builders/confirmation.rs:64`, choices
-  `refbox/src/app/mod.rs:7626`, landings `refbox/src/app/mod.rs:2046`, `mod.rs:2059`, `mod.rs:2086`,
-  `mod.rs:2098`, `mod.rs:2112`
+  `refbox/src/app/mod.rs:7730`, landings `refbox/src/app/mod.rs:2127`, `mod.rs:2140`, `mod.rs:2167`,
+  `mod.rs:2179`, `mod.rs:2193`
 
 ### Power page `[hardware]`
 
 How you reach it: the power icon button on the Settings main page (SCR-SETTINGS), which is shown only on a
 Raspberry Pi (or with the `--force-power-controls` option, see "Not for operators"). No title. Built by
 `refbox/src/app/view_builders/power.rs:7`; entry button `refbox/src/app/view_builders/configuration.rs:527`;
-visibility `refbox/src/app/mod.rs:4520`. Shows the time banner (locked) and no timeout ribbon.
+visibility `refbox/src/app/mod.rs:4601`. Shows the time banner (locked) and no timeout ribbon.
 
 - **SCR-POWER-01** · "SHUT DOWN" `shut-down` (orange) `[hardware]` · Powers the Raspberry Pi off ·
   Always on this page. Off a Pi (forced on) it only writes a log line · — ·
-  `refbox/src/app/view_builders/power.rs:22`, handler `refbox/src/app/mod.rs:5899`
+  `refbox/src/app/view_builders/power.rs:22`, handler `refbox/src/app/mod.rs:6006`
 - **SCR-POWER-02** · "RESTART PI" `restart-pi` (yellow) `[hardware]` · Reboots the Raspberry Pi · Always
   on this page. Off a Pi it only writes a log line · — · `refbox/src/app/view_builders/power.rs:26`
 - **SCR-POWER-03** · "RESTART REFBOX" `restart-refbox` (blue) · Closes and restarts the refbox app ·
@@ -792,29 +802,29 @@ visibility `refbox/src/app/mod.rs:4520`. Shows the time banner (locked) and no t
 
 These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
 in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (SCR-BEEPSETTINGS) and normally never
-shows these pages (`refbox/src/app/mod.rs:6796`); the one exception is after the startup rollback
+shows these pages (`refbox/src/app/mod.rs:6903`); the one exception is after the startup rollback
 notice, whose BACK leaves a Beep Test refbox on the game screens (SCR-UPDATES-06). Every page in this group shows the time banner (short version,
 not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
-ribbon (`refbox/src/app/mod.rs:9632`). None of them has a title unless an item below says so.
+ribbon (`refbox/src/app/mod.rs:9748`). None of them has a title unless an item below says so.
 
 **How changes are held.** Opening settings copies the current settings into a working copy
-(`refbox/src/app/mod.rs:4412`). A change on a page is held in that copy until the page's own APPLY
+(`refbox/src/app/mod.rs:4493`). A change on a page is held in that copy until the page's own APPLY
 saves it; the page's BACK/CANCEL throws it away. Each page compares the working copy against a
 snapshot taken when the page was opened (`refbox/src/app/view_builders/configuration.rs:285`,
-snapshot `refbox/src/app/mod.rs:4335`): the left footer button reads "BACK" `back` while nothing
+snapshot `refbox/src/app/mod.rs:4416`): the left footer button reads "BACK" `back` while nothing
 differs and "CANCEL" `cancel` once something does
 (`refbox/src/app/view_builders/shared_elements.rs:1273`), and APPLY is greyed while nothing differs.
 After APPLY or CANCEL on a page, the app moves to that page's parent (Game Options, App Options, User
 Options and Language go to the Settings main page; Display Options and Sound Options go to User
 Options; Buzzer Sound and Remotes go to Sound Options; Site URL goes to Game Options) and takes a new
-snapshot there (`refbox/src/app/mod.rs:4485`). Every APPLY also saves the settings file
-(`refbox/src/app/mod.rs:6397`).
+snapshot there (`refbox/src/app/mod.rs:4566`). Every APPLY also saves the settings file
+(`refbox/src/app/mod.rs:6504`).
 
 ### Settings main page
 
 How you reach it: "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08); also APPLY, BACK or
 CANCEL on Game Options, App Options, User Options and Language. Built by
-`refbox/src/app/view_builders/configuration.rs:493`; opened at `refbox/src/app/mod.rs:6176`.
+`refbox/src/app/view_builders/configuration.rs:493`; opened at `refbox/src/app/mod.rs:6283`.
 
 - **SCR-SETTINGS-01** · "GAME OPTIONS" `game-options` · Opens the game settings · Always · Game Options
   page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:502`
@@ -824,14 +834,14 @@ CANCEL on Game Options, App Options, User Options and Language. Built by
   User Options page (SCR-USEROPTS) · `refbox/src/app/view_builders/configuration.rs:513`
 - **SCR-SETTINGS-04** · "LANGUAGE" `language` · Opens the language picker · Always · Language page
   (SCR-LANGUAGE) · `refbox/src/app/view_builders/configuration.rs:516`, handler
-  `refbox/src/app/mod.rs:6195`
+  `refbox/src/app/mod.rs:6302`
 - **SCR-SETTINGS-05** · Power button (blue, a power icon, no text) `[hardware]` · Opens the Power page ·
   Shown only on a Raspberry Pi, or with the `--force-power-controls` option (see "Not for operators");
   otherwise the slot is empty · Power page (SCR-POWER) ·
-  `refbox/src/app/view_builders/configuration.rs:527`, visibility `refbox/src/app/mod.rs:4520`
+  `refbox/src/app/view_builders/configuration.rs:527`, visibility `refbox/src/app/mod.rs:4601`
 - **SCR-SETTINGS-06** · "BACK" `back` (red) · Leaves settings. Anything still held on a page and not
   applied is dropped · Always · Main screen · `refbox/src/app/view_builders/configuration.rs:558`,
-  handler `refbox/src/app/mod.rs:6790`
+  handler `refbox/src/app/mod.rs:6897`
 
 ### Game Options page
 
@@ -849,13 +859,13 @@ layout** when it is the Portal or a custom site. Both share MANUAL GAMES at top 
   the custom site) and the page changes to the remote layout; when that source is the Portal, the
   Portal event list is fetched again. On NO, tapping it holds MANUAL and clears the held event, court
   and game. Either way nothing is saved until APPLY · Always · — ·
-  `refbox/src/app/view_builders/configuration.rs:794`, handler `refbox/src/app/mod.rs:7303`
+  `refbox/src/app/view_builders/configuration.rs:794`, handler `refbox/src/app/mod.rs:7407`
 
 Manual layout (four rows of three tiles):
 
 - **SCR-GAMEOPTS-02** · "OVERTIME ALLOWED:" `overtime-allowed` with YES / NO · Turns overtime on or off
   · Manual layout · — · `refbox/src/app/view_builders/configuration.rs:1038`, handler
-  `refbox/src/app/mod.rs:7236`
+  `refbox/src/app/mod.rs:7340`
 - **SCR-GAMEOPTS-03** · "SUDDEN DEATH ALLOWED:" `sudden-death-allowed` with "NO", "YES", or "MAX"
   `sd-max` over the maximum time · Opens the sudden death page. "YES" means sudden death with no
   maximum; a stored maximum of 0:00 also shows "YES" · Manual layout · Sudden Death page
@@ -911,8 +921,8 @@ Remote layout (a row of source buttons, then three full-width rows):
   are waiting to be sent (SCR-CONFIRM-10); the held event, court and game are all chosen
   (SCR-CONFIRM-12) · Remote layout · Stays on Game Options, or the confirmation named ·
   `refbox/src/app/view_builders/configuration.rs:964`, `configuration.rs:975`, handler
-  `refbox/src/app/mod.rs:7343`, order of checks `refbox/src/app/mod.rs:1194`, switch
-  `refbox/src/app/mod.rs:2952`, CANCEL baseline `refbox/src/app/mod.rs:3086`
+  `refbox/src/app/mod.rs:7447`, order of checks `refbox/src/app/mod.rs:1275`, switch
+  `refbox/src/app/mod.rs:3033`, CANCEL baseline `refbox/src/app/mod.rs:3167`
 - **SCR-GAMEOPTS-14** · "EVENT:" `event` with the event's name, "None Selected" `none-selected`, or
   "Loading..." `loading` · Opens the event list · Remote layout, Portal held (a custom site shows SITE
   here instead). Reads "Loading..." and is greyed until the Portal event list has arrived · Select
@@ -930,14 +940,14 @@ Remote layout (a row of source buttons, then three full-width rows):
   COURT and GAME · Remote layout. Pressable, and showing a status, only when an event is held;
   otherwise the box is blank and greyed. Tapping during a game opens SCR-CONFIRM-11 instead ·
   Portal login page (SCR-PORTALLOGIN), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
-  `configuration.rs:908`, `configuration.rs:933`, game check `refbox/src/app/mod.rs:5733`
+  `configuration.rs:908`, `configuration.rs:933`, game check `refbox/src/app/mod.rs:5840`
 - **SCR-GAMEOPTS-17** · "COURT:" `court` with the court name, "None Selected", "Loading..." (the
   event's courts have not arrived), or blank (no event held, or the event is not from the held source)
   · Opens the court list · Remote layout. Pressable only when the event has more than one court and
   the access key is not rejected. An event with a single court has it chosen automatically and the
   tile is greyed while showing it · Select list, courts (SCR-PICKLIST) ·
   `refbox/src/app/view_builders/configuration.rs:1026`, label `configuration.rs:852`, press
-  `configuration.rs:874`, automatic court `refbox/src/app/mod.rs:7099`
+  `configuration.rs:874`, automatic court `refbox/src/app/mod.rs:7203`
 
 Footer (both layouts):
 
@@ -945,7 +955,7 @@ Footer (both layouts):
   page and leaves · Always pressable. Reads CANCEL once anything on the page differs from when it was
   opened: a game setting, the game number, the court count, the source, the event, the court or the
   schedule · Settings main page · `refbox/src/app/view_builders/configuration.rs:1214`, rule
-  `configuration.rs:295`, handler `refbox/src/app/mod.rs:6405`
+  `configuration.rs:295`, handler `refbox/src/app/mod.rs:6512`
 - **SCR-GAMEOPTS-19** · "GAME:" `game-select` with a game number · Manual layout: shows the number held
   on the page (when opened: the next game's number between games, the current game's during a game)
   and opens the game number page. Remote layout: shows the held game's number; "None Selected" (in
@@ -955,7 +965,7 @@ Footer (both layouts):
   access key is not rejected, the held event belongs to the held source, and the event, court and
   schedule are all present · Game Number page (SCR-GAMENUMBER), or Select list, games (SCR-PICKLIST)
   · `refbox/src/app/view_builders/configuration.rs:1222`, label `configuration.rs:768`, press
-  `configuration.rs:753`, starting number `refbox/src/app/mod.rs:4441`
+  `configuration.rs:753`, starting number `refbox/src/app/mod.rs:4522`
 - **SCR-GAMEOPTS-20** · "APPLY" `apply` (green) · Saves the page. Between games: the game settings
   (manual layout) or the chosen game's timing from the schedule (remote layout) take effect for the
   next game, the next game number is set, the court count is saved, and the event and court become
@@ -968,15 +978,15 @@ Footer (both layouts):
   chosen court, or the event is not from the held source on the site the refbox is talking to;
   (manual layout) GAME BLOCK is red, or any length tile is red · Settings main page, or the
   confirmation named · `refbox/src/app/view_builders/configuration.rs:1229`, rules
-  `configuration.rs:204`, `configuration.rs:2104`, handler `refbox/src/app/mod.rs:6210`, commit
-  `refbox/src/app/mod.rs:3690`
+  `configuration.rs:204`, `configuration.rs:2104`, handler `refbox/src/app/mod.rs:6317`, commit
+  `refbox/src/app/mod.rs:3771`
 
 ### Length editor page
 
 How you reach it: any time tile on the Game Options manual layout (SCR-GAMEOPTS-04 to -09, -11, -12).
 It opens on the value held on Game Options. Changes go back to Game Options and are saved by its
 APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
-`refbox/src/app/mod.rs:6803`.
+`refbox/src/app/mod.rs:6910`.
 
 - **SCR-LENGTHEDIT-01** · "2 HALVES" `two-halves` and "1 PERIOD" `one-period` · Choose a game of two
   halves or one period. The chosen one is blue and does nothing when tapped; tapping the grey one
@@ -988,7 +998,7 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
   for minutes on the left and seconds on the right, and "= 0" `zero` · Changes the length one minute
   or one second at a time, up to 99:59, or sets it to 0:00 · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2132`, editor
-  `refbox/src/app/view_builders/shared_elements.rs:1017`, limits `refbox/src/app/mod.rs:5134`
+  `refbox/src/app/view_builders/shared_elements.rs:1017`, limits `refbox/src/app/mod.rs:5234`
 - **SCR-LENGTHEDIT-03** · Colour of the time · Red when APPLY will refuse it: 0:00 for any length other
   than GAME BLOCK, or a game block that is too short (rule as SCR-GAMEOPTS-12, worked out with the
   value on screen and the 2 HALVES / 1 PERIOD choice). Yellow for a tight game block. Normal
@@ -1004,17 +1014,17 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
   Always pressable. Reads CANCEL once the value differs in whole seconds from when the page opened, or
   (half-length editor) the 2 HALVES / 1 PERIOD choice changed · Game Options (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/configuration.rs:2288`, rule `configuration.rs:1886`, return
-  `refbox/src/app/mod.rs:7007`
+  `refbox/src/app/mod.rs:7111`
 - **SCR-LENGTHEDIT-07** · "APPLY" `apply` (green) · Returns and keeps the value (and, on the half-length
   editor, the halves choice) for Game Options · Greyed until something changed, and while the value is
   red (SCR-LENGTHEDIT-03) · Game Options (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/configuration.rs:2293`, rule `configuration.rs:1988`, handler
-  `refbox/src/app/mod.rs:6904`
+  `refbox/src/app/mod.rs:7008`
 
 ### Length help page
 
 How you reach it: "?" on the length editor (SCR-LENGTHEDIT-05). Built by
-`refbox/src/app/view_builders/configuration.rs:2424`; opened at `refbox/src/app/mod.rs:6827`.
+`refbox/src/app/view_builders/configuration.rs:2424`; opened at `refbox/src/app/mod.rs:6934`.
 
 - **SCR-LENGTHHELP-01** · Title (the editor's title, SCR-LENGTHEDIT-02) and an explanation, one of:
   "The length of a half during regular play" `length-of-half-during-regular-play` (or "The length of
@@ -1032,20 +1042,21 @@ How you reach it: "?" on the length editor (SCR-LENGTHEDIT-05). Built by
   `refbox/src/app/view_builders/configuration.rs:2440`
 - **SCR-LENGTHHELP-02** · "BACK" `back` (red) · Returns to the editor with the value as it was being
   edited · Always · Length editor (SCR-LENGTHEDIT) · `refbox/src/app/view_builders/configuration.rs:2471`,
-  handler `refbox/src/app/mod.rs:6834`
+  handler `refbox/src/app/mod.rs:6941`
 
 ### Select list page (event, court or game)
 
 How you reach it: EVENT, COURT or GAME on the Game Options remote layout (SCR-GAMEOPTS-14, -17, -19).
-The event and court lists open at the top. The game list's starting position is worked out from the
-schedule in use, not the one held on the page (`refbox/src/app/mod.rs:6881`): it opens scrolled to the
-held game when both schedules list the same games for that court, and otherwise may open at the top
-or at the wrong place (after a new event has been chosen in the same visit, for example). Built by
-`refbox/src/app/view_builders/list_selector.rs:21`; opened at `refbox/src/app/mod.rs:6878`.
+The event and court lists open at the top. The game list opens with the held game in its top row,
+worked out from the schedule held on the page, the same one it lists (`refbox/src/app/mod.rs:6992`,
+`refbox/src/app/view_builders/list_selector.rs:36`). Where that would leave fewer than four rows on
+screen it opens at the last full page instead, so a court with four games or fewer opens at the top;
+with no held game on that court it opens at the top (`list_selector.rs:28`). Built by
+`refbox/src/app/view_builders/list_selector.rs:45`; opened at `refbox/src/app/mod.rs:6985`.
 
 - **SCR-PICKLIST-01** · Title: "SELECT EVENT" `select-event`, "SELECT COURT" `select-court` or "SELECT
   GAME" `select-game` · Names the list · Always · — ·
-  `refbox/src/app/view_builders/list_selector.rs:41`
+  `refbox/src/app/view_builders/list_selector.rs:65`
 - **SCR-PICKLIST-02** · Four rows of choices (unused rows blank and not pressable). Events: the Portal's
   events by name, earliest start date first (then earliest end date). Courts: the event's courts in
   the order the site sent them. Games: the games on the held court, in schedule order, each as "{
@@ -1059,41 +1070,43 @@ or at the wrong place (after a new event has been chosen in the same visit, for 
   Choosing an event clears the held court and game, then fetches the event's teams and schedule and
   checks the access key; an event with one court has that court chosen. Choosing a court clears the
   held game · Event list: Portal events only. Every row pressable · Game Options (SCR-GAMEOPTS) ·
-  `refbox/src/app/view_builders/list_selector.rs:88`, sort `list_selector.rs:9`, names
+  `refbox/src/app/view_builders/list_selector.rs:112`, sort `list_selector.rs:9`, names
   `refbox/src/app/view_builders/shared_elements.rs:1133`, `shared_elements.rs:1159`, cut
   `shared_elements.rs:1180`, handler
-  `refbox/src/app/mod.rs:7045`
-- **SCR-PICKLIST-03** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Scroll the list ·
-  Each arrow greyed when there is nothing further that way · — ·
-  `refbox/src/app/view_builders/shared_elements.rs:47`, handler `refbox/src/app/mod.rs:5406`
+  `refbox/src/app/mod.rs:7149`
+- **SCR-PICKLIST-03** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Scroll the list.
+  The rows and the arrows start from the same position, so every entry can be reached · Each arrow
+  greyed when there is nothing further that way · — ·
+  `refbox/src/app/view_builders/shared_elements.rs:47`, shared start
+  `refbox/src/app/view_builders/list_selector.rs:169`, handler `refbox/src/app/mod.rs:5513`
 - **SCR-PICKLIST-04** · "CANCEL" `cancel` (red) · Returns without choosing · Always (does not change to
-  BACK) · Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/list_selector.rs:155`, return
-  `refbox/src/app/mod.rs:7032`
+  BACK) · Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/list_selector.rs:182`, return
+  `refbox/src/app/mod.rs:7136`
 
 ### Site URL page
 
 How you reach it: "SITE:" on the Game Options remote layout when a custom site is held
 (SCR-GAMEOPTS-15). Built by `refbox/src/app/view_builders/configuration.rs:2550`; opened at
-`refbox/src/app/mod.rs:6193`.
+`refbox/src/app/mod.rs:6300`.
 
 Note: changes held on Game Options and not yet applied stay on screen after a visit to this page,
 but Game Options then counts them as unchanged: its left button reads BACK and its APPLY is greyed,
 so they are not saved unless something else there is changed before APPLY. Cause: opening this page
 replaces the Game Options snapshot, and returning takes a new one that includes the held changes
-(`refbox/src/app/mod.rs:6206`, `refbox/src/app/mod.rs:4485`).
+(`refbox/src/app/mod.rs:6313`, `refbox/src/app/mod.rs:4566`).
 
 - **SCR-SITEURL-01** · "SITE URL" `custom-site-url-title` · Page title · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2573`
 - **SCR-SITEURL-02** · Text box, empty hint "https://your-site/api/1234-A" `custom-site-placeholder` ·
   Type the custom site's address. It is the only text box in the app. Typing removes the rejection
   message (SCR-SITEURL-03) · Always · — · `refbox/src/app/view_builders/configuration.rs:2575`,
-  handler `refbox/src/app/mod.rs:7290`
+  handler `refbox/src/app/mod.rs:7394`
 - **SCR-SITEURL-03** · "That address is not usable. It must look like: https://your-site/api/1234-A"
   `custom-site-invalid` · Says the address was refused. An address is usable when it starts with
   "http://" or "https://", has a host, and has "/api/" in its path followed by an event ID long enough
   for the app to accept · After APPLY with an unusable address, until the next keystroke · — ·
   `refbox/src/app/view_builders/configuration.rs:2601`, rule `refbox/src/app/custom_site.rs:75`,
-  handler `refbox/src/app/mod.rs:6223`
+  handler `refbox/src/app/mod.rs:6330`
 - **SCR-SITEURL-04** · "CANCEL" `cancel` (red) · Returns without keeping what was typed · Always (does
   not change to BACK) · Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2613`
 - **SCR-SITEURL-05** · "APPLY" `apply` (green) · Saves the address and makes the custom site the game
@@ -1103,8 +1116,8 @@ replaces the Game Options snapshot, and returning takes a new one that includes 
   (SCR-SITEURL-03). A confirmation opens instead when the change would move the refbox to another
   site during a game (SCR-CONFIRM-09) or results are waiting (SCR-CONFIRM-10) · Always pressable,
   even when nothing changed · Game Options (SCR-GAMEOPTS), or the confirmation named ·
-  `refbox/src/app/view_builders/configuration.rs:2626`, handler `refbox/src/app/mod.rs:6210`,
-  `refbox/src/app/mod.rs:6286`, adoption `refbox/src/app/mod.rs:6360`
+  `refbox/src/app/view_builders/configuration.rs:2626`, handler `refbox/src/app/mod.rs:6317`,
+  `refbox/src/app/mod.rs:6393`, adoption `refbox/src/app/mod.rs:6467`
 
 ### App Options page
 
@@ -1151,7 +1164,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
 - **SCR-APPOPTS-10** · "Check Version" `check-version` (blue; mixed case in the en-US text) · Opens the
   Updates page. Held changes on this page are kept and are still there on return · Greyed while a
   game is in progress (any period except between games) · Updates page (SCR-UPDATES) ·
-  `refbox/src/app/view_builders/configuration.rs:606`, handler `refbox/src/app/mod.rs:6410`
+  `refbox/src/app/view_builders/configuration.rs:606`, handler `refbox/src/app/mod.rs:6517`
 - **SCR-APPOPTS-11** · "APPLY" `apply` (green) · Saves the page. Checked in this order: (1) on the Portal
   source, a change that moves between the UWH and UWR portals (Rugby to or from any other mode; Beep
   Test uses the UWH portal's address) moves the refbox to the other portal's site, which is
@@ -1160,15 +1173,15 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   saved unless RESTART TO APPLY is chosen; (3) otherwise everything is saved at once, a change
   between Hockey 6v6 and Hockey 3v3 included, even during a game · Greyed until something differs ·
   Settings main page, or the confirmation named · `refbox/src/app/view_builders/configuration.rs:593`,
-  handler `refbox/src/app/mod.rs:6237`, `refbox/src/app/mod.rs:6254`, portal addresses
-  `refbox/src/app/mod.rs:1272`, commit
-  `refbox/src/app/mod.rs:3472`
+  handler `refbox/src/app/mod.rs:6344`, `refbox/src/app/mod.rs:6361`, portal addresses
+  `refbox/src/app/mod.rs:1353`, commit
+  `refbox/src/app/mod.rs:3553`
 
 ### Countdown page
 
 How you reach it: the LAST 10 SECONDS COUNTDOWN tile on App Options (SCR-APPOPTS-04). It opens on the
 values held on App Options; its choices go back there and are saved by that page's APPLY. Built by
-`refbox/src/app/view_builders/configuration.rs:2367`; opened at `refbox/src/app/mod.rs:6841`.
+`refbox/src/app/view_builders/configuration.rs:2367`; opened at `refbox/src/app/mod.rs:6948`.
 
 - **SCR-COUNTDOWN-01** · "LAST 10 SECONDS COUNTDOWN" `last-10-seconds-countdown-title` · Page title ·
   Always · — · `refbox/src/app/view_builders/configuration.rs:2389`
@@ -1185,21 +1198,21 @@ values held on App Options; its choices go back there and are saved by that page
 - **SCR-COUNTDOWN-03** · "AUDIBLE COUNTDOWN" `audible-countdown-for-last-10-seconds` with YES / NO · With
   YES, a beep plays at each second from 10 down to 1 in a break before play (same breaks as above),
   when no timeout is running · Always · — · `refbox/src/app/view_builders/configuration.rs:2397`, rule
-  `refbox/src/app/mod.rs:1531`, `refbox/src/app/mod.rs:2188`
+  `refbox/src/app/mod.rs:1612`, `refbox/src/app/mod.rs:2269`
 - **SCR-COUNTDOWN-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the choices
   · Always pressable. Reads CANCEL once either choice differs from what App Options holds · App Options
   (SCR-APPOPTS) · `refbox/src/app/view_builders/configuration.rs:2404`, rule `configuration.rs:2307`
 - **SCR-COUNTDOWN-05** · "APPLY" `apply` (green) · Returns and keeps the choices for App Options ·
   Greyed until a choice differs · App Options (SCR-APPOPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:2409`, handler `refbox/src/app/mod.rs:6974`, return
-  `refbox/src/app/mod.rs:7018`
+  `refbox/src/app/view_builders/configuration.rs:2409`, handler `refbox/src/app/mod.rs:7078`, return
+  `refbox/src/app/mod.rs:7122`
 
 ### Updates page
 
 How you reach it: "Check Version" on App Options (SCR-APPOPTS-10). It also opens by itself when the app
 starts after it has put back the previous version because a newly installed update did not start
 correctly. Built by `refbox/src/app/view_builders/configuration.rs:2723`; opened at
-`refbox/src/app/mod.rs:6410`, startup `refbox/src/app/mod.rs:4735`.
+`refbox/src/app/mod.rs:6517`, startup `refbox/src/app/mod.rs:4816`.
 
 The page has two forms. The **full form** is shown only on the build that can update itself, the
 64-bit ARM Linux build used on the Raspberry Pi (`refbox/src/updater/release.rs:25`). Every other
@@ -1212,7 +1225,7 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
 - **SCR-UPDATES-02** · "Check for Updates" `updates-check-for-updates` (yellow) `[hardware]` · Asks the
   release server for the latest version · Full form, in every state except while checking,
   downloading, checking the download, installing or restarting · — ·
-  `refbox/src/app/view_builders/configuration.rs:2815`, handler `refbox/src/app/mod.rs:6423`
+  `refbox/src/app/view_builders/configuration.rs:2815`, handler `refbox/src/app/mod.rs:6530`
 - **SCR-UPDATES-03** · Status line, one of: "Unknown" `updates-unknown`, "Checking…" `updates-checking`,
   "Up to date." `updates-up-to-date`, "Update available: { version }" `updates-available`,
   "Downloading…" `updates-downloading`, "Checking the download…" `updates-verifying`, "Installing…"
@@ -1235,7 +1248,7 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   confirm going back to the version installed before the last update · Full form, when a copy of the
   previous version is on the machine and the status is Unknown, Up to date or Update available · —
   (the page changes to the revert question) · `refbox/src/app/view_builders/configuration.rs:2867`,
-  handler `refbox/src/app/mod.rs:6687`
+  handler `refbox/src/app/mod.rs:6794`
 - **SCR-UPDATES-06** · "BACK" `back` or "CANCEL" `cancel` (red) · CANCEL stops what is under way:
   checking returns to Unknown; downloading or checking the download returns to Update available; the
   revert question returns to Unknown. BACK leaves the page: to App Options, or to the Main screen when
@@ -1243,23 +1256,23 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   downloading, checking the download, or confirming a revert; BACK otherwise; greyed (as BACK) while
   installing or restarting. Reduced form: always BACK and pressable · App Options (SCR-APPOPTS), the
   Main screen, or stays · `refbox/src/app/view_builders/configuration.rs:2890`, reduced
-  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6746`. Note: after the startup rollback
+  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6853`. Note: after the startup rollback
   notice, BACK goes to the Main screen even when the app is in Beep Test mode, which otherwise opens on
-  the Beep Test screen (`refbox/src/app/mod.rs:4725`). That Main screen is the ordinary game Main
-  screen (`refbox/src/app/mod.rs:9310`), and the refbox stays on the game screens, settings included,
+  the Beep Test screen (`refbox/src/app/mod.rs:4806`). That Main screen is the ordinary game Main
+  screen (`refbox/src/app/mod.rs:9426`), and the refbox stays on the game screens, settings included,
   until it is restarted
 - **SCR-UPDATES-07** · "Install" `updates-install` (green) `[hardware]` · Downloads the update, checks
   it against its checksum, test-starts it (the new program must start and exit cleanly), swaps it in
   for the running program, keeping the old one as the copy Revert uses, and restarts the app. If a game has started
   since the page opened, it returns to App Options instead and installs nothing · Full form, when an
   update is available · App Options, or the app restarts · `refbox/src/app/view_builders/configuration.rs:2908`,
-  handler `refbox/src/app/mod.rs:6480`, game check `refbox/src/app/mod.rs:6494`, test-start and swap
-  `refbox/src/app/mod.rs:6614`, `refbox/src/app/mod.rs:6624`
+  handler `refbox/src/app/mod.rs:6587`, game check `refbox/src/app/mod.rs:6601`, test-start and swap
+  `refbox/src/app/mod.rs:6721`, `refbox/src/app/mod.rs:6731`
 - **SCR-UPDATES-08** · "Revert" `updates-do-revert` (green) `[hardware]` · Puts the previous version back
   and restarts the app. Note: unlike Install it does not check whether a game has started since the
   page opened, so it can restart the app mid-game · Full form, while the revert question is shown ·
   — (the app restarts) · `refbox/src/app/view_builders/configuration.rs:2913`, handler
-  `refbox/src/app/mod.rs:6693`
+  `refbox/src/app/mod.rs:6800`
 
 ### User Options page
 
@@ -1274,7 +1287,7 @@ on Display Options and Sound Options. Built by `refbox/src/app/view_builders/con
   `display-mode-dark` or "HIGH CONTRAST" `display-mode-high-contrast` · Changes the colour scheme of
   the refbox screen, Light → Dark → High Contrast → Light. Takes effect and is saved at once, with no
   APPLY · Always · — · `refbox/src/app/view_builders/configuration.rs:645`, handler
-  `refbox/src/app/mod.rs:6178`, order `refbox/src/app/theme/mod.rs:241`
+  `refbox/src/app/mod.rs:6285`, order `refbox/src/app/theme/mod.rs:241`
 - **SCR-USEROPTS-04** · "BACK" `back` (red) · Returns · Always (no CANCEL: nothing on this page is held) ·
   Settings main page · `refbox/src/app/view_builders/configuration.rs:661`
 
@@ -1283,7 +1296,7 @@ on Display Options and Sound Options. Built by `refbox/src/app/view_builders/con
 How you reach it: "DISPLAY OPTIONS" on User Options (SCR-USEROPTS-01). Built by
 `refbox/src/app/view_builders/configuration.rs:1473`. "An LED panel is connected" below means the app
 was started with a serial port for the panel (`--serial-port`, see "Not for operators";
-`refbox/src/app/mod.rs:4632`): the option was given, whether or not the port then opened
+`refbox/src/app/mod.rs:4713`): the option was given, whether or not the port then opened
 (BEH-PANEL-03).
 
 - **SCR-DISPLAYOPTS-01** · Starting sides tile: "WHITE" `light-team-name-caps` and "BLACK"
@@ -1298,11 +1311,11 @@ was started with a serial port for the panel (`--serial-port`, see "Not for oper
   order `refbox/src/sim_frame.rs:20`
 - **SCR-DISPLAYOPTS-03** · "OPEN NEW DISPLAY" `open-new-display` · Opens another player display window on
   this computer, at once (not held for APPLY) · Greyed when an LED panel is connected `[hardware]` · —
-  · `refbox/src/app/view_builders/configuration.rs:1574`, handler `refbox/src/app/mod.rs:5940`
+  · `refbox/src/app/view_builders/configuration.rs:1574`, handler `refbox/src/app/mod.rs:6047`
 - **SCR-DISPLAYOPTS-04** · "PLAYER DISPLAY BRIGHTNESS" `player-display-brightness` with "LOW", "MEDIUM",
   "HIGH" or "OUTDOOR" `brightness` `[hardware]` · Sets the LED panel brightness; each tap moves to the
   next in that order · Pressable only when an LED panel is connected; greyed otherwise · — ·
-  `refbox/src/app/view_builders/configuration.rs:1561`, sent to the panel `refbox/src/app/mod.rs:1927`
+  `refbox/src/app/view_builders/configuration.rs:1561`, sent to the panel `refbox/src/app/mod.rs:2008`
 - **SCR-DISPLAYOPTS-05** · Layout preview (a picture, no text) · Shows the held layout with the held
   starting sides; DEFAULT when an LED panel is connected · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:1585`
@@ -1313,7 +1326,7 @@ was started with a serial port for the panel (`--serial-port`, see "Not for oper
 - **SCR-DISPLAYOPTS-07** · "APPLY" `apply` (green) · Saves the starting sides, brightness and layout, and
   sends the layout to the display windows (always DEFAULT when an LED panel is connected) · Greyed
   until something differs · User Options (SCR-USEROPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3585`
+  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3666`
 
 ### Sound Options page
 
@@ -1326,8 +1339,8 @@ MANAGE REMOTES, but the page then counts them as unchanged: the left button read
 greyed, so they are not saved unless something else on the page is changed before APPLY. They also
 stay on screen if the page is left and reopened, looking saved when they are not, until settings are
 left from the Settings main page. Cause: going to those pages replaces this page's snapshot, and
-returning takes a new one that includes the held changes (`refbox/src/app/mod.rs:6206`,
-`refbox/src/app/mod.rs:4485`).
+returning takes a new one that includes the held changes (`refbox/src/app/mod.rs:6313`,
+`refbox/src/app/mod.rs:4566`).
 
 - **SCR-SOUNDOPTS-01** · "SOUND ENABLED:" `sound-enabled` with YES / NO · Turns all refbox sounds on or
   off · Always · — · `refbox/src/app/view_builders/configuration.rs:1640`
@@ -1341,7 +1354,7 @@ returning takes a new one that includes the held changes (`refbox/src/app/mod.rs
 - **SCR-SOUNDOPTS-04** · "WHISTLE ENABLED:" `whistle-enabled` with YES / NO · Whether the whistle sound
   plays, on the above-water speaker only, 30 seconds before the end of a break and 15 seconds before
   the end of a team timeout · Greyed unless sound is on · — ·
-  `refbox/src/app/view_builders/configuration.rs:1665`, when `refbox/src/app/mod.rs:2140`, speaker
+  `refbox/src/app/view_builders/configuration.rs:1665`, when `refbox/src/app/mod.rs:2221`, speaker
   `refbox/src/sound_controller/mod.rs:720`
 - **SCR-SOUNDOPTS-05** · "ABOVE WATER VOLUME:" `above-water-volume` with "OFF" `off`, "LOW" `low`,
   "MEDIUM" `medium`, "HIGH" `high` or "MAX" `max` · Volume of the buzzer and countdown beep on the
@@ -1359,20 +1372,20 @@ returning takes a new one that includes the held changes (`refbox/src/app/mod.rs
   `refbox/src/app/view_builders/configuration.rs:1713`
 - **SCR-SOUNDOPTS-09** · "AUTO SOUND START PLAY:" `auto-sound-start-play` with YES / NO · Whether the
   buzzer sounds when a break ends and play starts · Greyed unless sound is on · — ·
-  `refbox/src/app/view_builders/configuration.rs:1723`, use `refbox/src/app/mod.rs:2172`
+  `refbox/src/app/view_builders/configuration.rs:1723`, use `refbox/src/app/mod.rs:2253`
 - **SCR-SOUNDOPTS-10** · "AUTO SOUND STOP PLAY:" `auto-sound-stop-play` with YES / NO · Whether the
   buzzer sounds when a playing period ends · Greyed unless sound is on · — ·
-  `refbox/src/app/view_builders/configuration.rs:1741`, use `refbox/src/app/mod.rs:2172`
+  `refbox/src/app/view_builders/configuration.rs:1741`, use `refbox/src/app/mod.rs:2253`
 - **SCR-SOUNDOPTS-11** · "REFRESH OUTPUT" `update-audio-output` · Makes the app switch to the computer's
   current default sound output, at once (not held for APPLY) · Shown only on the Windows and macOS
   builds; on Linux, the Raspberry Pi included, the slot is empty · — ·
-  `refbox/src/app/view_builders/configuration.rs:1629`, handler `refbox/src/app/mod.rs:5936`
+  `refbox/src/app/view_builders/configuration.rs:1629`, handler `refbox/src/app/mod.rs:6043`
 - **SCR-SOUNDOPTS-12** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the page's held changes ·
   Always pressable. Reads CANCEL once any sound setting differs from the page's snapshot (see the Note
   above) · User Options (SCR-USEROPTS) · `refbox/src/app/view_builders/configuration.rs:588`
 - **SCR-SOUNDOPTS-13** · "APPLY" `apply` (green) · Saves all the sound settings and puts them into use ·
   Greyed until something differs from the page's snapshot · User Options (SCR-USEROPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3605`
+  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3686`
 
 ### Buzzer Sound page
 
@@ -1382,17 +1395,17 @@ How you reach it: BUZZER SOUND on Sound Options (SCR-SOUNDOPTS-02), when sound i
 - **SCR-BUZZER-01** · Twelve sound buttons in three rows of four, named as in SCR-SOUNDOPTS-02 (fixed
   names) · Tap to choose a sound; the chosen one is blue · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2510`, grid
-  `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:7459`
+  `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:7563`
 - **SCR-BUZZER-02** · "CANCEL" `cancel` (red) · Returns without keeping the choice · Always (does not
   change to BACK) · Sound Options (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2521`
 - **SCR-BUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound. It uses the saved SOUND ENABLED and
   volumes, not changes held on Sound Options · Always · — ·
-  `refbox/src/app/view_builders/configuration.rs:2525`, handler `refbox/src/app/mod.rs:7465`,
+  `refbox/src/app/view_builders/configuration.rs:2525`, handler `refbox/src/app/mod.rs:7569`,
   volumes `refbox/src/sound_controller/mod.rs:476`
 - **SCR-BUZZER-04** · "APPLY" `apply` (green) · Saves the chosen sound at once (it does not wait for the
   Sound Options APPLY) · Greyed until the choice differs from when the page opened · Sound Options
   (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2529`, handler
-  `refbox/src/app/mod.rs:6279`
+  `refbox/src/app/mod.rs:6386`
 
 ### Remotes page `[hardware]`
 
@@ -1408,14 +1421,14 @@ their ID.
   the saved list make no sound. The ID is shown as a short base-58 code of letters and digits, not a
   plain number (`refbox/src/sound_controller/button_handler/mod.rs:8`) · A row per paired remote;
   unused rows are blank and greyed · — · `refbox/src/app/view_builders/configuration.rs:1783`, sound
-  order `configuration.rs:222`, handlers `refbox/src/app/mod.rs:7403`, `refbox/src/app/mod.rs:7507`, sound played
+  order `configuration.rs:222`, handlers `refbox/src/app/mod.rs:7507`, `refbox/src/app/mod.rs:7611`, sound played
   `refbox/src/sound_controller/mod.rs:535`, unknown remotes `refbox/src/sound_controller/mod.rs:416`
 - **SCR-REMOTES-02** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Meant to scroll the
   list · Each arrow greyed when there is nothing further that way, so both stay greyed with four
   remotes or fewer. Note: with five or more remotes the down arrow can be pressed, but the app's
   scroll handler has no case for this page and treats the press as impossible, which would stop the
   app (UNCONFIRMED by running it) · — · `refbox/src/app/view_builders/configuration.rs:1849`, handler
-  `refbox/src/app/mod.rs:5374`, no case `refbox/src/app/mod.rs:5424`
+  `refbox/src/app/mod.rs:5481`, no case `refbox/src/app/mod.rs:5531`
 - **SCR-REMOTES-03** · "ADD" `add` (orange), which reads "WAITING" `waiting` and cannot be pressed while
   waiting · Waits for the next press of a wireless remote's button and adds that remote to the list ·
   Always. The wait works only on a Raspberry Pi whose radio-band switch read a valid position (0, 1 or
@@ -1428,7 +1441,7 @@ their ID.
   and the app stops, so the first remote press after leaving the page while WAITING crashes the app.
   (If the operator returns to the Remotes page first, that press is added to the list instead.) Read
   from the code, not reproduced by running it · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
-  `refbox/src/app/mod.rs:7471`, `refbox/src/app/mod.rs:7490`, wait
+  `refbox/src/app/mod.rs:7575`, `refbox/src/app/mod.rs:7594`, wait
   `refbox/src/sound_controller/mod.rs:666`, every press signals the wait
   `refbox/src/sound_controller/button_handler/mod.rs:246`, CANCEL
   `refbox/src/app/view_builders/configuration.rs:588`
@@ -1437,13 +1450,13 @@ their ID.
   (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:588`
 - **SCR-REMOTES-05** · "APPLY" `apply` (green) · Saves the remote list at once (it does not wait for the
   Sound Options APPLY) · Greyed until the list differs · Sound Options (SCR-SOUNDOPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3613`
+  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3694`
 
 ### Language page
 
 How you reach it: LANGUAGE on the Settings main page (SCR-SETTINGS-04). It opens with the language in
 use chosen. Built by `refbox/src/app/view_builders/configuration.rs:2636`; opened at
-`refbox/src/app/mod.rs:6195`. Its buttons are labelled in fixed text, not from the translation file.
+`refbox/src/app/mod.rs:6302`. Its buttons are labelled in fixed text, not from the translation file.
 
 - **SCR-LANGUAGE-01** · Fifteen language buttons, each written in its own language: "BAHASA INDONESIA",
   "BAHASA MELAYU", "DEUTSCH", "ENGLISH" / "ESPAÑOL", "FILIPINO", "FRANÇAIS", "한국어" / "ITALIANO",
@@ -1452,12 +1465,12 @@ use chosen. Built by `refbox/src/app/view_builders/configuration.rs:2636`; opene
   translation files), for example "(NICHT VERIFIZIERT)" on DEUTSCH · Tap to choose; the chosen one is
   blue · Always · — · `refbox/src/app/view_builders/shared_elements.rs:1468`, notes
   `shared_elements.rs:1505`, handler
-  `refbox/src/app/mod.rs:7415`
+  `refbox/src/app/mod.rs:7519`
 - **SCR-LANGUAGE-02** · Left footer button (red): "BACK" or "CANCEL" written in the chosen language (for
   example "ATRÁS" / "CANCELAR" when ESPAÑOL is chosen) · Returns without changing the language · Always
   pressable. Reads CANCEL once the choice differs from the language in use · Settings main page ·
   `refbox/src/app/view_builders/configuration.rs:2682`, words `refbox/src/app/languages.rs:126`,
-  handler `refbox/src/app/mod.rs:7419`
+  handler `refbox/src/app/mod.rs:7523`
 - **SCR-LANGUAGE-03** · Right footer button, written in the chosen language: "APPLY" (green), or
   "RESTART TO APPLY" (blue) when the change is between languages drawn in different typefaces (one
   for Latin-alphabet languages, one shared by Korean, Japanese and Chinese, one for Thai) · APPLY
@@ -1476,7 +1489,7 @@ these screens can be opened unless TRACK FOULS `track-fouls-and-warnings` and TR
 Beep Test mode. They work the same in Hockey 6v6, Hockey 3v3 and Rugby; the only difference by mode is
 the size of the player grid (SCR-KEYPAD-03). All of them show the time banner (short version, not
 locked) and the timeout ribbon (banner `refbox/src/app/view_builders/warnings.rs:33`, ribbon
-`refbox/src/app/mod.rs:9631`).
+`refbox/src/app/mod.rs:9747`).
 
 A foul belongs to Black, to White, or to neither team: the third case is written "equal" (the EQUAL
 column, `equal`). A warning always belongs to a team, and is either for a player or a team warning
@@ -1488,28 +1501,28 @@ restarted (SCR-GAMEINFO-06) (`refbox/src/tournament_manager/mod.rs:993`, callers
 
 **When changes are kept.** There are two ways to record, and they save differently:
 - From the Main screen (ADD WARNING, ADD FOUL), DONE records the entry in the game at once, stamped
-  with the game clock at that moment. There is no APPLY step (`refbox/src/app/mod.rs:5600`,
-  `refbox/src/app/mod.rs:5654`).
+  with the game clock at that moment. There is no APPLY step (`refbox/src/app/mod.rs:5707`,
+  `refbox/src/app/mod.rs:5761`).
 - From the Warnings and Fouls list screens (EDIT WARNINGS, EDIT FOULS), every add, edit and delete is
   held as an unsaved change until APPLY on that list screen. New entries are stamped with the game
   clock at the moment of APPLY, not when they were typed (`refbox/src/penalty_editor.rs:370`). BACK or
-  CANCEL on the list screen throws all of them away (`refbox/src/app/mod.rs:5459`,
-  `refbox/src/app/mod.rs:5481`). Opening the time editor from the banner and closing it returns to the
-  same screen with the unsaved changes still there (`refbox/src/app/mod.rs:5191`).
+  CANCEL on the list screen throws all of them away (`refbox/src/app/mod.rs:5566`,
+  `refbox/src/app/mod.rs:5588`). Opening the time editor from the banner and closing it returns to the
+  same screen with the unsaved changes still there (`refbox/src/app/mod.rs:5291`).
 - When the game ends while any screen in this group is open, the app leaves it by itself: to Score
   Confirmation when CONFIRM SCORE `confirm-score-at-game-end` is on, otherwise to the Main screen.
   If the game ends because END TIMEOUT or CANCEL PEN SHOT was tapped on the ribbon (SCR-RIBBON-04,
   -10), the app always goes to Score Confirmation, whatever CONFIRM SCORE is set to. An entry being
   typed, and any unsaved changes on a list screen, are lost: nothing is saved on the way out, and the
-  next EDIT WARNINGS or EDIT FOULS silently discards the changes left open (`refbox/src/app/mod.rs:7728`,
-  `refbox/src/app/mod.rs:7753`, ribbon `refbox/src/app/mod.rs:7866`, `refbox/src/app/mod.rs:7907`,
-  discard `refbox/src/app/mod.rs:5351`, `refbox/src/app/mod.rs:5361`).
+  next EDIT WARNINGS or EDIT FOULS silently discards the changes left open (`refbox/src/app/mod.rs:7832`,
+  `refbox/src/app/mod.rs:7857`, ribbon `refbox/src/app/mod.rs:7970`, `refbox/src/app/mod.rs:8011`,
+  discard `refbox/src/app/mod.rs:5458`, `refbox/src/app/mod.rs:5468`).
 
 ### Warnings and fouls summary screen
 
 How you reach it: tap the FOULS AND WARNINGS panel on the Main screen (SCR-MAIN-09). It is read-only:
 nothing is changed here. No title. Built by
-`refbox/src/app/view_builders/warnings_fouls_summary.rs:9`; handler `refbox/src/app/mod.rs:6171`.
+`refbox/src/app/view_builders/warnings_fouls_summary.rs:9`; handler `refbox/src/app/mod.rs:6278`.
 
 Layout: the time banner at the top, then two grey panels side by side (FOULS on the left, WARNINGS on
 the right), then a row of three buttons.
@@ -1528,19 +1541,19 @@ the right), then a row of three buttons.
   `refbox/src/app/view_builders/warnings_fouls_summary.rs:20`, rows
   `refbox/src/app/view_builders/shared_elements.rs:1967`
 - **SCR-WFSUMMARY-03** · "BACK" `back` (red) · Returns to the Main screen · Always · Main screen ·
-  `refbox/src/app/view_builders/warnings_fouls_summary.rs:94`, handler `refbox/src/app/mod.rs:6790`
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:94`, handler `refbox/src/app/mod.rs:6897`
 - **SCR-WFSUMMARY-04** · "EDIT FOULS" `edit-fouls` (orange) · Opens the foul list for editing, with
   all three lists scrolled to the top · Always · Fouls screen (SCR-FOULS) ·
-  `refbox/src/app/view_builders/warnings_fouls_summary.rs:98`, handler `refbox/src/app/mod.rs:5360`
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:98`, handler `refbox/src/app/mod.rs:5467`
 - **SCR-WFSUMMARY-05** · "EDIT WARNINGS" `edit-warnings` (blue) · Opens the warning list for editing,
   with both lists scrolled to the top · Always · Warnings screen (SCR-WARNINGS) ·
-  `refbox/src/app/view_builders/warnings_fouls_summary.rs:102`, handler `refbox/src/app/mod.rs:5350`
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:102`, handler `refbox/src/app/mod.rs:5457`
 
 ### Warnings screen (warning list for both teams)
 
 How you reach it: "EDIT WARNINGS" on the Warnings and fouls summary (SCR-WFSUMMARY-05). Changes made
 here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warnings.rs:11`; handlers
-`refbox/src/app/mod.rs:5350` (open) and `refbox/src/app/mod.rs:5459` (close).
+`refbox/src/app/mod.rs:5457` (open) and `refbox/src/app/mod.rs:5566` (close).
 
 - **SCR-WARNINGS-01** · "BLACK WARNINGS" `black-warnings` and "WHITE WARNINGS" `white-warnings` lists
   (the title is drawn in capitals whatever the language) · One scrolling list per team, three rows
@@ -1564,7 +1577,7 @@ here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warn
 - **SCR-WARNINGS-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away all unsaved changes ·
   Always pressable. Reads CANCEL once anything has been added, edited or deleted, BACK otherwise ·
   Warnings and fouls summary (SCR-WFSUMMARY) · `refbox/src/app/view_builders/warnings.rs:41`, handler
-  `refbox/src/app/mod.rs:5460`
+  `refbox/src/app/mod.rs:5567`
 - **SCR-WARNINGS-05** · "NEW" `new` (blue) · Opens a new warning for Black (player warning, no
   infraction chosen) · Always · Add Warning page (SCR-ADDWARNING) ·
   `refbox/src/app/view_builders/warnings.rs:45`
@@ -1572,14 +1585,14 @@ here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warn
   on how many warnings a team may have. If the save fails part-way, the Confirmation page error variant
   opens instead · Greyed until something has been added, edited or deleted · Warnings and fouls
   summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
-  `refbox/src/app/view_builders/warnings.rs:55`, handler `refbox/src/app/mod.rs:5463`, no limit
+  `refbox/src/app/view_builders/warnings.rs:55`, handler `refbox/src/app/mod.rs:5570`, no limit
   `refbox/src/penalty_editor.rs:559`
 
 ### Fouls screen (foul list for both teams and equal)
 
 How you reach it: "EDIT FOULS" on the Warnings and fouls summary (SCR-WFSUMMARY-04). Changes made here
 are held until APPLY. No title. Built by `refbox/src/app/view_builders/fouls.rs:11`; handlers
-`refbox/src/app/mod.rs:5360` (open) and `refbox/src/app/mod.rs:5481` (close).
+`refbox/src/app/mod.rs:5467` (open) and `refbox/src/app/mod.rs:5588` (close).
 
 - **SCR-FOULS-01** · Three lists headed "BLACK" `dark-team-name-caps`, "EQUAL" `equal` and "WHITE"
   `light-team-name-caps` (the EQUAL list on blue, between the two teams) · One scrolling list per
@@ -1603,14 +1616,14 @@ are held until APPLY. No title. Built by `refbox/src/app/view_builders/fouls.rs:
 - **SCR-FOULS-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away all unsaved changes ·
   Always pressable. Reads CANCEL once anything has been added, edited or deleted, BACK otherwise ·
   Warnings and fouls summary (SCR-WFSUMMARY) · `refbox/src/app/view_builders/fouls.rs:43`, handler
-  `refbox/src/app/mod.rs:5482`
+  `refbox/src/app/mod.rs:5589`
 - **SCR-FOULS-05** · "NEW" `new` (blue) · Opens a new equal foul (no team, no infraction chosen) ·
   Always · Add Foul page (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:47`
 - **SCR-FOULS-06** · "APPLY" `apply` (green) · Saves all the changes to the game. There is no limit on
   how many fouls a list may hold. If the save fails part-way, the Confirmation page error variant
   opens instead · Greyed until something has been added, edited or deleted · Warnings and fouls
   summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
-  `refbox/src/app/view_builders/fouls.rs:56`, handler `refbox/src/app/mod.rs:5485`, no limit
+  `refbox/src/app/view_builders/fouls.rs:56`, handler `refbox/src/app/mod.rs:5592`, no limit
   `refbox/src/penalty_editor.rs:650`
 
 ### Add Warning page
@@ -1620,7 +1633,7 @@ with no player and no infraction; or, from the Warnings screen, NEW, an empty ro
 existing warning (SCR-WARNINGS-01, -02, -05). Opened on a row, it starts with that warning's team,
 player (or TEAM WARNING on) and infraction. Built by
 `refbox/src/app/view_builders/keypad_pages/warning_add.rs:14`; close handler
-`refbox/src/app/mod.rs:5571`, starting number `refbox/src/app/mod.rs:5693`. Left panel: the keypad
+`refbox/src/app/mod.rs:5678`, starting number `refbox/src/app/mod.rs:5800`. Left panel: the keypad
 panel (SCR-KEYPAD), titled "PLAYER / NUMBER:" `player-number`; it shows the chosen team's player grid
 or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
 
@@ -1628,14 +1641,14 @@ or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
   team; the chosen one is highlighted. Tapping a team button (even the chosen one) clears the player
   number (SCR-KEYPAD-04) · Always
   · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:74`, `warning_add.rs:82`, handler
-  `refbox/src/app/mod.rs:5829`
+  `refbox/src/app/mod.rs:5936`
 - **SCR-ADDWARNING-02** · "TEAM / WARNING" `team-warning-line-1` + `team-warning-line-2` (blue, between
   the two team buttons) · Makes it a team warning, with no player. Turning it on greys the keypad panel;
   tap again to turn it off. Highlighted while on. Note: unlike TEAM SCORE (SCR-ADDSCORE-02), turning
   it on does not clear a number already entered: the number stays in the panel's title row, greyed,
   and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always ·
   — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:79`, handler
-  `refbox/src/app/mod.rs:7159`, saved without a number `refbox/src/app/mod.rs:5588`
+  `refbox/src/app/mod.rs:7263`, saved without a number `refbox/src/app/mod.rs:5695`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
   reading "Infraction: Make selection" `select-infraction` until one is chosen; then two rows of six
   picture buttons, one per infraction, in the order Unknown ("?"), Stick Foul, Illegal Advance, Sub
@@ -1649,7 +1662,7 @@ or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
 - **SCR-ADDWARNING-04** · "CANCEL" `cancel` (red) · Closes without recording or changing anything ·
   Always · Main screen when opened from the Main screen; otherwise the Warnings screen, scrolled back to
   the top · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:34`, handler
-  `refbox/src/app/mod.rs:5618`
+  `refbox/src/app/mod.rs:5725`
 - **SCR-ADDWARNING-05** · "DELETE" `delete` (orange) · Marks the warning for deletion (a new, unsaved
   warning is simply removed from the list) · Only when editing an existing row from the Warnings screen
   · Warnings screen (SCR-WARNINGS), scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:45`,
@@ -1660,7 +1673,7 @@ or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
   WARNING is on, a player number is entered · Main screen, or the Warnings screen (SCR-WARNINGS)
   scrolled back to the top ·
   `refbox/src/app/view_builders/keypad_pages/warning_add.rs:58`, rule `warning_add.rs:98`, handler
-  `refbox/src/app/mod.rs:5594`
+  `refbox/src/app/mod.rs:5701`
 
 ### Add Foul page
 
@@ -1668,7 +1681,7 @@ How you reach it: "ADD FOUL" on the Main screen (SCR-MAIN-03), which opens a new
 chosen, no infraction); or, from the Fouls screen, NEW, an empty row, or a row to edit an existing foul
 (SCR-FOULS-01, -02, -05). Opened on a row, it starts with that foul's column, player and infraction.
 Built by `refbox/src/app/view_builders/keypad_pages/foul_add.rs:15`; close handler
-`refbox/src/app/mod.rs:5626`, starting number `refbox/src/app/mod.rs:5703`. Left panel: the keypad
+`refbox/src/app/mod.rs:5733`, starting number `refbox/src/app/mod.rs:5810`. Left panel: the keypad
 panel (SCR-KEYPAD), titled "PLAYER / NUMBER:" `player-number`; for a team foul it shows that team's
 player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul it is greyed.
 
@@ -1677,14 +1690,14 @@ player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul i
   with no player. The chosen one is highlighted. Tapping any of the three (even the chosen one) clears
   the player number (SCR-KEYPAD-04) ·
   Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:67`, `foul_add.rs:70`,
-  `foul_add.rs:76`, handler `refbox/src/app/mod.rs:5838`
+  `foul_add.rs:76`, handler `refbox/src/app/mod.rs:5945`
 - **SCR-ADDFOUL-02** · Infraction picker with its name bar, exactly as SCR-ADDWARNING-03 ("Infraction:
   { name }" `infraction`, "Make selection" `select-infraction` until one is chosen) · Choose the
   infraction · Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:82`
 - **SCR-ADDFOUL-03** · "CANCEL" `cancel` (red) · Closes without recording or changing anything ·
   Always · Main screen when opened from the Main screen; otherwise the Fouls screen, scrolled back to
   the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:29`, handler
-  `refbox/src/app/mod.rs:5672`
+  `refbox/src/app/mod.rs:5779`
 - **SCR-ADDFOUL-04** · "DELETE" `delete` (orange) · Marks the foul for deletion (a new, unsaved foul is
   simply removed from the list) · Only when editing an existing row from the Fouls screen · Fouls
   screen (SCR-FOULS), scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:40`, rule
@@ -1694,7 +1707,7 @@ player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul i
   until APPLY · Greyed until an infraction other than "?" is chosen and, for a Black or White foul, a
   player number is entered (an equal foul needs no number) · Main screen, or the Fouls screen
   (SCR-FOULS) scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:53`, rule `foul_add.rs:93`,
-  handler `refbox/src/app/mod.rs:5648`
+  handler `refbox/src/app/mod.rs:5755`
 
 ## Group (d): Portal
 
@@ -1714,20 +1727,20 @@ when an event is held. Opening it from there is refused while a game is in progr
 between games), with SCR-CONFIRM-11 instead. It is also reopened by OK on SCR-CONFIRM-05 and
 SCR-CONFIRM-06 after a failed login; that route does not repeat the game-in-progress check. Built by
 `refbox/src/app/view_builders/keypad_pages/portal_login.rs:8` inside the keypad page
-(`refbox/src/app/view_builders/keypad_pages/mod.rs:165`); opened at `refbox/src/app/mod.rs:5725`, game
-check `refbox/src/app/mod.rs:5733`, reopened `refbox/src/app/mod.rs:7660`. It uses the Keypad panel
+(`refbox/src/app/view_builders/keypad_pages/mod.rs:165`); opened at `refbox/src/app/mod.rs:5832`, game
+check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7764`. It uses the Keypad panel
 (SCR-KEYPAD) on the left, and shows the time banner and the timeout ribbon like every keypad page.
 
 - **SCR-PORTALLOGIN-01** · "CODE" `portal-login-code` with the code typed so far · The title row of
   the keypad panel (SCR-KEYPAD-01) on this page. The value starts at "0" and shows the digits as a
   number. Note: because it is held as a number, a code that begins with 0 loses its leading zeros
   (typing 0 then 4 shows "4" and sends 4) · Always · — ·
-  `refbox/src/app/message.rs:1107`, value `refbox/src/app/view_builders/keypad_pages/mod.rs:235`,
-  starting value `refbox/src/app/mod.rs:5743`, digit handling `refbox/src/app/mod.rs:5750`
+  `refbox/src/app/message.rs:1368`, value `refbox/src/app/view_builders/keypad_pages/mod.rs:235`,
+  starting value `refbox/src/app/mod.rs:5850`, digit handling `refbox/src/app/mod.rs:5857`
 - **SCR-PORTALLOGIN-02** · Number pad (SCR-KEYPAD-02) · Enters the confirmation code. A digit that
   would take the code past 999999 (six digits) is ignored · Always shown (this page never shows the
   player grid) and always pressable · — · `refbox/src/app/view_builders/keypad_pages/mod.rs:284`,
-  maximum `refbox/src/app/message.rs:1094`
+  maximum `refbox/src/app/message.rs:1355`
 - **SCR-PORTALLOGIN-03** · "Please go to the { UWH or UWR } Portal >> Event Management >> Referee
   Management, click on the + button to add a new Refbox, and enter this Refbox ID: { Refbox ID } The
   { UWH or UWR } Portal will then provide a confirmation code for you to enter to the left using the
@@ -1745,14 +1758,14 @@ check `refbox/src/app/mod.rs:5733`, reopened `refbox/src/app/mod.rs:7660`. It us
   to the site, which pairs it with the code. It is a random number from 1 to 999999, chosen the first
   time it is needed and kept in memory only: it changes each time the app starts and each time the
   game source moves to a different site (the connection to the site is rebuilt) · Always, inside
-  SCR-PORTALLOGIN-03 or -04 · — · `refbox/src/app/mod.rs:5742`,
-  `uwh-common/src/uwhportal/mod.rs:214`, rebuilt `refbox/src/app/mod.rs:2757`
+  SCR-PORTALLOGIN-03 or -04 · — · `refbox/src/app/mod.rs:5849`,
+  `uwh-common/src/uwhportal/mod.rs:214`, rebuilt `refbox/src/app/mod.rs:2838`
 - **SCR-PORTALLOGIN-06** · "CANCEL" `cancel` (red) · Leaves without sending the code · Always ·
   Game Options page (SCR-GAMEOPTS) when the settings being edited are still open, which is the
   normal case; the Portal detail page (SCR-PORTALDETAIL) when they are not (only reachable through
   SCR-CONFIRM-05 / -06 after the operator has left Settings) ·
   `refbox/src/app/view_builders/keypad_pages/portal_login.rs:32`, landing
-  `refbox/src/app/mod.rs:7025`
+  `refbox/src/app/mod.rs:7129`
 - **SCR-PORTALLOGIN-07** · "DONE" `done` (green), or "Loading..." `loading` · Sends the code and the
   Refbox ID to the site for the held event (or, if no settings are being edited, the linked event).
   The ACCESS TOKEN box on Game Options is set to "Checking..." `access-token-checking` while the
@@ -1782,18 +1795,18 @@ check `refbox/src/app/mod.rs:5733`, reopened `refbox/src/app/mod.rs:7660`. It us
   in the discarded settings is not used), for example on a first-ever login where the wrong code was
   typed and the operator left Settings before the failure came back (code reading only, not run) ·
   `refbox/src/app/view_builders/keypad_pages/portal_login.rs:36`, sent
-  `refbox/src/app/mod.rs:6962`, event `refbox/src/app/mod.rs:6966`, no-event stop
-  `refbox/src/app/mod.rs:6971`, Checking `refbox/src/app/mod.rs:6964`, request
-  `refbox/src/app/mod.rs:2457`, every error silent `refbox/src/app/mod.rs:2479`,
+  `refbox/src/app/mod.rs:7066`, event `refbox/src/app/mod.rs:7070`, no-event stop
+  `refbox/src/app/mod.rs:7075`, Checking `refbox/src/app/mod.rs:7068`, request
+  `refbox/src/app/mod.rs:2538`, every error silent `refbox/src/app/mod.rs:2560`,
   `uwh-common/src/uwhportal/mod.rs:249`, timeout
-  `refbox/src/app/mod.rs:92`, answer `refbox/src/app/mod.rs:8318`, stale answer
-  `refbox/src/app/mod.rs:8319`, unusable key `refbox/src/app/mod.rs:8379`, saved
-  `refbox/src/app/mod.rs:8411`, retried `refbox/src/app/mod.rs:8432`, schedule
-  `refbox/src/app/mod.rs:8443`, Game Options `refbox/src/app/mod.rs:8448`, wrong code
-  `refbox/src/app/mod.rs:8454`, re-check on entering Settings
-  `refbox/src/app/mod.rs:4412`, `refbox/src/app/mod.rs:4429`, tab switch `refbox/src/app/mod.rs:6193`,
+  `refbox/src/app/mod.rs:92`, answer `refbox/src/app/mod.rs:8422`, stale answer
+  `refbox/src/app/mod.rs:8423`, unusable key `refbox/src/app/mod.rs:8483`, saved
+  `refbox/src/app/mod.rs:8515`, retried `refbox/src/app/mod.rs:8536`, schedule
+  `refbox/src/app/mod.rs:8547`, Game Options `refbox/src/app/mod.rs:8552`, wrong code
+  `refbox/src/app/mod.rs:8558`, re-check on entering Settings
+  `refbox/src/app/mod.rs:4493`, `refbox/src/app/mod.rs:4510`, tab switch `refbox/src/app/mod.rs:6300`,
   retry rules `refbox/src/portal_manager/mod.rs:1201`, `refbox/src/portal_manager/health.rs:32`, builder
-  `refbox/src/app/mod.rs:9405`
+  `refbox/src/app/mod.rs:9521`
 
 ### Portal detail page
 
@@ -1804,9 +1817,9 @@ How you reach it: tapping the Portal status tile in the time banner (SCR-BANNER-
 that shows it, this page included; SEE QUEUED RESULTS on SCR-CONFIRM-10; BACK and Retry / Discard
 on the Portal attention page (SCR-PORTALATTN); and, rarely, CANCEL or DONE on the Portal login page
 when no settings are being edited (SCR-PORTALLOGIN-06, -07). It always opens scrolled to the top.
-Built by `refbox/src/app/view_builders/portal_detail.rs:32`; drawn at `refbox/src/app/mod.rs:9463`.
+Built by `refbox/src/app/view_builders/portal_detail.rs:32`; drawn at `refbox/src/app/mod.rs:9579`.
 Shows the short time banner (not locked: tapping it opens Time Edit) and the timeout ribbon
-(`refbox/src/app/mod.rs:9615`).
+(`refbox/src/app/mod.rs:9731`).
 
 - **SCR-PORTALDETAIL-01** · "CONNECTION STATUS" `portal-summary-title` · Page title, above the list ·
   Always · — · `refbox/src/app/view_builders/portal_detail.rs:46`
@@ -1817,7 +1830,7 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   as results are sent or age · Always. With nothing waiting, no problem and nothing sent since the
   app started, all three slots are blank · — ·
   `refbox/src/app/view_builders/portal_detail.rs:70`, blank slots `portal_detail.rs:78`, order
-  `refbox/src/portal_manager/mod.rs:1338`
+  `refbox/src/portal_manager/mod.rs:1336`
 - **SCR-PORTALDETAIL-03** · "Connection unavailable — results will not upload"
   `portal-row-startup-failed` (red, cannot be tapped) · Says the Portal part of the app could not
   start when the app launched (the connection to the site could not be created, which happens only
@@ -1826,10 +1839,10 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   be sent until the app is
   restarted. While it shows, no row on the page responds to a tap except the access-token row, and
   RETRY ALL is greyed · When the Portal part failed to start · — ·
-  `refbox/src/app/view_builders/portal_detail.rs:137`, set `refbox/src/app/mod.rs:4664`,
-  `refbox/src/app/mod.rs:4679`,
-  `refbox/src/app/mod.rs:4714`, taps ignored `refbox/src/app/mod.rs:6034`, cause
-  `uwh-common/src/uwhportal/mod.rs:176`, http address still built `refbox/src/app/mod.rs:1345`
+  `refbox/src/app/view_builders/portal_detail.rs:137`, set `refbox/src/app/mod.rs:4745`,
+  `refbox/src/app/mod.rs:4760`,
+  `refbox/src/app/mod.rs:4795`, taps ignored `refbox/src/app/mod.rs:6141`, cause
+  `uwh-common/src/uwhportal/mod.rs:176`, http address still built `refbox/src/app/mod.rs:1426`
 - **SCR-PORTALDETAIL-04** · "Access token expired — tap to re-login" `portal-row-token-expired` (red
   button) · Says the last check of the refbox's access key failed. Tapping opens Game Options, where
   ACCESS TOKEN leads to the login page. Note: a server error on the site also shows as "Access token
@@ -1841,22 +1854,22 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   `refbox/src/app/view_builders/portal_detail.rs:143`, set `refbox/src/portal_manager/mod.rs:1177`,
   unreachable `refbox/src/portal_manager/mod.rs:1192`, cleared `refbox/src/portal_manager/mod.rs:1201`,
   any failure `refbox/src/portal_manager/health.rs:319`, no key `refbox/src/portal_manager/mod.rs:206`,
-  settings replaced `refbox/src/app/mod.rs:4472`
+  settings replaced `refbox/src/app/mod.rs:4553`
 - **SCR-PORTALDETAIL-05** · "Game { game number } Score send error, tap to fix" `portal-row-stuck`
   (red button) · A game whose score has not been accepted and has been waiting 30 minutes or more.
   Tapping opens the attention page for that game · Score not accepted, waiting 30 minutes or more
   (counted from when the game was queued, or from the last Retry / RETRY ALL). The tap does nothing
   while SCR-PORTALDETAIL-03 shows · Portal attention page (SCR-PORTALATTN) ·
   `refbox/src/app/view_builders/portal_detail.rs:150`, 30-minute rule
-  `refbox/src/portal_manager/mod.rs:513`, tap `refbox/src/app/mod.rs:6033`, outcome
-  `refbox/src/app/mod.rs:1237`
+  `refbox/src/portal_manager/mod.rs:513`, tap `refbox/src/app/mod.rs:6140`, outcome
+  `refbox/src/app/mod.rs:1318`
 - **SCR-PORTALDETAIL-06** · "Game { game number } Score not sent, tap to retry" `portal-row-pending`
   followed by "(attempt { count })" `portal-row-attempt-suffix` (yellow button) · A game whose score
   has not been accepted yet, still inside its first 30 minutes, and which the app is retrying by
   itself; the count is how many tries have been made. Tapping asks for another try straight away and
   stays on this page · Score not accepted, waiting under 30 minutes. The tap does nothing while
   SCR-PORTALDETAIL-03 shows · — · `refbox/src/app/view_builders/portal_detail.rs:162`, suffix
-  `portal_detail.rs:174`, retry now `refbox/src/app/mod.rs:6060`,
+  `portal_detail.rs:174`, retry now `refbox/src/app/mod.rs:6167`,
   `refbox/src/portal_manager/mod.rs:1126`
 - **SCR-PORTALDETAIL-07** · "Game { game number } Stats not sent, tap to fix"
   `portal-row-stats-pending` (yellow button) · A game whose score was accepted but whose game stats
@@ -1867,22 +1880,25 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   `refbox/src/portal_manager/mod.rs:518`
 - **SCR-PORTALDETAIL-08** · "Game { game number } · Submitted { minutes } min ago"
   `portal-row-recent` (green, cannot be tapped) · A game result that was sent. The minutes are whole
-  minutes, rounded down · The last 5 results sent since the app started; the list is held in memory
-  only and is empty after a restart · — · `refbox/src/app/view_builders/portal_detail.rs:194`, cap
-  `refbox/src/portal_manager/mod.rs:21`, minutes `refbox/src/portal_manager/mod.rs:1380`
+  minutes, rounded down · The last 5 results sent since the app started, one row per game: a game
+  sent again (the same event and game number, played again) replaces its earlier row and shows as the
+  newest, and no other game's row is pushed out by it. The list is held in memory only and is empty
+  after a restart · — · `refbox/src/app/view_builders/portal_detail.rs:194`, cap
+  `refbox/src/portal_manager/mod.rs:21`, one per game `refbox/src/portal_manager/mod.rs:1309`, minutes
+  `refbox/src/portal_manager/mod.rs:1378`
 - **SCR-PORTALDETAIL-09** · Scroll arrows (up and down, no text) down the right of the list · Move the
   list one row at a time · Shown always; pressable only when there are more than three rows, up when
   not at the top and down when not at the bottom · — ·
   `refbox/src/app/view_builders/portal_detail.rs:86`, rule
-  `refbox/src/app/view_builders/shared_elements.rs:73`, handler `refbox/src/app/mod.rs:5414`
+  `refbox/src/app/view_builders/shared_elements.rs:73`, handler `refbox/src/app/mod.rs:5521`
 - **SCR-PORTALDETAIL-10** · "BACK" `back` (red, bottom left) · Closes the page · Always · Where the
   page was first opened from: the Settings page that raised SCR-CONFIRM-10, when it was reached by
   SEE QUEUED RESULTS (the settings being edited are kept, including when the operator went on to the
   attention page and back, or tapped the status tile meanwhile, but not after a tap on the
   access-token row, see SCR-PORTALDETAIL-04); otherwise the Main screen, whatever
   screen the status tile was tapped on ·
-  `refbox/src/app/view_builders/portal_detail.rs:97`, handler `refbox/src/app/mod.rs:5975`, target
-  `refbox/src/app/mod.rs:989`, remembered on open `refbox/src/app/mod.rs:1006`
+  `refbox/src/app/view_builders/portal_detail.rs:97`, handler `refbox/src/app/mod.rs:6082`, target
+  `refbox/src/app/mod.rs:1070`, remembered on open `refbox/src/app/mod.rs:1087`
 - **SCR-PORTALDETAIL-11** · "RETRY ALL" `portal-retry-all` (blue, bottom right) · Asks for every
   waiting result to be sent again on the next try: red rows go back to yellow with the attempt count
   at 0 and their 30-minute count restarted, and each stats-not-sent game gets one stats try. It is a
@@ -1890,7 +1906,7 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   Pressable only when the list has at least one red or yellow game row (-05, -06 or -07) and the
   Portal part started (no SCR-PORTALDETAIL-03); greyed otherwise · — ·
   `refbox/src/app/view_builders/portal_detail.rs:103`, rule `portal_detail.rs:63`, handler
-  `refbox/src/app/mod.rs:6082`, effect `refbox/src/portal_manager/mod.rs:1077`
+  `refbox/src/app/mod.rs:6189`, effect `refbox/src/portal_manager/mod.rs:1077`
 
 ### Portal attention page
 
@@ -1899,8 +1915,8 @@ The page for one game result that needs a decision: retry it or discard it.
 How you reach it: tapping a red "Score send error" row (SCR-PORTALDETAIL-05) or a yellow "Stats not
 sent" row (SCR-PORTALDETAIL-07) on the Portal detail page. It opens with the discard not yet armed.
 Built by `refbox/src/app/view_builders/portal_attention_action.rs:33`; drawn at
-`refbox/src/app/mod.rs:9470`; opened `refbox/src/app/mod.rs:6052`. Shows the short time banner (not
-locked) and the timeout ribbon (`refbox/src/app/mod.rs:9615`). Tapping the status tile in the banner,
+`refbox/src/app/mod.rs:9586`; opened `refbox/src/app/mod.rs:6159`. Shows the short time banner (not
+locked) and the timeout ribbon (`refbox/src/app/mod.rs:9731`). Tapping the status tile in the banner,
 when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
 
 - **SCR-PORTALATTN-01** · "Game { game number } submission error" `portal-page-title-attention` ·
@@ -1923,7 +1939,7 @@ when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
 - **SCR-PORTALATTN-05** · "BACK" `back` (red, left) · Leaves without changing anything · Always ·
   Portal detail page (SCR-PORTALDETAIL), scrolled to the top ·
   `refbox/src/app/view_builders/portal_attention_action.rs:102`, handler
-  `refbox/src/app/mod.rs:5980`
+  `refbox/src/app/mod.rs:6087`
 - **SCR-PORTALATTN-06** · "Discard this game result" `portal-action-discard` (yellow, middle), then
   "TAP AGAIN TO CONFIRM DISCARD" `portal-action-discard-confirm` (red) · Removes the game result from
   the waiting list without sending it; whatever the site already holds for that game stands. The
@@ -1934,14 +1950,14 @@ when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
   once armed · First tap: stays on this page. Second tap: Portal detail page (SCR-PORTALDETAIL),
   scrolled to the top, whether or not the discard succeeded ·
   `refbox/src/app/view_builders/portal_attention_action.rs:84`, handler
-  `refbox/src/app/mod.rs:6088`, save failure `refbox/src/portal_manager/mod.rs:1143`
+  `refbox/src/app/mod.rs:6195`, save failure `refbox/src/portal_manager/mod.rs:1143`
 - **SCR-PORTALATTN-07** · "Retry this / game result" `portal-action-force-submit` (green, right) ·
   For a score not accepted: sends the score again marked to overwrite what the site holds for the
   game, at once, with the attempt count at 0 and the 30-minute count restarted (so the row goes back
   to yellow). For a "Stats not sent" game: one more try at sending the stats only; the score is not
   sent again · Always pressable · Portal detail page (SCR-PORTALDETAIL), scrolled to the top ·
   `refbox/src/app/view_builders/portal_attention_action.rs:98`, handler
-  `refbox/src/app/mod.rs:6067`, choice `refbox/src/app/mod.rs:1255`, overwrite
+  `refbox/src/app/mod.rs:6174`, choice `refbox/src/app/mod.rs:1336`, overwrite
   `refbox/src/portal_manager/mod.rs:1043`, stats `refbox/src/portal_manager/mod.rs:967`
 - **SCR-PORTALATTN-08** · The Portal detail page drawn in place of this page · If the game result
   leaves the waiting list while the page is open (it was sent in the background, or it was removed),
@@ -1949,7 +1965,7 @@ when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
   work as on the detail page. Note: the app still counts itself as on the attention page, and the
   scroll arrows' handler does not allow for that, so with more than three rows a tap on a scroll
   arrow here would stop the app (code reading only, not run) · When the game is no longer waiting ·
-  — · `refbox/src/app/mod.rs:9487`, scroll handler `refbox/src/app/mod.rs:5424`
+  — · `refbox/src/app/mod.rs:9603`, scroll handler `refbox/src/app/mod.rs:5531`
 
 ## Group (e): Beep Test
 
@@ -1957,25 +1973,25 @@ Beep Test is the app mode for running a referee or player fitness test: timed la
 levels; in the standard schedules each level's laps are shorter than the last level's. The app is put
 into this mode with APP MODE on App Options (SCR-APPOPTS-01), then the confirmation page
 (SCR-CONFIRM-08) and a restart, and opens on the Beep Test screen whenever it starts in this mode
-(`refbox/src/app/mod.rs:4725`). The game screens and their settings (groups a to d) are not used in
+(`refbox/src/app/mod.rs:4806`). The game screens and their settings (groups a to d) are not used in
 this mode; the one exception is the startup rollback notice described at SCR-UPDATES-06.
 
 None of the Beep Test screens draws the time banner or the timeout ribbon (the Beep Test builders do
-not build a banner; ribbon left out at `refbox/src/app/mod.rs:9625`, `refbox/src/app/mod.rs:9630`).
+not build a banner; ribbon left out at `refbox/src/app/mod.rs:9741`, `refbox/src/app/mod.rs:9746`).
 The test keeps running while the Beep Test settings pages are open: the app's 10-times-a-second
-Beep Test tick runs whatever screen is shown (`refbox/src/app/mod.rs:9675`). The rules that drive the
+Beep Test tick runs whatever screen is shown (`refbox/src/app/mod.rs:9799`). The rules that drive the
 test itself (lap timing, the whistle and buzzer, the end of the schedule) belong to Part 2; this part
 describes only what each screen shows and does.
 
 "The test has run" below means START has been pressed since the app started, since the last RESET, or
-since the schedule last finished (`refbox/src/app/mod.rs:8670`, cleared at
-`refbox/src/app/mod.rs:2251`).
+since the schedule last finished (`refbox/src/app/mod.rs:8774`, cleared at
+`refbox/src/app/mod.rs:2332`).
 
 ### Beep Test screen
 
-How you reach it: the screen the app opens on in Beep Test mode (`refbox/src/app/mod.rs:4725`); also
+How you reach it: the screen the app opens on in Beep Test mode (`refbox/src/app/mod.rs:4806`); also
 BACK on the Beep Test settings page (SCR-BEEPSETTINGS-07). Built by
-`refbox/src/app/view_builders/beep_test.rs:45`; called from `refbox/src/app/mod.rs:9498`. It has no
+`refbox/src/app/view_builders/beep_test.rs:45`; called from `refbox/src/app/mod.rs:9614`. It has no
 title. Layout: three readout tiles across the top, the levels table below them, and three buttons
 along the bottom.
 
@@ -2008,23 +2024,23 @@ along the bottom.
   marking in the table, and START on the right-hand button. The same happens by itself when the last
   lap of the last level ends · Pressable only when the test has run and is paused; greyed before
   START and while the test is running · — · `refbox/src/app/view_builders/beep_test.rs:124`, handler
-  `refbox/src/app/mod.rs:8692`, reset `refbox/src/app/mod.rs:2251`, at the end
-  `refbox/src/app/mod.rs:8713`
+  `refbox/src/app/mod.rs:8796`, reset `refbox/src/app/mod.rs:2332`, at the end
+  `refbox/src/app/mod.rs:8817`
 - **SCR-BEEPTEST-06** · "SETTINGS" `settings` (light grey) · Opens the Beep Test settings · Always,
   also while the test is running (it keeps running) · Beep Test settings page (SCR-BEEPSETTINGS) ·
-  `refbox/src/app/view_builders/beep_test.rs:132`, handler `refbox/src/app/mod.rs:8765`
+  `refbox/src/app/view_builders/beep_test.rs:132`, handler `refbox/src/app/mod.rs:8869`
 - **SCR-BEEPTEST-07** · Start button, one of: "START" `beep-test-start` (green), "PAUSE"
   `beep-test-pause` (yellow), "RESUME" `beep-test-resume` (blue) · START begins the count-in and then
   the first lap. PAUSE stops the clock where it is. RESUME carries on from where it was paused, without
   starting the lap again · START when the test has not run; PAUSE while the test is running; RESUME
   while it is paused · — · `refbox/src/app/view_builders/beep_test.rs:108`, handlers
-  `refbox/src/app/mod.rs:8661`, `refbox/src/app/mod.rs:8684`
+  `refbox/src/app/mod.rs:8765`, `refbox/src/app/mod.rs:8788`
 
 ### Beep Test settings page
 
 How you reach it: SETTINGS on the Beep Test screen (SCR-BEEPTEST-06); also the way back from its own
 sub-pages. Built by `refbox/src/app/view_builders/beep_test_settings.rs:46`; opened at
-`refbox/src/app/mod.rs:8765`. It has no title. Opening it holds a working copy of the settings, as
+`refbox/src/app/mod.rs:8869`. It has no title. Opening it holds a working copy of the settings, as
 the game settings do; only the APP MODE choice on this page is held (the other settings it reaches
 are held and saved by their own pages). Nothing in group (b) other than what this page reaches is
 available in Beep Test mode; in particular there is no Updates page, MANAGE REMOTES, ALARM BUTTON or
@@ -2037,15 +2053,15 @@ player display brightness here.
   LEVELS or LANGUAGE replaces the working copy with a fresh one, so a mode chosen here and not yet
   applied is lost on the way back (it reads BEEP TEST again and RESTART TO APPLY is gone) · Pressable
   only when the test has not run; greyed (still showing the held mode) otherwise · — ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:65`, handler `refbox/src/app/mod.rs:7409`, order
-  `refbox/src/app/view_builders/configuration.rs:254`, names `refbox/src/config.rs:735`, fresh copies `refbox/src/app/mod.rs:8819`, `refbox/src/app/mod.rs:8911`,
-  `refbox/src/app/mod.rs:9012`
+  `refbox/src/app/view_builders/beep_test_settings.rs:65`, handler `refbox/src/app/mod.rs:7513`, order
+  `refbox/src/app/view_builders/configuration.rs:254`, names `refbox/src/config.rs:735`, fresh copies `refbox/src/app/mod.rs:8923`, `refbox/src/app/mod.rs:9015`,
+  `refbox/src/app/mod.rs:9116`
 - **SCR-BEEPSETTINGS-02** · "EDIT LEVELS" `beep-test-edit-levels` · Opens the schedule editor ·
   Pressable only when the test has not run; greyed otherwise · Edit Levels page (SCR-BEEPLEVELS) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:57`, handler `refbox/src/app/mod.rs:9012`
+  `refbox/src/app/view_builders/beep_test_settings.rs:57`, handler `refbox/src/app/mod.rs:9116`
 - **SCR-BEEPSETTINGS-03** · "SOUND SETTINGS" `sound-settings` · Opens the sound settings · Always, also
   while the test is running · Beep Test sound page (SCR-BEEPSOUND) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:53`, handler `refbox/src/app/mod.rs:8911`
+  `refbox/src/app/view_builders/beep_test_settings.rs:53`, handler `refbox/src/app/mod.rs:9015`
 - **SCR-BEEPSETTINGS-04** · "DISPLAY LAYOUT" `front-display-layout` with "DEFAULT" `layout-default`,
   "CLASSIC" `layout-classic`, "BIG TIME" `layout-big-time`, "CORNERS" `layout-corners` or "SCORES ONLY"
   `layout-scores-only` · Chooses the layout of the player display windows; each tap moves to the next
@@ -2053,36 +2069,36 @@ player display brightness here.
   every time · Pressable only when no LED panel is connected and the test has not run. With an LED
   panel it reads DEFAULT and is greyed `[hardware]`; after the test has run it is greyed but still
   shows the layout chosen · — · `refbox/src/app/view_builders/beep_test_settings.rs:94`, panel rule
-  `refbox/src/sim_frame.rs:56`, handler `refbox/src/app/mod.rs:8751`, start value
-  `refbox/src/app/mod.rs:4788`
+  `refbox/src/sim_frame.rs:56`, handler `refbox/src/app/mod.rs:8855`, start value
+  `refbox/src/app/mod.rs:4870`
 - **SCR-BEEPSETTINGS-05** · "LANGUAGE" `language` · Opens the language picker · Pressable only when the
   test has not run; greyed otherwise · Beep Test language page (SCR-BEEPLANG) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:76`, handler `refbox/src/app/mod.rs:8819`
+  `refbox/src/app/view_builders/beep_test_settings.rs:76`, handler `refbox/src/app/mod.rs:8923`
 - **SCR-BEEPSETTINGS-06** · Layout preview (a picture, no text) · Shows how the player display looks
   in the layout DISPLAY LAYOUT shows · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:106`, pictures `beep_test_settings.rs:982`
 - **SCR-BEEPSETTINGS-07** · "BACK" `back` (red) · Leaves settings and drops a held APP MODE choice ·
   Always (it never reads CANCEL) · Beep Test screen (SCR-BEEPTEST) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:137`, handler `refbox/src/app/mod.rs:8811`
+  `refbox/src/app/view_builders/beep_test_settings.rs:137`, handler `refbox/src/app/mod.rs:8915`
 - **SCR-BEEPSETTINGS-08** · "RESTART TO APPLY" `restart-to-apply` (blue, bottom right) · Saves the new
   mode and restarts the app in it, at once, with no confirmation page. It also unlinks the linked
   event, and when the game source is the Portal it discards any game results still waiting to be sent.
   Normally there are none: switching into Beep Test on the Portal goes through the confirmation page
   (SCR-CONFIRM-08), whose restart already empties that list · Shown only when the mode held on APP MODE differs from the mode in use and the test has not run;
   otherwise the slot is empty · — (the app restarts) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9196`,
-  discard `refbox/src/app/mod.rs:9221`, earlier
-  emptying `refbox/src/app/mod.rs:3492`, `refbox/src/app/mod.rs:4164`
+  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9300`,
+  discard `refbox/src/app/mod.rs:9325`, earlier
+  emptying `refbox/src/app/mod.rs:3573`, `refbox/src/app/mod.rs:4245`
 
 ### Beep Test sound page
 
 How you reach it: SOUND SETTINGS on the Beep Test settings page (SCR-BEEPSETTINGS-03); also on return
 from the Beep Test buzzer page. Built by `refbox/src/app/view_builders/beep_test_settings.rs:196`;
-opened at `refbox/src/app/mod.rs:8911`. It is a smaller Sound Options page (SCR-SOUNDOPTS): six of its
+opened at `refbox/src/app/mod.rs:9015`. It is a smaller Sound Options page (SCR-SOUNDOPTS): six of its
 settings, in two rows of three, with the same meaning and the same saved values. "Sound on" below
 means SOUND ENABLED is YES on the page. Not on this page: MANAGE REMOTES, ALARM BUTTON, AUTO SOUND
 START PLAY, AUTO SOUND STOP PLAY and REFRESH OUTPUT. Note: the buzzer at the end of each lap sounds
-only when AUTO SOUND START PLAY is on (`refbox/src/app/mod.rs:2229`), and that setting cannot be seen
+only when AUTO SOUND START PLAY is on (`refbox/src/app/mod.rs:2310`), and that setting cannot be seen
 or changed in Beep Test mode.
 
 - **SCR-BEEPSOUND-01** · "SOUND ENABLED:" `sound-enabled` with YES / NO · As SCR-SOUNDOPTS-01 · Always ·
@@ -2093,11 +2109,11 @@ or changed in Beep Test mode.
 - **SCR-BEEPSOUND-03** · "WHISTLE ENABLED:" `whistle-enabled` with YES / NO · Whether the whistle plays
   (SCR-SOUNDOPTS-04); in Beep Test it is the whistle before the end of each lap · Greyed unless sound
   is on · — · `refbox/src/app/view_builders/beep_test_settings.rs:227`, when
-  `refbox/src/app/mod.rs:2233`
+  `refbox/src/app/mod.rs:2314`
 - **SCR-BEEPSOUND-04** · "BUZZER SOUND:" `buzzer-sound` with the sound's name in capitals (as
   SCR-SOUNDOPTS-02) · Opens the buzzer picker · Greyed unless sound is on · Beep Test buzzer page
   (SCR-BEEPBUZZER) · `refbox/src/app/view_builders/beep_test_settings.rs:241`, handler
-  `refbox/src/app/mod.rs:8974`
+  `refbox/src/app/mod.rs:9078`
 - **SCR-BEEPSOUND-05** · "UNDERWATER VOLUME:" `underwater-volume` with OFF / LOW / MEDIUM / HIGH / MAX ·
   As SCR-SOUNDOPTS-08 · Greyed unless sound is on · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:255`
@@ -2107,11 +2123,11 @@ or changed in Beep Test mode.
 - **SCR-BEEPSOUND-07** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the page's held changes,
   a buzzer chosen on the buzzer page included · Always pressable. Reads CANCEL once any sound setting
   on the page differs from the saved settings · Beep Test settings page (SCR-BEEPSETTINGS) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:1014`, handler `refbox/src/app/mod.rs:8969`
+  `refbox/src/app/view_builders/beep_test_settings.rs:1014`, handler `refbox/src/app/mod.rs:9073`
 - **SCR-BEEPSOUND-08** · "APPLY" `apply` (green) · Saves all the sound settings on the page, the
   buzzer sound included, and puts them into use · Greyed until something differs from the saved
   settings · Beep Test settings page (SCR-BEEPSETTINGS) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:1019`, handler `refbox/src/app/mod.rs:8958`
+  `refbox/src/app/view_builders/beep_test_settings.rs:1019`, handler `refbox/src/app/mod.rs:9062`
 
 ### Beep Test buzzer page
 
@@ -2122,23 +2138,23 @@ by `refbox/src/app/view_builders/beep_test_settings.rs:844`. It looks like the B
 - **SCR-BEEPBUZZER-01** · Twelve sound buttons in three rows of four, named as in SCR-SOUNDOPTS-02
   (fixed names) · Tap to choose a sound; the chosen one is blue · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:854`, grid
-  `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:8982`
+  `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:9086`
 - **SCR-BEEPBUZZER-02** · "CANCEL" `cancel` (red) · Returns and sets the held buzzer back to the saved
   one. Note: this also drops a buzzer chosen on an earlier visit to this page and not yet saved on the
   sound page · Always (does not change to BACK) · Beep Test sound page (SCR-BEEPSOUND) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:867`, handler `refbox/src/app/mod.rs:9003`
+  `refbox/src/app/view_builders/beep_test_settings.rs:867`, handler `refbox/src/app/mod.rs:9107`
 - **SCR-BEEPBUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound, as SCR-BUZZER-03 · Always · — ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:871`, handler `refbox/src/app/mod.rs:8989`
+  `refbox/src/app/view_builders/beep_test_settings.rs:871`, handler `refbox/src/app/mod.rs:9093`
 - **SCR-BEEPBUZZER-04** · "APPLY" `apply` (green) · Returns to the sound page with the chosen sound
   held there; it is saved only by that page's APPLY (SCR-BEEPSOUND-08), unlike SCR-BUZZER-04 ·
   Greyed until the choice differs from the saved buzzer sound · Beep Test sound page (SCR-BEEPSOUND)
-  · `refbox/src/app/view_builders/beep_test_settings.rs:875`, handler `refbox/src/app/mod.rs:8996`
+  · `refbox/src/app/view_builders/beep_test_settings.rs:875`, handler `refbox/src/app/mod.rs:9100`
 
 ### Edit Levels page
 
 How you reach it: EDIT LEVELS on the Beep Test settings page (SCR-BEEPSETTINGS-02), only before the
 test has run. Built by `refbox/src/app/view_builders/beep_test_settings.rs:399`; opened at
-`refbox/src/app/mod.rs:9012`. It opens with the saved schedule and level 1 chosen. Every change on
+`refbox/src/app/mod.rs:9116`. It opens with the saved schedule and level 1 chosen. Every change on
 the page is held until APPLY. Left: the levels table with LEVEL, TIME and COUNT rows under it. Right:
 the court-length presets. The schedule as delivered is REF 25M (`refbox/src/config.rs:348`).
 
@@ -2148,22 +2164,22 @@ the court-length presets. The schedule as delivered is REF 25M (`refbox/src/conf
   per level; a level given more laps in the settings file shows only five · Tap any heading or cell to
   choose that level for the rows below · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:574`, colours `beep_test_settings.rs:649`,
-  `beep_test_settings.rs:678`, handler `refbox/src/app/mod.rs:9059`
+  `beep_test_settings.rs:678`, handler `refbox/src/app/mod.rs:9163`
 - **SCR-BEEPLEVELS-02** · "LEVEL" `beep-test-top-level-label` with the chosen level's number, then "-"
   and "+" (blue, or grey when not pressable; fixed symbols) · "-" deletes the chosen level; the level
   before it is then chosen (or, when the first level was deleted, the new first level). "+" copies
   the chosen level, puts the copy right after it and chooses the copy, so LEVEL then shows the copy's
   number, one higher than before · "-" greyed when only one level is left; "+" greyed at 10
   levels · — · `refbox/src/app/view_builders/beep_test_settings.rs:798`, handlers
-  `refbox/src/app/mod.rs:9140`, `refbox/src/app/mod.rs:9121`
+  `refbox/src/app/mod.rs:9244`, `refbox/src/app/mod.rs:9225`
 - **SCR-BEEPLEVELS-03** · "TIME" `beep-test-edit-time` with the chosen level's lap time in seconds,
   then "-" and "+" · Each tap takes one second off or adds one, for every lap in that level · "-" greyed
   at 1 second; "+" always pressable · — · `refbox/src/app/view_builders/beep_test_settings.rs:804`,
-  handlers `refbox/src/app/mod.rs:9095`, `refbox/src/app/mod.rs:9108`
+  handlers `refbox/src/app/mod.rs:9199`, `refbox/src/app/mod.rs:9212`
 - **SCR-BEEPLEVELS-04** · "COUNT" `beep-test-edit-count` with the chosen level's number of laps, then
   "-" and "+" · Each tap removes or adds one lap · "-" greyed at 1 lap; "+" greyed at 5 laps · — ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:814`, handlers `refbox/src/app/mod.rs:9069`,
-  `refbox/src/app/mod.rs:9082`
+  `refbox/src/app/view_builders/beep_test_settings.rs:814`, handlers `refbox/src/app/mod.rs:9173`,
+  `refbox/src/app/mod.rs:9186`
 - **SCR-BEEPLEVELS-05** · "PRESET" `beep-test-preset-heading` (heading, not pressable) over ten buttons
   in five rows, longest pool first: "REF 25M" and "25M", "REF 23M" and "23M", "REF 25YD" and "25YD",
   "REF 22M" and "22M", "REF 21M" and "21M" ("REF" is `beep-test-preset-ref`; the pool lengths are
@@ -2171,22 +2187,22 @@ the court-length presets. The schedule as delivered is REF 25M (`refbox/src/conf
   chooses level 1. The REF buttons give the shorter 26-lap referee schedule, the others the full
   37-lap schedule. The button whose schedule matches the held schedule is blue; when the held schedule
   matches no preset, none is · Always · — · `refbox/src/app/view_builders/beep_test_settings.rs:494`, order
-  `beep_test_settings.rs:472`, handler `refbox/src/app/mod.rs:9152`, schedules
+  `beep_test_settings.rs:472`, handler `refbox/src/app/mod.rs:9256`, schedules
   `refbox/src/config.rs:322`
 - **SCR-BEEPLEVELS-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the held changes ·
   Always pressable. Reads CANCEL once the held schedule differs from the saved one · Beep Test
   settings page (SCR-BEEPSETTINGS) · `refbox/src/app/view_builders/beep_test_settings.rs:1014`,
-  handler `refbox/src/app/mod.rs:9191`
+  handler `refbox/src/app/mod.rs:9295`
 - **SCR-BEEPLEVELS-07** · "APPLY" `apply` (green) · Saves the schedule and gives it to the Beep Test,
   which goes back to its starting state · Greyed until the held schedule differs from the saved one ·
   Beep Test settings page (SCR-BEEPSETTINGS) · `refbox/src/app/view_builders/beep_test_settings.rs:1019`,
-  handler `refbox/src/app/mod.rs:9168`
+  handler `refbox/src/app/mod.rs:9272`
 
 ### Beep Test language page
 
 How you reach it: LANGUAGE on the Beep Test settings page (SCR-BEEPSETTINGS-05), only before the test
 has run. Built by `refbox/src/app/view_builders/beep_test_settings.rs:904`; opened at
-`refbox/src/app/mod.rs:8819`. It opens with the language in use chosen. It works as the Language page
+`refbox/src/app/mod.rs:8923`. It opens with the language in use chosen. It works as the Language page
 (SCR-LANGUAGE), with a different way back.
 
 - **SCR-BEEPLANG-01** · The fifteen language buttons, as SCR-LANGUAGE-01 · Tap to choose; the chosen
@@ -2195,13 +2211,13 @@ has run. Built by `refbox/src/app/view_builders/beep_test_settings.rs:904`; open
 - **SCR-BEEPLANG-02** · Left footer button (red): "BACK" or "CANCEL" written in the chosen language, as
   SCR-LANGUAGE-02 · Returns without changing the language · Always pressable. Reads CANCEL once the
   choice differs from the language in use · Beep Test settings page (SCR-BEEPSETTINGS) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:930`, handler `refbox/src/app/mod.rs:8865`
+  `refbox/src/app/view_builders/beep_test_settings.rs:930`, handler `refbox/src/app/mod.rs:8969`
 - **SCR-BEEPLANG-03** · Right footer button, written in the chosen language: "APPLY" (green) or
   "RESTART TO APPLY" (blue), chosen as in SCR-LANGUAGE-03 · APPLY saves the language and switches the
   screen to it at once. RESTART TO APPLY saves it and restarts the app, which opens on the Beep Test
   screen again · Greyed until the choice differs from the language in use · Beep Test settings page,
   or the app restarts · `refbox/src/app/view_builders/beep_test_settings.rs:942`, handler
-  `refbox/src/app/mod.rs:8870`, restart `refbox/src/app/mod.rs:8890`
+  `refbox/src/app/mod.rs:8974`, restart `refbox/src/app/mod.rs:8994`
 
 ## Not for operators
 
@@ -2210,21 +2226,21 @@ Command-line options and developer settings. These stay out of the manual.
 - **SCR-DEV-01** · `--force-power-controls` (hidden command-line option, no on-screen label) · Shows the
   power button and the Power page on a machine that is not a Raspberry Pi, for testing. SHUT DOWN and
   RESTART PI then only write a log line · Only when the app is started with this option · Power page ·
-  `refbox/src/main.rs:191`, `refbox/src/app/mod.rs:4520`
+  `refbox/src/main.rs:191`, `refbox/src/app/mod.rs:4601`
 
 - **SCR-DEV-02** · `--serial-port` (command-line option, no on-screen label) · Starts the app with an
   LED panel connected on that serial port. It decides "an LED panel is connected" on the Display
   Options page: DISPLAY LAYOUT and OPEN NEW DISPLAY are greyed, PLAYER DISPLAY BRIGHTNESS can be
   pressed. This holds whenever the option is given, even if the port then fails to open (BEH-PANEL-03)
   · Only when the app is started with this option · — · `refbox/src/main.rs:146`,
-  `refbox/src/app/mod.rs:4632`
+  `refbox/src/app/mod.rs:4713`
 
 ## Keys not shown as labels
 
 Translation keys used in the code that never appear on screen as written, with the reason.
 
 - `num-tos-per-half`, `num-tos-per-game`: the title-row labels for the Team Timeouts page
-  (`refbox/src/app/message.rs:1105`), but that page is drawn without the keypad panel
+  (`refbox/src/app/message.rs:1366`), but that page is drawn without the keypad panel
   (`refbox/src/app/view_builders/keypad_pages/mod.rs:68`), so neither is ever shown.
 
 ---
@@ -2240,7 +2256,7 @@ Translation keys used in the code that never appear on screen as written, with t
 3. **Modes**: the app modes the rule applies to: 6v6, 3v3, Rugby, Beep Test, or "all". "Modes" means
    the APP MODE setting (Hockey 6v6, Hockey 3v3, Rugby, Beep Test), not the game source.
 4. **Screens**: the related Part 1 items (`SCR-` IDs), or — when no screen element is involved.
-5. **Source**: `path:line` at commit `208b38bd`, or `UNCONFIRMED: <what could not be checked>`.
+5. **Source**: `path:line` at commit `7ecf3fad`, or `UNCONFIRMED: <what could not be checked>`.
 
 The same conventions as Part 1 apply: "fouls tracked", "keypad forced" and "remote source" mean what
 "About this inventory" says, and the `[hardware]` and `UNCONFIRMED` legend is the same. A "Note:" in a
@@ -2258,7 +2274,7 @@ Two terms used throughout:
 
 Scope: the order of periods in a game, the breaks within and between games, what starts and stops
 the game clock, and how the next game is chosen and timed. Beep Test has its own screen and clock and
-is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725`).
+is covered under BEEP (`refbox/src/app/mod.rs:4637`, `refbox/src/app/mod.rs:4806`).
 
 - **BEH-GAME-FLOW-01** · A game is played in this order: first half, half time, second half. Only
   when the score is level and the game allows it (see OVERTIME) does it go on to the pre-overtime
@@ -2300,7 +2316,7 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   break toward the first game. The nominal break is 15:00 (900 s) by default and has no on-screen
   setting (settings file only). When the game source is remote and no next game is named yet, the
   clock is instead parked at 0:00 and nothing starts on its own (see BEH-GAME-FLOW-14) · 6v6 / 3v3 /
-  Rugby · SCR-BANNER-01, SCR-BANNER-03 · `refbox/src/app/mod.rs:4911`,
+  Rugby · SCR-BANNER-01, SCR-BANNER-03 · `refbox/src/app/mod.rs:4993`,
   `refbox/src/tournament_manager/mod.rs:276`, default `uwh-common/src/config.rs:66`
 
 - **BEH-GAME-FLOW-06** · When the between-games break reaches 0:00, the next game starts by itself,
@@ -2317,7 +2333,7 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   per-half team timeouts (BEH-TIMEOUT-01). It is refused, and nothing happens (no buzzer), while any
   timeout is running, during a playing period, or between games when no next game can be named ·
   6v6 / 3v3 / Rugby · SCR-MAIN-01 · `refbox/src/tournament_manager/mod.rs:3214`,
-  `refbox/src/app/mod.rs:5205`
+  `refbox/src/app/mod.rs:5305`
 
 - **BEH-GAME-FLOW-08** · The first half's clock reaching 0:00 starts half time, and half time reaching
   0:00 starts the second half, each by itself with the new period's full length. (A Rugby penalty shot
@@ -2335,7 +2351,7 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-05, SCR-APPOPTS-02 · window opened
   `refbox/src/tournament_manager/mod.rs:2706`, `refbox/src/tournament_manager/mod.rs:2441`, outcome
   `refbox/src/tournament_manager/mod.rs:3493`, shortening `refbox/src/tournament_manager/mod.rs:3547`,
-  app `refbox/src/app/mod.rs:7722`, default `refbox/src/config.rs:423`
+  app `refbox/src/app/mod.rs:7826`, default `refbox/src/config.rs:423`
 
 - **BEH-GAME-FLOW-10** · End of a one-period game. When the one period's clock reaches 0:00 the outcome
   is decided at once, with no score-confirmation window: scores unequal, the game ends; level with
@@ -2383,7 +2399,7 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   clock stops at 0:00 instead of starting a break: the banner reads END and "--:--", START NOW is
   greyed, and no game starts on its own. Picking a game in Settings or a REFRESH that names one brings
   the court back to a counting break · 6v6 / 3v3 / Rugby · SCR-BANNER-01, SCR-BANNER-03, SCR-MAIN-01,
-  SCR-GAMEINFO-04 · lookup `refbox/src/app/mod.rs:3235`, `refbox/src/tournament_manager/mod.rs:862`,
+  SCR-GAMEINFO-04 · lookup `refbox/src/app/mod.rs:3316`, `refbox/src/tournament_manager/mod.rs:862`,
   `refbox/src/tournament_manager/mod.rs:2292`, `refbox/src/tournament_manager/mod.rs:2500`, revive
   `refbox/src/tournament_manager/mod.rs:825`
 
@@ -2393,7 +2409,7 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   count chosen on the Game Number page (1 to 4 courts), so a court that runs games 1, 3, 5 uses 2
   courts; the first game of a session is game 1, and a number that is not a whole number (for example
   "G27") is followed by game 1. A number typed on the Game Number page is used exactly · 6v6 / 3v3 /
-  Rugby · SCR-GAMENUMBER-01, SCR-GAMEOPTS-19, SCR-GITABLE-11 · `refbox/src/app/mod.rs:3219`,
+  Rugby · SCR-GAMENUMBER-01, SCR-GAMEOPTS-19, SCR-GITABLE-11 · `refbox/src/app/mod.rs:3300`,
   `uwh-common/src/uwhportal/schedule.rs:593`, `refbox/src/tournament_manager/mod.rs:616`,
   `refbox/src/tournament_manager/mod.rs:676`
 
@@ -2409,17 +2425,19 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   referee timeout or penalty shot is running it
   starts and stops that timeout's clock instead; for a Rugby penalty shot it starts and stops the shot
   clock and the game clock together · Rugby · SCR-BANNER-09 ·
-  `refbox/src/app/view_builders/shared_elements.rs:987`, `refbox/src/app/mod.rs:8482`,
+  `refbox/src/app/view_builders/shared_elements.rs:987`, `refbox/src/app/mod.rs:8586`,
   `refbox/src/tournament_manager/mod.rs:3023`, `refbox/src/tournament_manager/mod.rs:3075`
 
 - **BEH-GAME-FLOW-18** · TIME EDIT. Opening it stops whatever clock is running. APPLY sets the game
-  clock, and the timeout clock when a timeout is running, to the edited times. APPLY and CANCEL
+  clock, and the timeout clock when a timeout is running, to the edited times; a timeout ended from the
+  ribbon while the page is open takes its edited time with it (SCR-TIMEEDIT-02). APPLY and CANCEL
   restart the clock if it was running when the page opened; leaving the page any other way does the
   same, except while a score-confirmation window is pending. Between games, a break time set this way
   stands until the next game's start actually moves (BEH-GAME-FLOW-19) · 6v6 / 3v3 / Rugby ·
-  SCR-BANNER-07, SCR-TIMEEDIT-01, SCR-TIMEEDIT-02, SCR-TIMEEDIT-05 · `refbox/src/app/mod.rs:5101`,
-  `refbox/src/app/mod.rs:5152`, other routes `refbox/src/app/mod.rs:4977`,
-  `refbox/src/app/mod.rs:1159`, `refbox/src/tournament_manager/mod.rs:3289`
+  SCR-BANNER-07, SCR-TIMEEDIT-01, SCR-TIMEEDIT-02, SCR-TIMEEDIT-05 · `refbox/src/app/mod.rs:5197`,
+  `refbox/src/app/mod.rs:5252`, other routes `refbox/src/app/mod.rs:5081`,
+  `refbox/src/app/mod.rs:1240`, `refbox/src/tournament_manager/mod.rs:3289`, timeout ended
+  `refbox/src/app/mod.rs:8016`
 
 - **BEH-GAME-FLOW-19** · A changed start time between games. When the schedule is fetched again (at
   the end of each game, or by REFRESH) and the next game's start has moved while the break counts
@@ -2440,7 +2458,7 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   timeout counts go back to 0 at the next kickoff), no result is recorded or sent, and the app goes
   back to the break before the same game, counting down to its scheduled start (never shorter than the
   minimum break). It does nothing when the game has already ended or the source is no longer remote ·
-  6v6 / 3v3 / Rugby · SCR-GAMEINFO-06, SCR-CONFIRM-13 · `refbox/src/app/mod.rs:2035`,
+  6v6 / 3v3 / Rugby · SCR-GAMEINFO-06, SCR-CONFIRM-13 · `refbox/src/app/mod.rs:2116`,
   `refbox/src/tournament_manager/mod.rs:963`
 
 - **BEH-GAME-FLOW-22** · END CURRENT GAME AND APPLY CHANGES (or CHANGE) abandons the game in play: the
@@ -2450,15 +2468,15 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   clock was running, otherwise held); remote source, a countdown to the chosen game's start, never
   shorter than the minimum break; on a switch to MANUAL (SCR-CONFIRM-07), the nominal break (15:00)
   counting down, with the game number reset so the next game is game 1 · 6v6 / 3v3 / Rugby ·
-  SCR-CONFIRM-01, SCR-CONFIRM-02, SCR-CONFIRM-07 · `refbox/src/app/mod.rs:3956`,
-  `refbox/src/app/mod.rs:4242`, `refbox/src/tournament_manager/mod.rs:894`,
+  SCR-CONFIRM-01, SCR-CONFIRM-02, SCR-CONFIRM-07 · `refbox/src/app/mod.rs:4037`,
+  `refbox/src/app/mod.rs:4323`, `refbox/src/tournament_manager/mod.rs:894`,
   `refbox/src/tournament_manager/mod.rs:540`
 
 - **BEH-GAME-FLOW-23** · KEEP CURRENT GAME AND APPLY CHANGE on a switch to MANUAL (SCR-CONFIRM-07)
   lets the game in play carry on. The schedule's next game is forgotten, so when this game ends the
   break is the nominal break (15:00), never shorter than the minimum break; the next game number
   follows BEH-GAME-FLOW-15's manual rule, so after a game such as "G27" the next game is game 1 · 6v6 /
-  3v3 / Rugby · SCR-CONFIRM-07 · `refbox/src/app/mod.rs:4291`,
+  3v3 / Rugby · SCR-CONFIRM-07 · `refbox/src/app/mod.rs:4372`,
   `refbox/src/tournament_manager/mod.rs:522`, `refbox/src/tournament_manager/mod.rs:654`
 
 - **BEH-GAME-FLOW-24** · How DELAY is worked out. During a game: the projected start of the next game
@@ -2485,7 +2503,20 @@ is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725
   `refbox/src/tournament_manager/time_jump.rs:20`, periods
   `refbox/src/tournament_manager/placement.rs:69`, no schedule
   `refbox/src/tournament_manager/mod.rs:2098`, `refbox/src/tournament_manager/mod.rs:2188`, called each
-  tick `refbox/src/app/mod.rs:12215`
+  tick `refbox/src/app/mod.rs:12273`
+
+- **BEH-GAME-FLOW-26** · A tap that outlives its screen. Every tap on the screen carries the kind of
+  screen it was drawn on: the screen itself (which keypad, which settings page, which confirmation),
+  not the values on it. A tap that arrives after the app has moved to a different kind of screen (a
+  half ended, the score-confirmation window opened or closed by itself, or an earlier tap already
+  changed the screen) is ignored, with a log line only: nothing changes, and the operator taps again
+  if it is still wanted. A tap that arrives on the same kind of screen is acted on even if what that
+  screen holds changed in the meantime, so fast typing keeps working. Never ignored: letting go of
+  ALARM, or of a team's timeout button held to give a timeout back (BEH-TIMEOUT-08), and everything
+  that does not come from the screen (clock ticks, Portal replies, timers, the wireless remotes and the
+  spacebar) · all · — · tagged `refbox/src/app/mod.rs:9771`, check `refbox/src/app/mod.rs:5071`,
+  rule `refbox/src/app/mod.rs:11642`, kinds `refbox/src/app/mod.rs:497`, never ignored
+  `refbox/src/app/message.rs:419`
 
 ## TIMEOUT
 
@@ -2524,7 +2555,7 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   clock carries on and the timeout stays used. When the timeout's clock has been stopped after its
   first 15 seconds (TIME EDIT open, or Rugby paused), END TIMEOUT removes it, it stays used, and the
   game clock stays stopped · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-MAIN-04
-  · `refbox/src/tournament_manager/mod.rs:1381`, `refbox/src/app/mod.rs:7863`
+  · `refbox/src/tournament_manager/mod.rs:1381`, `refbox/src/app/mod.rs:7967`
 
 - **BEH-TIMEOUT-06** · CANCEL TIMEOUT, offered for the first 15 seconds of a team timeout, undoes it:
   the game clock carries on and the team gets the timeout back. The 15 seconds are counted from the
@@ -2533,7 +2564,7 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   and gives it back, and the game clock stays stopped. A tap that arrives after the timeout has gone
   does nothing · 6v6 / 3v3 / Rugby · SCR-RIBBON-03, SCR-MAIN-04 ·
   `refbox/src/tournament_manager/mod.rs:1458`, waiting `refbox/src/tournament_manager/mod.rs:1467`,
-  `refbox/src/app/mod.rs:7918`, window `refbox/src/app/view_builders/shared_elements.rs:185`
+  `refbox/src/app/mod.rs:8022`, window `refbox/src/app/view_builders/shared_elements.rs:185`
 
 - **BEH-TIMEOUT-07** · During the first 15 seconds of a team timeout, the other team's button reads
   SWITCH TO and moves the timeout to that team: the other team is charged one timeout and the first
@@ -2546,7 +2577,7 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   second half, with no timeout running, when the team has used all its allowed timeouts (at least
   one). It changes nothing else; if the game has moved on during the hold, nothing is given back ·
   6v6 / 3v3 / Rugby · SCR-RIBBON-02 · `refbox/src/tournament_manager/mod.rs:1247`, hold
-  `refbox/src/app/mod.rs:95`, `refbox/src/app/mod.rs:8620`
+  `refbox/src/app/mod.rs:95`, `refbox/src/app/mod.rs:8724`
 
 - **BEH-TIMEOUT-09** · Referee timeout. It can be started whenever no timeout is running, in any period
   including every break and between games, but not during a team timeout. It stops the running clock
@@ -2562,14 +2593,14 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   the game clock stops and the penalty-shot clock counts up from 0:00 with no limit until the operator
   ends it (CANCEL PEN SHOT), and the game clock then carries on · 6v6 / 3v3 · SCR-RIBBON-09,
   SCR-RIBBON-10 · `refbox/src/tournament_manager/mod.rs:1043`,
-  `refbox/src/tournament_manager/mod.rs:1196`, `refbox/src/app/mod.rs:7853`
+  `refbox/src/tournament_manager/mod.rs:1196`, `refbox/src/app/mod.rs:7957`
 
 - **BEH-TIMEOUT-11** · Rugby penalty shot. Same periods as BEH-TIMEOUT-10, but the game clock keeps
   running and the shot clock counts down from the penalty-shot length, 45 s by default (no on-screen
   setting; settings file only, and always 45 s for a schedule's game, BEH-GAME-FLOW-04). The shot ends
   by itself at 0:00, or earlier with CANCEL PEN SHOT. Started while the game clock is stopped, it
   waits at its full length and starts with the game clock · Rugby · SCR-RIBBON-09, SCR-RIBBON-10,
-  SCR-BANNER-09 · `refbox/src/tournament_manager/mod.rs:1213`, `refbox/src/app/mod.rs:7851`, expiry
+  SCR-BANNER-09 · `refbox/src/tournament_manager/mod.rs:1213`, `refbox/src/app/mod.rs:7955`, expiry
   `refbox/src/tournament_manager/mod.rs:2655`, default `uwh-common/src/config.rs:60`
 
 - **BEH-TIMEOUT-12** · A Rugby penalty shot over the end of a period. When the game clock reaches 0:00
@@ -2618,7 +2649,7 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   `refbox/src/tournament_manager/mod.rs:1278`, ending `refbox/src/tournament_manager/mod.rs:1407`,
   periods `refbox/src/tournament_manager/mod.rs:2495`, refused window
   `refbox/src/tournament_manager/mod.rs:3422`, no new screen `refbox/src/tournament_manager/mod.rs:3820`,
-  `refbox/src/app/mod.rs:12229`
+  `refbox/src/app/mod.rs:12287`
 
 - **BEH-TIMEOUT-17** · Ending a timeout that ends the game. Ending any timeout first checks whether doing
   so ends the game; if it does, the score-confirmation window opens and the Score Confirmation screen
@@ -2627,8 +2658,8 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   clock left running under a referee timeout (BEH-TIMEOUT-16) that has passed 0:00. A team timeout,
   referee timeout or Hockey penalty shot otherwise stops the game clock, so ending it cannot end the
   game · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
-  `refbox/src/tournament_manager/mod.rs:1316`, `refbox/src/app/mod.rs:7866`,
-  `refbox/src/app/mod.rs:7907`, `refbox/src/tournament_manager/mod.rs:3193`
+  `refbox/src/tournament_manager/mod.rs:1316`, `refbox/src/app/mod.rs:7970`,
+  `refbox/src/app/mod.rs:8011`, `refbox/src/tournament_manager/mod.rs:3193`
 
 ## PENALTY
 
@@ -2695,7 +2726,7 @@ periods.
   visible on the main page." Note: { teams } is a code form such as "BlackWhiteBundle { black: true,
   white: false }", not a team name · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · limit
   `refbox/src/penalty_editor.rs:425`, `refbox/src/tournament_manager/mod.rs:1556`, message
-  `refbox/src/app/mod.rs:5435`, `refbox/src/penalty_editor.rs:391`
+  `refbox/src/app/mod.rs:5542`, `refbox/src/penalty_editor.rs:391`
 
 - **BEH-PENALTY-07** · Editing and deleting. An existing penalty can be changed to another player,
   length, infraction or team, or marked for deletion; nothing changes until APPLY, and BACK or CANCEL
@@ -2712,8 +2743,9 @@ periods.
   cleared during the between-games break, BEH-GAME-FLOW-13), APPLY edits or deletes whichever penalty
   is now in that place, or fails part-way and opens the Confirmation page error variant. When the
   score-confirmation window opens while the screen is open, the app leaves it and the unsaved changes
-  are lost; a one-period game that ends with no window leaves it open (BEH-SCORE-08) · 6v6 / 3v3 /
-  Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · session copy `refbox/src/penalty_editor.rs:188`, applied
+  are lost, and an APPLY or other tap still on its way from that screen is ignored (BEH-GAME-FLOW-26);
+  a one-period game that ends with no window leaves it open (BEH-SCORE-08) · 6v6 / 3v3 / Rugby ·
+  SCR-PENALTIES-06, SCR-CONFIRM-03 · session copy `refbox/src/penalty_editor.rs:188`, applied
   by place `refbox/src/penalty_editor.rs:363`, `refbox/src/tournament_manager/mod.rs:1512`,
   `refbox/src/tournament_manager/mod.rs:1527`
 
@@ -2724,7 +2756,7 @@ periods.
   given) is restarted at the new clock reading with its full length. Setting the clock during a break
   changes no penalty, since penalty time does not run in breaks · 6v6 / 3v3 / Rugby · SCR-BANNER-07,
   SCR-TIMEEDIT-01 · `refbox/src/tournament_manager/mod.rs:3289`, called from
-  `refbox/src/app/mod.rs:5167`, breaks `uwh-common/src/game_snapshot.rs:197`
+  `refbox/src/app/mod.rs:5267`, breaks `uwh-common/src/game_snapshot.rs:197`
 
 - **BEH-PENALTY-10** · What is recorded. Each penalty goes into the game's result with its team,
   player, length (or total dismissal), the period and game clock reading when it was given, and the
@@ -2804,14 +2836,15 @@ Sudden Death page.
   or the scorer page when TRACK CAP NUMBER is on) opens the score-confirmation window and the Score
   Confirmation screen at once, whatever CONFIRM SCORE AT GAME END is set to, even with the clock
   stopped; a referee timeout or penalty shot that is running ends. A repeat goal tap while the window
-  is open is ignored · 6v6 / 3v3 / Rugby · SCR-MAIN-11, SCR-ADDSCORE-04, SCR-SCORECONFIRM-02 ·
+  is open is ignored (BEH-SCORE-01, BEH-GAME-FLOW-26) · 6v6 / 3v3 / Rugby · SCR-MAIN-11,
+  SCR-ADDSCORE-04, SCR-SCORECONFIRM-02 ·
   `refbox/src/tournament_manager/mod.rs:393`, `refbox/src/tournament_manager/mod.rs:3428`,
-  `refbox/src/app/mod.rs:5255`, `refbox/src/app/mod.rs:5867`
+  `refbox/src/app/mod.rs:5362`, `refbox/src/app/mod.rs:5974`
 
 - **BEH-OVERTIME-07** · A score edit in sudden death. APPLY on Score Edit that leaves the scores unequal
   ends sudden death the same way as a goal (BEH-OVERTIME-06). An edit that leaves them level is saved
   and play goes on · 6v6 / 3v3 / Rugby · SCR-SCOREEDIT-05 · `refbox/src/tournament_manager/mod.rs:430`,
-  `refbox/src/app/mod.rs:5315`
+  `refbox/src/app/mod.rs:5422`
 
 - **BEH-OVERTIME-08** · Closing the sudden-death window. It closes with YES, with DONE on the final-score
   page, or by itself after half the MINIMUM BRK BTWN GAMES (default 2:00, 120 s). Scores unequal: the
@@ -2856,11 +2889,15 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   pressed in every period except between games, breaks and running timeouts included. With TRACK CAP
   NUMBER `track-cap-number` on (default YES) the scorer page opens first and the goal is added only on
   its DONE, which needs a player number from 1 to 99 or TEAM SCORE; CANCEL adds nothing. With it off
-  the goal is added at once with no scorer. In sudden death the goal ends the game (BEH-OVERTIME-06);
-  in the pre-sudden-death break it does not (BEH-SCORE-09) · 6v6 / 3v3 / Rugby · SCR-MAIN-11,
-  SCR-ADDSCORE-02, SCR-ADDSCORE-04, SCR-APPOPTS-03, SCR-KEYPAD-03 · `refbox/src/app/mod.rs:5239`,
-  `refbox/src/app/mod.rs:5851`, rule `refbox/src/app/view_builders/keypad_pages/score_add.rs:71`,
-  default `refbox/src/config.rs:407`
+  the goal is added at once with no scorer, and a double tap counts once: a tap for a team less than 1
+  second after that team's previous tap is ignored, with a log line only. The second is timed from the
+  team's last tap whether or not it counted, so taps at 0, 0.6 and 1.2 seconds add one goal; a tap for
+  the other team always counts. In sudden death the goal ends the game (BEH-OVERTIME-06); in the
+  pre-sudden-death break it does not (BEH-SCORE-09) · 6v6 / 3v3 / Rugby · SCR-MAIN-11,
+  SCR-ADDSCORE-02, SCR-ADDSCORE-04, SCR-APPOPTS-03, SCR-KEYPAD-03 · `refbox/src/app/mod.rs:5339`,
+  `refbox/src/app/mod.rs:5958`, rule `refbox/src/app/view_builders/keypad_pages/score_add.rs:71`, 1 to
+  99 `refbox/src/app/message.rs:1347`, repeat `refbox/src/app/mod.rs:5354`, window
+  `refbox/src/app/mod.rs:11699`, default `refbox/src/config.rs:407`
 
 - **BEH-SCORE-02** · What is recorded for each goal: the team, the scorer's cap number (0 for a TEAM
   SCORE goal or when TRACK CAP NUMBER is off), the period, the game clock reading at the goal (time
@@ -2884,8 +2921,8 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   before and within overtime (BEH-SCORE-09); BACK or CANCEL changes nothing. Because it is greyed
   between games, a finished game's score cannot be changed from the Main screen once the
   score-confirmation window has closed · 6v6 / 3v3 / Rugby · SCR-MAIN-10, SCR-SCOREEDIT-01,
-  SCR-SCOREEDIT-04, SCR-SCOREEDIT-05 · `refbox/src/app/mod.rs:5230`, `refbox/src/app/mod.rs:5274`,
-  `refbox/src/app/mod.rs:5287`
+  SCR-SCOREEDIT-04, SCR-SCOREEDIT-05 · `refbox/src/app/mod.rs:5330`, `refbox/src/app/mod.rs:5381`,
+  `refbox/src/app/mod.rs:5394`
 
 - **BEH-SCORE-05** · The score-confirmation window opens at the end of the second half and the overtime
   second half whatever the score, when a sudden death with a maximum runs out, on a sudden-death goal
@@ -2907,7 +2944,7 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   draw (BEH-GAME-FLOW-09, BEH-OVERTIME-03, -08, -09). So a correction can turn a finished game into one
   that goes to overtime, and the reverse · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-03,
   SCR-SCORECONFIRM-04, SCR-SCOREEDIT-02, SCR-SCOREEDIT-03, SCR-SCOREEDIT-06 ·
-  `refbox/src/app/mod.rs:7758`, `refbox/src/app/mod.rs:5287`, outcome
+  `refbox/src/app/mod.rs:7862`, `refbox/src/app/mod.rs:5394`, outcome
   `refbox/src/tournament_manager/mod.rs:3485`
 
 - **BEH-SCORE-07** · When the countdown runs out, the window closes with the score the game holds, as
@@ -2918,7 +2955,7 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   a sudden-death goal or score edit, and a timeout that ends the game, still show the Score
   Confirmation screen (BEH-OVERTIME-06, BEH-TIMEOUT-17) · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-05,
   SCR-APPOPTS-02 · expiry `refbox/src/tournament_manager/mod.rs:2706`, app
-  `refbox/src/app/mod.rs:7789`, setting off `refbox/src/app/mod.rs:7732`
+  `refbox/src/app/mod.rs:7893`, setting off `refbox/src/app/mod.rs:7836`
 
 - **BEH-SCORE-08** · Whatever page is open when the window opens at the end of a period is closed
   without saving: the app goes to Score Confirmation (or, with CONFIRM SCORE AT GAME END off, to the
@@ -2929,10 +2966,10 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   result already recorded when it ended (BEH-GAME-FLOW-11); penalties, warnings and fouls are stamped
   "between games" and cleared with the finished game. Saved after the finished game has cleared
   (BEH-GAME-FLOW-13), it lands on the next game instead · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02,
-  SCR-SCOREEDIT-05, SCR-ADDSCORE-04 · `refbox/src/app/mod.rs:7722`, `refbox/src/app/mod.rs:7753`,
-  ordinary tick leaves the page `refbox/src/app/mod.rs:1850`, game end with no window
-  `refbox/src/tournament_manager/mod.rs:2741`, saves `refbox/src/app/mod.rs:5871`,
-  `refbox/src/app/mod.rs:5323`, result kept `refbox/src/tournament_manager/mod.rs:2268`
+  SCR-SCOREEDIT-05, SCR-ADDSCORE-04 · `refbox/src/app/mod.rs:7826`, `refbox/src/app/mod.rs:7857`,
+  ordinary tick leaves the page `refbox/src/app/mod.rs:1931`, game end with no window
+  `refbox/src/tournament_manager/mod.rs:2741`, saves `refbox/src/app/mod.rs:5978`,
+  `refbox/src/app/mod.rs:5430`, result kept `refbox/src/tournament_manager/mod.rs:2268`
 
 - **BEH-SCORE-09** · A score change during the pre-overtime break, overtime half time or the
   pre-sudden-death break. Whether overtime or sudden death is played was decided when the
@@ -2977,8 +3014,8 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
   screen when APPLY is pressed (the screens' rules are under Part 1, group (c)). Neither has any
   effect on the clocks, the score or the timeouts · 6v6 / 3v3 / Rugby · SCR-ADDWARNING-06,
   SCR-ADDFOUL-05, SCR-WARNINGS-06, SCR-FOULS-06 · `refbox/src/tournament_manager/mod.rs:1612`,
-  `refbox/src/tournament_manager/mod.rs:1640`, `refbox/src/app/mod.rs:5600`,
-  `refbox/src/app/mod.rs:5654`
+  `refbox/src/tournament_manager/mod.rs:1640`, `refbox/src/app/mod.rs:5707`,
+  `refbox/src/app/mod.rs:5761`
 
 - **BEH-WARN-FOUL-04** · Editing and deleting. An edit can change the team (for a foul, to or from
   equal), the player and the infraction; it keeps the original stamp. Moving an entry to another team
@@ -2999,8 +3036,8 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
   gives a penalty, a penalty never adds a warning or foul, and no number of warnings or fouls
   triggers anything; the only effect of a count is on the Main screen layout (4 or more warnings,
   SCR-MAIN-08). A penalty's own infraction (SCR-PENALTYEDIT-02) is kept with the penalty only · 6v6 /
-  3v3 / Rugby · SCR-MAIN-08 · warnings and fouls are added only at `refbox/src/app/mod.rs:5600`,
-  `refbox/src/app/mod.rs:5654`, `refbox/src/penalty_editor.rs:625`, `refbox/src/penalty_editor.rs:720`
+  3v3 / Rugby · SCR-MAIN-08 · warnings and fouls are added only at `refbox/src/app/mod.rs:5707`,
+  `refbox/src/app/mod.rs:5761`, `refbox/src/penalty_editor.rs:625`, `refbox/src/penalty_editor.rs:720`
 
 - **BEH-WARN-FOUL-07** · Warnings and fouls belong to one game. They are cleared with the finished game
   during the between-games break or at kickoff (BEH-GAME-FLOW-13), and by RESTART. One recorded
@@ -3011,15 +3048,16 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
 
 - **BEH-WARN-FOUL-08** · An entry left open. When the score-confirmation window opens while a warning
   or foul is being typed, or while the Warnings or Fouls screen holds unsaved changes, the app leaves
-  the screen and nothing is saved (a one-period game that ends with no window leaves it open:
-  BEH-SCORE-08); the next EDIT WARNINGS or EDIT FOULS starts afresh and discards the changes left open
-  (Part 1, group (c), and BEH-SCORE-08). Note: as with penalties (BEH-PENALTY-08), changes on those
+  the screen and nothing is saved, and a DONE or other tap still on its way from that screen is ignored
+  (BEH-GAME-FLOW-26; a one-period game that ends with no window leaves it open: BEH-SCORE-08); the
+  next EDIT WARNINGS or EDIT FOULS starts afresh and discards the changes left open (Part 1, group
+  (c), and BEH-SCORE-08). Note: as with penalties (BEH-PENALTY-08), changes on those
   screens are matched by place in the list when the screen opened. If the finished game's warnings and
   fouls are cleared while the screen is open between games, an APPLY that includes an edit or a
   deletion fails, saves nothing and opens the Confirmation page error variant; one with only new
   entries adds them to the next game · 6v6 / 3v3 / Rugby · SCR-WARNINGS-06, SCR-FOULS-06,
-  SCR-CONFIRM-03 · `refbox/src/app/mod.rs:7728`, discard `refbox/src/app/mod.rs:5351`,
-  `refbox/src/app/mod.rs:5361`, by place `refbox/src/penalty_editor.rs:363`
+  SCR-CONFIRM-03 · `refbox/src/app/mod.rs:7832`, discard `refbox/src/app/mod.rs:5458`,
+  `refbox/src/app/mod.rs:5468`, by place `refbox/src/penalty_editor.rs:363`
 
 ## PORTAL
 
@@ -3041,8 +3079,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   settings have no source controls, so in Beep Test the source is MANUAL or, when one was saved, the
   custom site, which is adopted at launch as in any mode (BEH-PORTAL-06) · 6v6 / 3v3 / Rugby / Beep
   Test (as stated) · SCR-GAMEOPTS-13, SCR-GAMEOPTS-15, SCR-SITEURL-05, SCR-BANNER-08 · sources
-  `refbox/src/app/mod.rs:864`, addresses `refbox/src/app/mod.rs:1269`, custom event
-  `refbox/src/app/mod.rs:2859`, launch `refbox/src/app/mod.rs:4566`, `refbox/src/app/mod.rs:4939`,
+  `refbox/src/app/mod.rs:945`, addresses `refbox/src/app/mod.rs:1350`, custom event
+  `refbox/src/app/mod.rs:2940`, launch `refbox/src/app/mod.rs:4647`, `refbox/src/app/mod.rs:5021`,
   Beep Test settings `refbox/src/app/view_builders/beep_test_settings.rs:46`
 
 - **BEH-PORTAL-02** · Which server, and https. A developer can point the app at another Portal (for
@@ -3055,9 +3093,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   expired" row (BEH-PORTAL-04). A custom site uses http or https as typed, with no launch flag needed.
   Note: the saved link (BEH-PORTAL-17) does not record which Portal server it was made against, so a
   link made against a test Portal is restored against the real one on a launch without the variable ·
-  6v6 / 3v3 / Rugby · SCR-BANNER-08 · override `refbox/src/app/mod.rs:1278`, https check
-  `refbox/src/app/mod.rs:1316`, logged per connection `refbox/src/app/mod.rs:1345`, flag
-  `refbox/src/main.rs:155`, custom `refbox/src/app/mod.rs:881`,
+  6v6 / 3v3 / Rugby · SCR-BANNER-08 · override `refbox/src/app/mod.rs:1359`, https check
+  `refbox/src/app/mod.rs:1397`, logged per connection `refbox/src/app/mod.rs:1426`, flag
+  `refbox/src/main.rs:155`, custom `refbox/src/app/mod.rs:962`,
   never sent `refbox/src/portal_manager/health.rs:297`, link gap
   `refbox/src/portal_manager/link_session.rs:43`
 
@@ -3073,9 +3111,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   refbox's shared connection, which carries whichever key the background sender last attached (none
   before its first call) · 6v6 / 3v3 / Rugby · SCR-PORTALLOGIN-05, SCR-PORTALLOGIN-07,
   SCR-GAMEOPTS-16 · request `uwh-common/src/uwhportal/mod.rs:221`, timeout `refbox/src/app/mod.rs:92`,
-  filed `refbox/src/app/mod.rs:8388`, `refbox/src/config.rs:690`, saved `refbox/src/app/mod.rs:8411`,
-  per event `refbox/src/app/mod.rs:801`, `refbox/src/portal_manager/mod.rs:194`, shared connection
-  `refbox/src/app/mod.rs:2351`, `refbox/src/app/mod.rs:2381`
+  filed `refbox/src/app/mod.rs:8492`, `refbox/src/config.rs:690`, saved `refbox/src/app/mod.rs:8515`,
+  per event `refbox/src/app/mod.rs:882`, `refbox/src/portal_manager/mod.rs:194`, shared connection
+  `refbox/src/app/mod.rs:2432`, `refbox/src/app/mod.rs:2462`
 
 - **BEH-PORTAL-04** · The background key check. While an event is linked, a background check asks the
   site whether the linked event's key is still good: the first about 2 seconds after launch, then 5
@@ -3105,10 +3143,10 @@ being retried and expired; items that also run in Beep Test say so in their mode
   launch without network the list is not fetched again until a switch into the Portal, and until it
   has arrived a Portal schedule that does arrive (for example from REFRESH) is thrown away with a log
   line · 6v6 / 3v3 / Rugby (fetched in Beep Test, never used) · SCR-GAMEOPTS-14, SCR-PICKLIST-02 ·
-  `refbox/src/app/mod.rs:2285`, request `uwh-common/src/uwhportal/mod.rs:682`, launch
-  `refbox/src/app/mod.rs:4935`, switch `refbox/src/app/mod.rs:3053`, MANUAL GAMES
-  `refbox/src/app/mod.rs:7338`, flag `refbox/src/main.rs:159`, schedule thrown away
-  `refbox/src/app/mod.rs:8305`
+  `refbox/src/app/mod.rs:2366`, request `uwh-common/src/uwhportal/mod.rs:682`, launch
+  `refbox/src/app/mod.rs:5017`, switch `refbox/src/app/mod.rs:3134`, MANUAL GAMES
+  `refbox/src/app/mod.rs:7442`, flag `refbox/src/main.rs:159`, schedule thrown away
+  `refbox/src/app/mod.rs:8409`
 
 - **BEH-PORTAL-06** · Teams and schedule. Picking a Portal event fetches its team list and its schedule
   (the schedule only when a key is held for it). A custom site's are fetched when it is adopted: on a
@@ -3122,13 +3160,13 @@ being retried and expired; items that also run in Beep Test say so in their mode
   fetch changes nothing and shows nothing (REFRESH stops spinning). A schedule that arrives while TIME
   EDIT is open is held and applied when the page closes. What a new schedule does to the next game and
   the break clock is under GAME-FLOW (BEH-GAME-FLOW-14, -15, -19, -20) · 6v6 / 3v3 / Rugby ·
-  SCR-PICKLIST-02, SCR-GAMEINFO-04, SCR-GAMEINFO-05 · pick `refbox/src/app/mod.rs:7118`, custom
-  `refbox/src/app/mod.rs:2929`, `refbox/src/app/mod.rs:4939`, game end `refbox/src/app/mod.rs:3307` (not
-  `refbox/src/app/mod.rs:3323`, `refbox/src/app/mod.rs:3330`),
-  REFRESH `refbox/src/app/mod.rs:6127`, login `refbox/src/app/mod.rs:8443`, RESTART
-  `refbox/src/app/mod.rs:2120`, APPLY `refbox/src/app/mod.rs:6387`, restore
-  `refbox/src/app/mod.rs:7959`, referee names `refbox/src/app/mod.rs:2428`, held
-  `refbox/src/app/mod.rs:8046`
+  SCR-PICKLIST-02, SCR-GAMEINFO-04, SCR-GAMEINFO-05 · pick `refbox/src/app/mod.rs:7222`, custom
+  `refbox/src/app/mod.rs:3010`, `refbox/src/app/mod.rs:5021`, game end `refbox/src/app/mod.rs:3388` (not
+  `refbox/src/app/mod.rs:3404`, `refbox/src/app/mod.rs:3411`),
+  REFRESH `refbox/src/app/mod.rs:6234`, login `refbox/src/app/mod.rs:8547`, RESTART
+  `refbox/src/app/mod.rs:2201`, APPLY `refbox/src/app/mod.rs:6494`, restore
+  `refbox/src/app/mod.rs:8063`, referee names `refbox/src/app/mod.rs:2509`, held
+  `refbox/src/app/mod.rs:8150`
 
 - **BEH-PORTAL-07** · Rosters (cap numbers for the player grid). When a schedule arrives, the roster of
   every team named in it that the refbox does not already hold is fetched, once per team per run of
@@ -3137,9 +3175,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   is held as empty, so REFRESH does not ask for it again; cap numbers added on the site later reach the
   refbox only at the kickoff before that team's game, or after a restart. The grid a game uses is fixed
   at its kickoff and does not change during the game. All rosters are dropped on a switch of source
-  · 6v6 / 3v3 / Rugby · SCR-KEYPAD-03 · schedule `refbox/src/app/mod.rs:8098`, kickoff
-  `refbox/src/app/mod.rs:3243`, `refbox/src/app/mod.rs:3258`, failure `refbox/src/app/mod.rs:2394`,
-  fixed `refbox/src/app/mod.rs:3187`, dropped `refbox/src/app/mod.rs:2995`
+  · 6v6 / 3v3 / Rugby · SCR-KEYPAD-03 · schedule `refbox/src/app/mod.rs:8202`, kickoff
+  `refbox/src/app/mod.rs:3324`, `refbox/src/app/mod.rs:3339`, failure `refbox/src/app/mod.rs:2475`,
+  fixed `refbox/src/app/mod.rs:3268`, dropped `refbox/src/app/mod.rs:3076`
 
 - **BEH-PORTAL-08** · What is sent when a game ends. When a game passes to between games by one of the
   normal endings (BEH-GAME-FLOW-09, -10 and OVERTIME) with a remote source and a linked event, one
@@ -3151,12 +3189,14 @@ being retried and expired; items that also run in Beep Test say so in their mode
   is queued, with only a log line: with MANUAL as the source at that moment (including a game kept
   running through a switch to MANUAL, BEH-GAME-FLOW-23), with no linked event, or with a blank game
   number. RESTART and END CURRENT GAME record nothing (BEH-GAME-FLOW-21, -22), and a game passed over after a sleep sends nothing (BEH-GAME-FLOW-25). The
-  schedule is fetched again at the same moment (BEH-PORTAL-06) · 6v6 / 3v3 / Rugby · SCR-BANNER-08,
-  SCR-PORTALDETAIL-06, SCR-SCORECONFIRM-01 · `refbox/src/app/mod.rs:1872`, first try
-  `refbox/src/portal_manager/health.rs:234`, `refbox/src/app/mod.rs:3274`, queued
-  `refbox/src/app/mod.rs:3310`, not queued `refbox/src/app/mod.rs:3308`, `refbox/src/app/mod.rs:3320`,
-  `refbox/src/app/mod.rs:3323`, stats `refbox/src/tournament_manager/game_stats.rs:105`,
-  `refbox/src/tournament_manager/mod.rs:2255`
+  schedule is fetched again at the same moment (BEH-PORTAL-06). A game played again (the same event
+  and game number) queues its result again; once the site accepts it, it leaves the waiting list like
+  any other (SCR-PORTALDETAIL-08) · 6v6 / 3v3 / Rugby · SCR-BANNER-08, SCR-PORTALDETAIL-06,
+  SCR-PORTALDETAIL-08, SCR-SCORECONFIRM-01 · `refbox/src/app/mod.rs:1953`, first try
+  `refbox/src/portal_manager/health.rs:234`, `refbox/src/app/mod.rs:3355`, queued
+  `refbox/src/app/mod.rs:3391`, not queued `refbox/src/app/mod.rs:3389`, `refbox/src/app/mod.rs:3401`,
+  `refbox/src/app/mod.rs:3404`, stats `refbox/src/tournament_manager/game_stats.rs:105`,
+  `refbox/src/tournament_manager/mod.rs:2255`, sent again `refbox/src/portal_manager/mod.rs:1305`
 
 - **BEH-PORTAL-09** · A waiting result belongs to its event and site. It is sent to the site it was
   queued on, with its own event's key, whatever event is linked later, and it keeps being sent when the
@@ -3165,9 +3205,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   discards every waiting result (one log line each, nothing kept). From that moment no result already
   handed to the background sender can be sent either. This discard on a switch is known; a warning in
   place of a block is a parked follow-up · 6v6 / 3v3 / Rugby · SCR-CONFIRM-10, SCR-BANNER-08 · own key
-  `refbox/src/portal_manager/mod.rs:329`, MANUAL keeps the site `refbox/src/app/mod.rs:871`, warning
-  `refbox/src/app/mod.rs:966`, `refbox/src/app/mod.rs:1194`, discard
-  `refbox/src/portal_manager/mod.rs:637`, `refbox/src/app/mod.rs:2682`
+  `refbox/src/portal_manager/mod.rs:329`, MANUAL keeps the site `refbox/src/app/mod.rs:952`, warning
+  `refbox/src/app/mod.rs:1047`, `refbox/src/app/mod.rs:1275`, discard
+  `refbox/src/portal_manager/mod.rs:637`, `refbox/src/app/mod.rs:2763`
 
 - **BEH-PORTAL-10** · Where waiting results are kept. They are saved in `portal_queue.json` in the
   settings folder (in the computer's temporary folder when the settings folder cannot be read), and
@@ -3176,10 +3216,10 @@ being retried and expired; items that also run in Beep Test say so in their mode
   `portal_queue.corrupt.<date and time>.json` and an empty list is started (log line only). When
   neither folder can be read, the Portal part does not start (BEH-PORTAL-16) and results recorded in
   that session are held in memory only, lost when the app closes. The list of recent successes (the
-  last 5) is held in memory only · 6v6 / 3v3 / Rugby / Beep Test · SCR-PORTALDETAIL-02,
-  SCR-PORTALDETAIL-08 · file
+  last 5, one per game, SCR-PORTALDETAIL-08) is held in memory only · 6v6 / 3v3 / Rugby / Beep Test ·
+  SCR-PORTALDETAIL-02, SCR-PORTALDETAIL-08 · file
   `refbox/src/portal_manager/queue.rs:79`, corrupt `refbox/src/portal_manager/queue.rs:93`, folders
-  `refbox/src/app/mod.rs:4698`, memory only `refbox/src/portal_manager/mod.rs:894`, recent
+  `refbox/src/app/mod.rs:4779`, memory only `refbox/src/portal_manager/mod.rs:894`, recent
   `refbox/src/portal_manager/mod.rs:21`
 
 - **BEH-PORTAL-11** · Automatic retries. The background sender wakes every 2 seconds. A result whose
@@ -3205,7 +3245,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
   Test ·
   SCR-PORTALDETAIL-05, SCR-PORTALDETAIL-11, SCR-PORTALATTN-06, SCR-PORTALATTN-07, SCR-BANNER-08 ·
   `refbox/src/portal_manager/mod.rs:513`, not retried `refbox/src/portal_manager/health.rs:32`, ticked
-  every second `refbox/src/app/mod.rs:9668`
+  every second `refbox/src/app/mod.rs:9792`
 
 - **BEH-PORTAL-13** · Score accepted, stats not. When the site accepts the score but the stats fail
   (refused, or no answer), the result becomes a yellow "Stats not sent" row. It is never tried again on
@@ -3235,7 +3275,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
   site, or the Portal part failed to start. Otherwise yellow while any result's score is still waiting.
   Otherwise green, including while only "Stats not sent" rows wait. It is worked out again every second
   and whenever the background sender reports · 6v6 / 3v3 / Rugby · SCR-BANNER-08 ·
-  `refbox/src/portal_manager/mod.rs:785`, every second `refbox/src/app/mod.rs:6026`
+  `refbox/src/portal_manager/mod.rs:785`, every second `refbox/src/app/mod.rs:6133`
 
 - **BEH-PORTAL-16** · When the Portal part cannot start. If the connection to the site cannot be
   created at launch, or neither the settings folder nor the temporary folder can be read for the
@@ -3244,9 +3284,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   row; rows cannot be tapped, RETRY ALL does nothing and REFRESH logs a line and does nothing. Results
   of the session are still queued (kept on disk only when the folder could be read). Only a restart
   can clear it · 6v6 / 3v3 / Rugby · SCR-PORTALDETAIL-03, SCR-PORTALDETAIL-11, SCR-BANNER-08 · start
-  `refbox/src/app/mod.rs:4672`, `refbox/src/portal_manager/mod.rs:894`, taps
-  `refbox/src/app/mod.rs:6034`, RETRY ALL `refbox/src/portal_manager/mod.rs:1085`, REFRESH
-  `refbox/src/app/mod.rs:6152`, live `refbox/src/app/mod.rs:672`
+  `refbox/src/app/mod.rs:4753`, `refbox/src/portal_manager/mod.rs:894`, taps
+  `refbox/src/app/mod.rs:6141`, RETRY ALL `refbox/src/portal_manager/mod.rs:1085`, REFRESH
+  `refbox/src/app/mod.rs:6259`, live `refbox/src/app/mod.rs:753`
 
 - **BEH-PORTAL-17** · Coming back after a restart. While the source is remote and an event is linked,
   the app keeps a saved link (`portal_link.json` in the settings folder): event, court, the game being
@@ -3264,9 +3304,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   What the clock does at launch is BEH-GAME-FLOW-05 · 6v6 / 3v3 / Rugby / Beep Test (custom site,
   file rewritten) · SCR-GAMEOPTS-13,
   SCR-GAMEOPTS-14, SCR-BANNER-08 · `refbox/src/portal_manager/link_session.rs:26`, written
-  `refbox/src/app/mod.rs:3417`, heartbeat `refbox/src/app/mod.rs:6021`, game end
-  `refbox/src/app/mod.rs:3344`, restore rule `refbox/src/app/mod.rs:10248`, restore
-  `refbox/src/app/mod.rs:4831`, launch source `refbox/src/app/mod.rs:4566`
+  `refbox/src/app/mod.rs:3498`, heartbeat `refbox/src/app/mod.rs:6128`, game end
+  `refbox/src/app/mod.rs:3425`, restore rule `refbox/src/app/mod.rs:10372`, restore
+  `refbox/src/app/mod.rs:4913`, launch source `refbox/src/app/mod.rs:4647`
 
 - **BEH-PORTAL-18** · Switching source or site. A switch is refused while a game is in progress and
   warned about while results wait (BEH-PORTAL-09); Part 1 gives the order of the checks
@@ -3275,9 +3315,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   game number are reset. Any answer still arriving from the site left behind (teams, roster, schedule,
   a login answer or a key check) is thrown away with a log line only, so a login sent before the switch
   has to be done again · 6v6 / 3v3 / Rugby · SCR-GAMEOPTS-13, SCR-CONFIRM-09, SCR-CONFIRM-10,
-  SCR-CONFIRM-12, SCR-SITEURL-05 · `refbox/src/app/mod.rs:2952`, connection
-  `refbox/src/app/mod.rs:2749`, answers dropped `refbox/src/app/mod.rs:1098`,
-  `refbox/src/app/mod.rs:8319`
+  SCR-CONFIRM-12, SCR-SITEURL-05 · `refbox/src/app/mod.rs:3033`, connection
+  `refbox/src/app/mod.rs:2830`, answers dropped `refbox/src/app/mod.rs:1179`,
+  `refbox/src/app/mod.rs:8423`
 
 - **BEH-PORTAL-19** · Changing APP MODE between Portals. A change between Hockey and Rugby, or to or
   from Beep Test, restarts the app (SCR-CONFIRM-08) and unlinks the event. With the Portal as source,
@@ -3290,9 +3330,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   a change between Hockey and Rugby neither warns nor discards; after the restart those results are
   sent to the other Portal, which holds no key for their event, so each try fails and they turn red
   after 30 minutes (BEH-PORTAL-12) · all · SCR-CONFIRM-08, SCR-CONFIRM-10, SCR-APPOPTS-11 ·
-  `refbox/src/app/mod.rs:3492`, discarded `refbox/src/app/mod.rs:4164`, Beep Test settings route
-  `refbox/src/app/mod.rs:9222`, no warning `refbox/src/app/mod.rs:2619`, MANUAL
-  `refbox/src/app/mod.rs:871`, `refbox/src/app/mod.rs:4163`, key per site
+  `refbox/src/app/mod.rs:3573`, discarded `refbox/src/app/mod.rs:4245`, Beep Test settings route
+  `refbox/src/app/mod.rs:9326`, no warning `refbox/src/app/mod.rs:2700`, MANUAL
+  `refbox/src/app/mod.rs:952`, `refbox/src/app/mod.rs:4244`, key per site
   `refbox/src/portal_manager/mod.rs:104`
 
 - **BEH-PORTAL-20** · Live updates: game state. With LIVE UPDATES on, the Portal as source, Hockey 6v6
@@ -3313,7 +3353,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
   `refbox/src/live_updates/mod.rs:158`,
   frame `refbox/src/live_updates/mod.rs:168`, at once `refbox/src/live_updates/mod.rs:279`, timing
   `refbox/src/live_updates/sender.rs:25`, sender `refbox/src/live_updates/sender.rs:40`, quiet
-  `refbox/src/live_updates/sender.rs:258`, app `refbox/src/app/mod.rs:5039`
+  `refbox/src/live_updates/sender.rs:258`, app `refbox/src/app/mod.rs:5143`
 
 - **BEH-PORTAL-21** · Live updates: running stats. Under the same conditions, and only while a game is
   in play, the refbox also sends the list of goals and penalties so far (fouls are never in it; they go
@@ -3344,7 +3384,7 @@ heard on a running app.
   for the next sound that starts · all · SCR-SOUNDOPTS-01 to -13, SCR-COUNTDOWN-03, SCR-BEEPSOUND-01 to
   -08 · defaults `refbox/src/sound_controller/mod.rs:61`, `refbox/src/sound_controller/mod.rs:187`,
   `refbox/src/sound_controller/sounds.rs:81`, `refbox/src/config.rs:426`, steps
-  `refbox/src/sound_controller/mod.rs:196`, apply `refbox/src/app/mod.rs:3605`
+  `refbox/src/sound_controller/mod.rs:196`, apply `refbox/src/app/mod.rs:3686`
 
 - **BEH-SOUND-02** · Which speaker plays what. The buzzer (automatic, ALARM, wired button, remote and
   TEST) and the countdown beep play on both speakers, at ABOVE WATER VOLUME and UNDERWATER VOLUME. The
@@ -3378,32 +3418,32 @@ heard on a running app.
   run). The same holds for the whistle, the countdown beeps and the team-timeout sounds (BEH-SOUND-06
   to -08): TIME EDIT setting a clock to their value sounds them. No buzzer between games on a finished
   court (BEH-GAME-FLOW-14) · 6v6 / 3v3 / Rugby · SCR-SOUNDOPTS-09, SCR-SOUNDOPTS-10, SCR-BANNER-01,
-  SCR-TIMEEDIT-05 · `refbox/src/app/mod.rs:2129`, changed value `refbox/src/app/mod.rs:2154`, TIME EDIT
-  `refbox/src/app/mod.rs:5185`, `refbox/src/app/mod.rs:5146`, periods `refbox/src/app/mod.rs:1504`,
-  settings `refbox/src/app/mod.rs:2172`, finished court `refbox/src/app/mod.rs:2137`
+  SCR-TIMEEDIT-05 · `refbox/src/app/mod.rs:2210`, changed value `refbox/src/app/mod.rs:2235`, TIME EDIT
+  `refbox/src/app/mod.rs:5285`, `refbox/src/app/mod.rs:5246`, periods `refbox/src/app/mod.rs:1585`,
+  settings `refbox/src/app/mod.rs:2253`, finished court `refbox/src/app/mod.rs:2218`
 
 - **BEH-SOUND-05** · START NOW buzzer. Ending a break with START NOW plays the start-of-play buzzer at
   once, with AUTO SOUND START PLAY on; it is the buzzer the break's 0:00 would have played. A START NOW
   that is refused (BEH-GAME-FLOW-07) makes no sound, and a tap that lands as the break reaches 0:00 by
-  itself is not heard twice · 6v6 / 3v3 / Rugby · SCR-MAIN-01 · `refbox/src/app/mod.rs:5224`, rule
-  `refbox/src/app/mod.rs:1523`, refused `refbox/src/app/mod.rs:5209`, no double
+  itself is not heard twice · 6v6 / 3v3 / Rugby · SCR-MAIN-01 · `refbox/src/app/mod.rs:5324`, rule
+  `refbox/src/app/mod.rs:1604`, refused `refbox/src/app/mod.rs:5309`, no double
   `refbox/src/sound_controller/mod.rs:344`
 
 - **BEH-SOUND-06** · 30-second whistle. In a break before play (between games, half time, the
   pre-overtime break, overtime half time, the pre-sudden-death break) the whistle sounds when the clock
   shown changes to 0:30 (or TIME EDIT sets it there, BEH-SOUND-04). It does not sound in a break
   shorter than 30 seconds, under a referee timeout, or between games on a finished court. Whether it is
-  heard is BEH-SOUND-02 · 6v6 / 3v3 / Rugby · SCR-SOUNDOPTS-04 · `refbox/src/app/mod.rs:2156`,
-  `refbox/src/app/mod.rs:2179`
+  heard is BEH-SOUND-02 · 6v6 / 3v3 / Rugby · SCR-SOUNDOPTS-04 · `refbox/src/app/mod.rs:2237`,
+  `refbox/src/app/mod.rs:2260`
 
 - **BEH-SOUND-07** · Countdown beeps. With AUDIBLE COUNTDOWN on (default off), one short beep sounds as
   the clock shown changes to each of 0:10, 0:09 … 0:01 in a break before play (the same breaks as
   BEH-SOUND-06), on both speakers at the buzzer volumes; then the start-of-play buzzer follows at 0:00
   (BEH-SOUND-04). None while a timeout runs or on a finished court; TIME EDIT setting a break clock to
   one of these values beeps once (BEH-SOUND-04). VISUAL COUNTDOWN does not affect them. There are no
-  countdown beeps in Beep Test · 6v6 / 3v3 / Rugby · SCR-COUNTDOWN-03 · `refbox/src/app/mod.rs:1531`,
-  `refbox/src/app/mod.rs:2188`, volumes `refbox/src/sound_controller/mod.rs:492`, Beep Test
-  `refbox/src/app/mod.rs:2216`
+  countdown beeps in Beep Test · 6v6 / 3v3 / Rugby · SCR-COUNTDOWN-03 · `refbox/src/app/mod.rs:1612`,
+  `refbox/src/app/mod.rs:2269`, volumes `refbox/src/sound_controller/mod.rs:492`, Beep Test
+  `refbox/src/app/mod.rs:2297`
 
 - **BEH-SOUND-08** · Team timeout sounds. During a team timeout the whistle sounds when its clock shown
   changes to 0:15, and the buzzer when it changes to 0:00, including when TIME EDIT sets it there
@@ -3413,13 +3453,13 @@ heard on a running app.
   or a referee timeout switched from one (BEH-TIMEOUT-11, -16); no automatic sound plays while it does,
   so a period that ends under it, or a half held at 0:00 by a shot (BEH-TIMEOUT-12), ends without its
   buzzer (code reading only, not run) · 6v6 / 3v3 / Rugby · SCR-SOUNDOPTS-04, SCR-RIBBON-01 ·
-  `refbox/src/app/mod.rs:2139`, no sound `refbox/src/app/mod.rs:2150`, Rugby shot shown as a penalty
+  `refbox/src/app/mod.rs:2220`, no sound `refbox/src/app/mod.rs:2231`, Rugby shot shown as a penalty
   shot `refbox/src/tournament_manager/mod.rs:4098`
 
 - **BEH-SOUND-09** · Events that make no sound: a goal, a penalty given or ending (the app has no sound
   for penalties), a warning or foul, the score-confirmation window opening or closing, and anything to
   do with the Portal. Every automatic sound comes from the clocks (BEH-SOUND-04 to -08) · 6v6 / 3v3 /
-  Rugby · — · only clock triggers `refbox/src/app/mod.rs:2129`, sound list
+  Rugby · — · only clock triggers `refbox/src/app/mod.rs:2210`, sound list
   `refbox/src/sound_controller/mod.rs:223`
 
 - **BEH-SOUND-10** · One sound at a time. The app plays a single sound at once; others wait their turn
@@ -3436,9 +3476,9 @@ heard on a running app.
   of 150 ms in a playing period with no timeout running, or 1 second at any other time (the time is
   chosen when the press starts). Released sooner, nothing sounds. The spacebar works only on the Main
   screen. There is no ALARM in Beep Test (no button on its screen, and the spacebar is ignored there) ·
-  6v6 / 3v3 / Rugby · SCR-MAIN-05, SCR-SOUNDOPTS-06 · `refbox/src/app/mod.rs:8504`, hold times
-  `refbox/src/app/mod.rs:4954`, spacebar `refbox/src/app/mod.rs:8548`, `refbox/src/app/mod.rs:9686`,
-  start `refbox/src/app/mod.rs:8581`
+  6v6 / 3v3 / Rugby · SCR-MAIN-05, SCR-SOUNDOPTS-06 · `refbox/src/app/mod.rs:8608`, hold times
+  `refbox/src/app/mod.rs:5036`, spacebar `refbox/src/app/mod.rs:8652`, `refbox/src/app/mod.rs:9810`,
+  start `refbox/src/app/mod.rs:8685`
 
 - **BEH-SOUND-12** · Wired buzzer button `[hardware]`. On a Raspberry Pi a buzzer button wired to the
   Pi (GPIO pin 12) sounds the main BUZZER SOUND for as long as it is held, in every mode and on every
@@ -3454,8 +3494,8 @@ heard on a running app.
   0:05 and the buzzer when it changes to 0:00, the buzzer only with AUTO SOUND START PLAY on (it cannot
   be seen or changed in Beep Test mode; default on). There are no countdown beeps and no ALARM; the
   wired button and remotes work as in the other modes. The test itself is under BEEP · Beep Test ·
-  SCR-BEEPSOUND-03, SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2216`, `refbox/src/app/mod.rs:2233`,
-  `refbox/src/app/mod.rs:2234`
+  SCR-BEEPSOUND-03, SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2297`, `refbox/src/app/mod.rs:2314`,
+  `refbox/src/app/mod.rs:2315`
 
 - **BEH-SOUND-14** · TEST and REFRESH OUTPUT. TEST on the buzzer page plays the sound chosen there for
   the length of an automatic buzzer (BEH-SOUND-03), with the saved volumes, without flashing the
@@ -3466,7 +3506,7 @@ heard on a running app.
   code stops the sound worker, every later sound is lost, and the app's next request for a sound (a
   clock sound, ALARM or TEST) stops the app (UNCONFIRMED: not run; whether opening can fail at that
   moment on Windows or macOS) · all · SCR-BUZZER-03, SCR-BEEPBUZZER-03, SCR-SOUNDOPTS-11 ·
-  `refbox/src/app/mod.rs:7465`, `refbox/src/sound_controller/mod.rs:476`, refresh
+  `refbox/src/app/mod.rs:7569`, `refbox/src/sound_controller/mod.rs:476`, refresh
   `refbox/src/sound_controller/mod.rs:377`, `refbox/src/sound_controller/mod.rs:390`, restart with
   flash `refbox/src/sound_controller/mod.rs:574`, requests `refbox/src/sound_controller/mod.rs:628`
 
@@ -3475,7 +3515,7 @@ heard on a running app.
   its window appears, leaving only an error in its log file; a display window opened at launch then
   closes by itself (BEH-PANEL-02). This has been seen only on a development machine (Windows Subsystem
   for Linux) and not every time (UNCONFIRMED: what happens on a Raspberry Pi, Windows or macOS computer
-  with no sound device) · all · — · `refbox/src/app/mod.rs:4647`,
+  with no sound device) · all · — · `refbox/src/app/mod.rs:4728`,
   `refbox/src/sound_controller/mod.rs:309`
 
 ## REMOTE
@@ -3528,21 +3568,21 @@ and when, is taken from what the refbox accepts.
   heard until APPLY saves the list; until then its presses make no sound. When no radio is listening
   (BEH-REMOTE-01), the wait ends at once and nothing is added. Known crash: a wait left open when the
   page is left ends at the next press of any remote, and the app stops (SCR-REMOTES-03) `[hardware]` ·
-  6v6 / 3v3 / Rugby · SCR-REMOTES-03, SCR-REMOTES-05 · `refbox/src/app/mod.rs:7471`,
-  `refbox/src/app/mod.rs:7490`, no duplicate check `refbox/src/app/mod.rs:7499`, every signal ends the
-  wait `refbox/src/sound_controller/button_handler/mod.rs:249`, saved `refbox/src/app/mod.rs:3613`
+  6v6 / 3v3 / Rugby · SCR-REMOTES-03, SCR-REMOTES-05 · `refbox/src/app/mod.rs:7575`,
+  `refbox/src/app/mod.rs:7594`, no duplicate check `refbox/src/app/mod.rs:7603`, every signal ends the
+  wait `refbox/src/sound_controller/button_handler/mod.rs:249`, saved `refbox/src/app/mod.rs:3694`
 
 - **BEH-REMOTE-05** · Changing and removing remotes. SOUND on a row steps through DEFAULT and the
   twelve sounds; DELETE removes the row. Both are held until APPLY on the Remotes page, which saves the
   list at once and puts it into use; BACK or CANCEL drops them. The code sets no limit on the number of
   remotes; the page shows four rows, and scrolling to a fifth is the known crash in SCR-REMOTES-02 ·
   6v6 / 3v3 / Rugby · SCR-REMOTES-01, SCR-REMOTES-02, SCR-REMOTES-04, SCR-REMOTES-05 ·
-  `refbox/src/app/mod.rs:7404`, `refbox/src/app/mod.rs:7507`, `refbox/src/app/mod.rs:3613`
+  `refbox/src/app/mod.rs:7508`, `refbox/src/app/mod.rs:7611`, `refbox/src/app/mod.rs:3694`
 
 - **BEH-REMOTE-06** · Remotes in Beep Test. The saved list and each remote's sound carry into Beep Test
   mode and work there (BEH-REMOTE-03), but the Remotes page cannot be reached from the Beep Test
   settings, so remotes can be added, changed or removed only in Hockey or Rugby mode `[hardware]` ·
-  Beep Test · SCR-BEEPSOUND-01 · same sound controller in every mode `refbox/src/app/mod.rs:4647`, no
+  Beep Test · SCR-BEEPSOUND-01 · same sound controller in every mode `refbox/src/app/mod.rs:4728`, no
   route `refbox/src/app/view_builders/beep_test_settings.rs:196`
 
 ## PANEL
@@ -3572,7 +3612,7 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   cannot reach the refbox tries again every 0.5 seconds and closes itself after 21 failed tries (about
   10 seconds); a window closes when the refbox closes the connection, for example when the app closes
   or restarts · 6v6 / 3v3 / Rugby / Beep Test · SCR-DISPLAYOPTS-03 · launch `refbox/src/main.rs:517`,
-  window `refbox/src/main.rs:483`, `refbox/src/main.rs:491`, open `refbox/src/app/mod.rs:5940`, latest
+  window `refbox/src/main.rs:483`, `refbox/src/main.rs:491`, open `refbox/src/app/mod.rs:6047`, latest
   picture `refbox/src/app/update_sender.rs:604`, retries `refbox/src/sim_app/mod.rs:280`, closes
   `refbox/src/sim_app/mod.rs:308`
 
@@ -3584,7 +3624,7 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   A panel that stops answering during the session (for example its cable pulled) is not noticed either:
   each failed send is only logged, every 0.1 seconds, and the port is never opened again (UNCONFIRMED:
   whether plugging it back in brings the panel back) `[hardware]` · 6v6 / 3v3 / Rugby / Beep Test ·
-  SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-03, SCR-DISPLAYOPTS-04 · `refbox/src/app/mod.rs:4632`, retry
+  SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-03, SCR-DISPLAYOPTS-04 · `refbox/src/app/mod.rs:4713`, retry
   `refbox/src/app/update_sender.rs:31`, `refbox/src/app/update_sender.rs:62`, later failures
   `refbox/src/app/update_sender.rs:265`
 
@@ -3597,10 +3637,10 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   STARTING SIDES, PLAYER DISPLAY BRIGHTNESS and VISUAL COUNTDOWN `show-countdown-for-last-10-seconds`
   reach the displays with the next picture, which is within a second while a clock runs (code reading
   only, not run). In Beep Test a picture is sent every 0.1 seconds · 6v6 / 3v3 / Rugby / Beep Test ·
-  SCR-DISPLAYOPTS-07, SCR-COUNTDOWN-02 · sent `refbox/src/app/mod.rs:1925`, panel repeat
+  SCR-DISPLAYOPTS-07, SCR-COUNTDOWN-02 · sent `refbox/src/app/mod.rs:2006`, panel repeat
   `refbox/src/app/update_sender.rs:91`, `refbox/src/app/update_sender.rs:264`, dropped
-  `refbox/src/app/update_sender.rs:572`, layout `refbox/src/app/mod.rs:3602`, others
-  `refbox/src/app/update_sender.rs:630`, Beep Test `refbox/src/app/mod.rs:9680`
+  `refbox/src/app/update_sender.rs:572`, layout `refbox/src/app/mod.rs:3683`, others
+  `refbox/src/app/update_sender.rs:630`, Beep Test `refbox/src/app/mod.rs:9804`
 
 - **BEH-PANEL-05** · What the displays are told. The period, the period clock (shown at most as 99:59),
   any timeout with its own clock, both scores, up to three penalties per team (the running ones with
@@ -3618,7 +3658,7 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   `uwh-common/src/game_snapshot.rs:108`, `matrix-drawing/src/transmitted_data.rs:56`, layout
   `refbox/src/sim_frame.rs:67`, limit `uwh-common/src/game_snapshot.rs:565`,
   `refbox/src/app/update_sender.rs:541`, sound `refbox/src/sound_controller/mod.rs:466`, app
-  `refbox/src/sound_controller/mod.rs:628`, `refbox/src/app/mod.rs:3602`
+  `refbox/src/sound_controller/mod.rs:628`, `refbox/src/app/mod.rs:3683`
 
 - **BEH-PANEL-06** · The DEFAULT picture. In the middle, the clock in a colour that shows the state:
   green in a half, yellow in a break, red in sudden death. Above it the period, in fixed English text
@@ -3638,7 +3678,7 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   `matrix-drawing/src/drawing.rs:21`, colours `matrix-drawing/src/drawing.rs:60`, timeouts
   `matrix-drawing/src/drawing.rs:85`, scores `matrix-drawing/src/drawing.rs:239`, penalties
   `matrix-drawing/src/drawing.rs:306`, limits `matrix-drawing/src/drawing.rs:405`,
-  `matrix-drawing/src/drawing.rs:241`, TIME EDIT limit `refbox/src/app/mod.rs:5139`,
+  `matrix-drawing/src/drawing.rs:241`, TIME EDIT limit `refbox/src/app/mod.rs:5239`,
   `refbox/src/tournament_manager/mod.rs:3333`
 
 - **BEH-PANEL-07** · The flash. When an automatic buzzer, the ALARM, the wired button or a remote
@@ -3666,12 +3706,12 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   `refbox/src/sim_app/scoreboard.rs:20`, `refbox/src/sim_app/scoreboard.rs:37`, layouts
   `refbox/src/sim_app/scoreboard.rs:161`, `refbox/src/sim_app/scoreboard.rs:267`,
   `refbox/src/sim_app/scoreboard.rs:292`, `refbox/src/sim_app/scoreboard.rs:390`, saved
-  `refbox/src/config.rs:456`, at launch `refbox/src/app/mod.rs:4640`
+  `refbox/src/config.rs:456`, at launch `refbox/src/app/mod.rs:4721`
 
 - **BEH-PANEL-09** · Sides. STARTING SIDES decides which side of the displays shows White; by default
   White is on the left. The displays never swap sides by themselves, at half time or at any other
   point; only the setting moves them. Beep Test ignores the setting (BEH-PANEL-12) · 6v6 / 3v3 / Rugby
-  · SCR-DISPLAYOPTS-01 · default `refbox/src/config.rs:28`, sent `refbox/src/app/mod.rs:1927`,
+  · SCR-DISPLAYOPTS-01 · default `refbox/src/config.rs:28`, sent `refbox/src/app/mod.rs:2008`,
   `matrix-drawing/src/drawing.rs:223`
 
 - **BEH-PANEL-10** · Brightness `[hardware]`. PLAYER DISPLAY BRIGHTNESS has four levels, LOW, MEDIUM,
@@ -3680,7 +3720,7 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   Test uses the saved level (UNCONFIRMED: how bright each level is on the panel) · 6v6 / 3v3 / Rugby /
   Beep Test · SCR-DISPLAYOPTS-04 · `matrix-drawing/src/transmitted_data.rs:14`, default
   `refbox/src/config.rs:29`, ignored `refbox/src/sim_app/mod.rs:138`, Beep Test
-  `refbox/src/app/mod.rs:8742`
+  `refbox/src/app/mod.rs:8846`
 
 - **BEH-PANEL-11** · VISUAL COUNTDOWN on the displays. With it off, the last part of a break before
   play shows the coming period's length instead of the countdown, as SCR-COUNTDOWN-02 says (from 0:09
@@ -3688,16 +3728,16 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   VISUAL COUNTDOWN off (it cannot be changed in that mode), every lap's last 10 values (0:09 to 0:00)
   show as 0:00 on the displays, because a lap has no "coming period" length (code reading only, not
   run) · 6v6 / 3v3 / Rugby / Beep Test · SCR-COUNTDOWN-02 · `refbox/src/app/update_sender.rs:504`, Beep
-  Test `refbox/src/app/mod.rs:8729`
+  Test `refbox/src/app/mod.rs:8833`
 
 - **BEH-PANEL-12** · Beep Test on the displays. The period name is replaced by "BEEP TEST", the clock
   is the lap clock in yellow, and the only score is the lap count, always on the left: in white on
   DEFAULT, in a box labelled "LAPS" on CLASSIC and CORNERS, in a box with no label on SCORES ONLY, and
   not at all on BIG TIME. The layout is chosen on the Beep Test settings page, starts as DEFAULT at
   every launch and is not saved (SCR-BEEPSETTINGS-04) · Beep Test · SCR-BEEPSETTINGS-04,
-  SCR-BEEPSETTINGS-06 · `refbox/src/app/mod.rs:8729`, `matrix-drawing/src/drawing.rs:95`,
+  SCR-BEEPSETTINGS-06 · `refbox/src/app/mod.rs:8833`, `matrix-drawing/src/drawing.rs:95`,
   `matrix-drawing/src/drawing.rs:239`, `refbox/src/sim_app/scoreboard.rs:174`, start
-  `refbox/src/app/mod.rs:4640`
+  `refbox/src/app/mod.rs:4721`
 
 - **BEH-PANEL-13** · What the physical LED panel shows `[hardware]`. UNCONFIRMED: the panel draws the
   picture itself from the data in BEH-PANEL-05, and its program is not part of the refbox. The
@@ -3725,7 +3765,7 @@ them. There is no setting for updates and the app never checks or installs on it
   Version on App Options, which is greyed during a game; Beep Test's own settings have no route to it,
   so the app cannot be updated while in Beep Test mode `[hardware]` · 6v6 / 3v3 / Rugby ·
   SCR-APPOPTS-10, SCR-UPDATES-02 · `refbox/src/updater/release.rs:25`, refused
-  `refbox/src/app/mod.rs:6428`, `refbox/src/app/mod.rs:6485`, page
+  `refbox/src/app/mod.rs:6535`, `refbox/src/app/mod.rs:6592`, page
   `refbox/src/app/view_builders/configuration.rs:2773`, only route
   `refbox/src/app/view_builders/configuration.rs:612`
 
@@ -3742,8 +3782,8 @@ them. There is no setting for updates and the app never checks or installs on it
   or after the page was
   left, is ignored `[hardware]` · 6v6 / 3v3 / Rugby · SCR-UPDATES-02, SCR-UPDATES-03, SCR-UPDATES-06 ·
   `refbox/src/updater/net.rs:7`, timeout `refbox/src/updater/net.rs:10`, busy
-  `refbox/src/updater/net.rs:22`, newer `refbox/src/app/mod.rs:6459`, messages
-  `refbox/src/app/mod.rs:131`, ignored `refbox/src/app/mod.rs:6444`
+  `refbox/src/updater/net.rs:22`, newer `refbox/src/app/mod.rs:6566`, messages
+  `refbox/src/app/mod.rs:131`, ignored `refbox/src/app/mod.rs:6551`
 
 - **BEH-UPDATE-03** · Downloading and checking the download. Install is accepted only between games; a
   press after a game has started returns to App Options. The app first checks it can write in the
@@ -3755,9 +3795,9 @@ them. There is no setting for updates and the app never checks or installs on it
   pressed; if the break runs out and a game starts while the update is downloading or being checked,
   the install and the restart still go ahead during that game (code reading only, not run)
   `[hardware]` · 6v6 / 3v3 / Rugby · SCR-UPDATES-06, SCR-UPDATES-07 · game check
-  `refbox/src/app/mod.rs:6494`, download `refbox/src/updater/net.rs:42`, checksum
+  `refbox/src/app/mod.rs:6601`, download `refbox/src/updater/net.rs:42`, checksum
   `refbox/src/updater/net.rs:89`, `refbox/src/updater/verify.rs:4`, no later game check
-  `refbox/src/app/mod.rs:6533`, `refbox/src/app/mod.rs:6580`, `refbox/src/app/mod.rs:6662`
+  `refbox/src/app/mod.rs:6640`, `refbox/src/app/mod.rs:6687`, `refbox/src/app/mod.rs:6769`
 
 - **BEH-UPDATE-04** · Installing. The downloaded program must first pass a test start: it is run on its
   own and must exit cleanly without opening a window; if it does not, nothing is changed and
@@ -3767,9 +3807,9 @@ them. There is no setting for updates and the app never checks or installs on it
   never missing. A trial note is saved (BEH-UPDATE-05) and the app closes and starts the new version
   with the same launch options. Waiting results, the saved link and the settings carry over through
   their files (BEH-PORTAL-10, -17); a game in progress is not (BEH-UPDATE-03) `[hardware]` · 6v6 / 3v3 /
-  Rugby · SCR-UPDATES-03, SCR-UPDATES-07 · test start `refbox/src/app/mod.rs:6614`, swap
-  `refbox/src/updater/swap.rs:38`, trial `refbox/src/app/mod.rs:6631`, restart
-  `refbox/src/app/mod.rs:6677`, `refbox/src/main.rs:725`
+  Rugby · SCR-UPDATES-03, SCR-UPDATES-07 · test start `refbox/src/app/mod.rs:6721`, swap
+  `refbox/src/updater/swap.rs:38`, trial `refbox/src/app/mod.rs:6738`, restart
+  `refbox/src/app/mod.rs:6784`, `refbox/src/main.rs:725`
 
 - **BEH-UPDATE-05** · Automatic revert. A newly installed version is on trial until it has run for 20
   seconds. Its first start marks the trial as started; reaching 20 seconds clears it. If the app starts
@@ -3780,8 +3820,8 @@ them. There is no setting for updates and the app never checks or installs on it
   `updates-rolled-back`, shown once. If the
   previous version cannot be put back, the new version starts anyway (log line only) `[hardware]` · 6v6
   / 3v3 / Rugby / Beep Test · SCR-UPDATES-03, SCR-UPDATES-06 · 20 seconds
-  `refbox/src/app/mod.rs:4945`, cleared
-  `refbox/src/app/mod.rs:6772`, decision `refbox/src/updater/marker.rs:186`, revert
+  `refbox/src/app/mod.rs:5027`, cleared
+  `refbox/src/app/mod.rs:6879`, decision `refbox/src/updater/marker.rs:186`, revert
   `refbox/src/main.rs:621`
 
 - **BEH-UPDATE-06** · Going back by hand. "Revert to Previous Version ({ version })" `updates-revert`
@@ -3796,8 +3836,8 @@ them. There is no setting for updates and the app never checks or installs on it
   by one with the same version number, so after two or more updates older backups stay in the folder;
   the one offered and used is whichever the folder listing gives first (UNCONFIRMED: which one that is
   on the Pi), and it may not be the version installed just before the current one `[hardware]` · 6v6 /
-  3v3 / Rugby · SCR-UPDATES-05, SCR-UPDATES-08 · offered `refbox/src/app/mod.rs:2328`, revert with
-  no game check `refbox/src/app/mod.rs:6693`, error `refbox/src/app/mod.rs:6740`,
+  3v3 / Rugby · SCR-UPDATES-05, SCR-UPDATES-08 · offered `refbox/src/app/mod.rs:2409`, revert with
+  no game check `refbox/src/app/mod.rs:6800`, error `refbox/src/app/mod.rs:6847`,
   `refbox/src/updater/swap.rs:74`, only same name replaced
   `refbox/src/updater/swap.rs:46`
 
@@ -3820,7 +3860,7 @@ none was run.
   and 3v3, "UWR Ref Box" in Rugby, "Beep Test" in Beep Test · all · SCR-APPOPTS-01,
   SCR-BEEPSETTINGS-01, SCR-UPDATES-06 · values and default `refbox/src/config.rs:726`, names
   `refbox/src/config.rs:735`, saved mode read `refbox/src/config.rs:581`, first screen
-  `refbox/src/app/mod.rs:4725`, revert `refbox/src/app/mod.rs:4735`, title `refbox/src/main.rs:708`
+  `refbox/src/app/mod.rs:4806`, revert `refbox/src/app/mod.rs:4816`, title `refbox/src/main.rs:708`
 
 - **BEH-MODE-02** · Changing between Hockey 6v6 and Hockey 3v3. APPLY on App Options saves the change
   at once, with no confirmation and no restart, during a game too. From then on the penalty buttons,
@@ -3828,7 +3868,7 @@ none was run.
   follow the new mode. Penalties already given keep their length. The game and its clock, the event
   link and live updates (BEH-PORTAL-20) carry on unchanged, as both modes use the UWH Portal · 6v6 /
   3v3 · SCR-APPOPTS-01, SCR-APPOPTS-11, SCR-KEYPAD-03 · same Portal
-  `refbox/src/app/view_builders/shared_elements.rs:459`, saved `refbox/src/app/mod.rs:3571`, penalty
+  `refbox/src/app/view_builders/shared_elements.rs:459`, saved `refbox/src/app/mod.rs:3652`, penalty
   buttons `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:27`, new penalty
   `refbox/src/app/view_builders/penalties.rs:24`, kept length
   `refbox/src/tournament_manager/penalty.rs:49`, grid
@@ -3847,11 +3887,11 @@ none was run.
   Note: the Portal check above is the only game check. With MANUAL or a custom site as source, or with
   the Portal from Hockey to Beep Test, RESTART TO APPLY during a game restarts the app and the game in
   progress is lost (code reading only, not run) · 6v6 / 3v3 / Rugby · SCR-APPOPTS-11, SCR-CONFIRM-08,
-  SCR-CONFIRM-09, SCR-CONFIRM-10 · checks `refbox/src/app/mod.rs:6237`, `refbox/src/app/mod.rs:966`,
-  confirmation `refbox/src/app/mod.rs:3492`, message `refbox/src/app/view_builders/confirmation.rs:46`,
-  CANCEL `refbox/src/app/mod.rs:3933`, `refbox/src/app/mod.rs:1439`, RESTART TO APPLY
-  `refbox/src/app/mod.rs:4117`, unlink `refbox/src/app/mod.rs:4151`, discard
-  `refbox/src/app/mod.rs:4164`, restart `refbox/src/app/mod.rs:4188`
+  SCR-CONFIRM-09, SCR-CONFIRM-10 · checks `refbox/src/app/mod.rs:6344`, `refbox/src/app/mod.rs:1047`,
+  confirmation `refbox/src/app/mod.rs:3573`, message `refbox/src/app/view_builders/confirmation.rs:46`,
+  CANCEL `refbox/src/app/mod.rs:4014`, `refbox/src/app/mod.rs:1520`, RESTART TO APPLY
+  `refbox/src/app/mod.rs:4198`, unlink `refbox/src/app/mod.rs:4232`, discard
+  `refbox/src/app/mod.rs:4245`, restart `refbox/src/app/mod.rs:4269`
 
 - **BEH-MODE-04** · Leaving Beep Test. On the Beep Test settings page APP MODE can be changed only
   while the test has not run (SCR-BEEPSETTINGS-01). The choice is only held: BACK drops it, and so does
@@ -3862,9 +3902,9 @@ none was run.
   route never leads back to this page, so this discard does not happen in practice and restarts the app
   at once, with no confirmation page (BEH-MODE-05). No other setting is changed by it · Beep Test ·
   SCR-BEEPSETTINGS-01, SCR-BEEPSETTINGS-07, SCR-BEEPSETTINGS-08 · shown
-  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9196`,
-  launch source `refbox/src/app/mod.rs:4566`, held choice dropped `refbox/src/app/mod.rs:8811`,
-  `refbox/src/app/mod.rs:8819`, `refbox/src/app/mod.rs:8911`, `refbox/src/app/mod.rs:9012`
+  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9300`,
+  launch source `refbox/src/app/mod.rs:4647`, held choice dropped `refbox/src/app/mod.rs:8915`,
+  `refbox/src/app/mod.rs:8923`, `refbox/src/app/mod.rs:9015`, `refbox/src/app/mod.rs:9116`
 
 - **BEH-MODE-05** · What a restart for a mode change keeps. The app closes with its display windows and
   starts again in the new mode, with the same launch options (except `--language`, BEH-LANGUAGE-02);
@@ -3877,8 +3917,8 @@ none was run.
   saved custom site comes back by itself, with the event named in its address (BEH-PORTAL-01). A
   restart within 20 seconds of an update being installed counts against that update (BEH-UPDATE-05) ·
   all · SCR-CONFIRM-08, SCR-BEEPSETTINGS-08 · restart `refbox/src/main.rs:725`, launch options
-  `refbox/src/main.rs:252`, display windows `refbox/src/app/mod.rs:4180`, `refbox/src/main.rs:517`,
-  link not restored `refbox/src/app/mod.rs:10265`, custom site `refbox/src/app/mod.rs:4566`
+  `refbox/src/main.rs:252`, display windows `refbox/src/app/mod.rs:4261`, `refbox/src/main.rs:517`,
+  link not restored `refbox/src/app/mod.rs:10389`, custom site `refbox/src/app/mod.rs:4647`
 
 - **BEH-MODE-06** · What each mode changes, at a glance. Hockey 6v6 and Hockey 3v3 differ only in
   penalty lengths (BEH-PENALTY-01) and the player grid (12 or 6 cells, SCR-KEYPAD-03). Rugby, compared
@@ -3897,7 +3937,7 @@ none was run.
   `refbox/src/app/view_builders/keypad_pages/player_grid.rs:56`, `player_grid.rs:67`, Portal name
   `refbox/src/app/view_builders/shared_elements.rs:452`, logo `shared_elements.rs:526`, play/pause
   `shared_elements.rs:987`, Stop Clock `refbox/src/app/view_builders/game_info_table.rs:211`, live
-  updates `refbox/src/config.rs:519`, Beep Test clock `refbox/src/app/mod.rs:9675`, game settings with
+  updates `refbox/src/config.rs:519`, Beep Test clock `refbox/src/app/mod.rs:9799`, game settings with
   no mode `uwh-common/src/config.rs:56`
 
 - **BEH-MODE-07** · Game screens in Beep Test. The Beep Test screens never lead to a game screen, with
@@ -3914,12 +3954,12 @@ none was run.
   The Beep Test stays idle, as it cannot be started from there, and nothing leads back to the Beep Test
   screen; a restart does, for example a mode change on App Options · Beep Test · SCR-UPDATES-06,
   SCR-BANNER-08, SCR-PORTALDETAIL-04, SCR-GAMEOPTS-13, SCR-MAIN-12 · revert landing
-  `refbox/src/app/mod.rs:4735`, BACK `refbox/src/app/mod.rs:6746`, tile
+  `refbox/src/app/mod.rs:4816`, BACK `refbox/src/app/mod.rs:6853`, tile
   `refbox/src/app/view_builders/configuration.rs:2750`, row
   `refbox/src/app/view_builders/portal_detail.rs:143`, Portal name
-  `refbox/src/app/view_builders/shared_elements.rs:468`, UWH address `refbox/src/app/mod.rs:1272`, no
-  updater `refbox/src/app/mod.rs:9675`, penalty list `refbox/src/app/view_builders/penalties.rs:28`,
-  only way back `refbox/src/app/mod.rs:8815`
+  `refbox/src/app/view_builders/shared_elements.rs:468`, UWH address `refbox/src/app/mod.rs:1353`, no
+  updater `refbox/src/app/mod.rs:9799`, penalty list `refbox/src/app/view_builders/penalties.rs:28`,
+  only way back `refbox/src/app/mod.rs:8919`
 
 ## BEEP
 
@@ -3943,7 +3983,7 @@ here was read from the code; none was run.
   `refbox/src/config.rs:330`, delivered `refbox/src/config.rs:350`, laps `refbox/src/config.rs:246`, 26
   laps `refbox/src/config.rs:250`, times `refbox/src/config.rs:298`, limits
   `refbox/src/app/view_builders/beep_test_settings.rs:310`, `beep_test_settings.rs:323`,
-  `refbox/src/app/mod.rs:9108`, saved `refbox/src/app/mod.rs:9168`
+  `refbox/src/app/mod.rs:9212`, saved `refbox/src/app/mod.rs:9272`
 
 - **BEH-BEEP-02** · Running the test. START begins the count-in: "START IN" counts down from 0:10 at
   LEVEL 0 and LAP 0. When it ends, lap 1 of level 1 begins at once, and each lap begins the moment the
@@ -3953,9 +3993,9 @@ here was read from the code; none was run.
   about its last. Each lap's end is timed from the end of the one before, so the laps do not drift; the
   screen, the sounds and the displays are updated every 0.1 seconds and can be up to that much late
   (code reading only, not run) · Beep Test · SCR-BEEPTEST-01, SCR-BEEPTEST-02, SCR-BEEPTEST-03,
-  SCR-BEEPTEST-07 · start `refbox/src/app/mod.rs:8661`, `refbox/src/beep_test/cadence.rs:155`, next lap
+  SCR-BEEPTEST-07 · start `refbox/src/app/mod.rs:8765`, `refbox/src/beep_test/cadence.rs:155`, next lap
   `refbox/src/beep_test/cadence.rs:307`, rounding `refbox/src/beep_test/cadence.rs:253`, no drift
-  `refbox/src/beep_test/cadence.rs:373`, 0.1 seconds `refbox/src/app/mod.rs:9681`
+  `refbox/src/beep_test/cadence.rs:373`, 0.1 seconds `refbox/src/app/mod.rs:9805`
 
 - **BEH-BEEP-03** · Sounds. The whistle sounds when the shown clock changes to 0:05 and the buzzer when
   it changes to 0:00, in the count-in and in every lap long enough to show those values, so a buzzer
@@ -3967,24 +4007,24 @@ here was read from the code; none was run.
   whistle is asked for just after the buzzer and waits for it to end (BEH-SOUND-10); a lap of 4 seconds
   or less never shows 0:05 and has no whistle. Edit Levels allows laps down to 1 second (BEH-BEEP-01).
   Each buzzer flashes the displays (BEH-PANEL-07) · Beep Test · SCR-BEEPSOUND-01 to -08,
-  SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2216`, count-in included `refbox/src/app/mod.rs:2225`,
-  whistle and buzzer `refbox/src/app/mod.rs:2234`, rounding `refbox/src/beep_test/cadence.rs:253`, last
-  lap `refbox/src/app/mod.rs:8713`
+  SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2297`, count-in included `refbox/src/app/mod.rs:2306`,
+  whistle and buzzer `refbox/src/app/mod.rs:2315`, rounding `refbox/src/beep_test/cadence.rs:253`, last
+  lap `refbox/src/app/mod.rs:8817`
 
 - **BEH-BEEP-04** · Pause, resume and reset. PAUSE stops the clock where it is; RESUME carries on with
   the same lap from the time left. A pause has no time limit. RESET is offered only while paused: it
   stops the test and puts it back to its starting state at once, with no confirmation, and nothing
   about the run is kept. There is no control to go back a lap, skip one or stop the test any other way
-  · Beep Test · SCR-BEEPTEST-05, SCR-BEEPTEST-07 · pause `refbox/src/app/mod.rs:8684`,
+  · Beep Test · SCR-BEEPTEST-05, SCR-BEEPTEST-07 · pause `refbox/src/app/mod.rs:8788`,
   `refbox/src/beep_test/cadence.rs:99`, resume `refbox/src/beep_test/cadence.rs:91`, reset
-  `refbox/src/app/mod.rs:8692`, `refbox/src/app/mod.rs:2251`
+  `refbox/src/app/mod.rs:8796`, `refbox/src/app/mod.rs:2332`
 
 - **BEH-BEEP-05** · The end of the test. When the last lap of the last level ends (after its buzzer),
   the test stops and the screen goes back by itself to its starting state: START IN 0:10, LEVEL 0, LAP
   0 and START. Nothing shows that the test finished, and the last lap reached is not kept. The app has
   no list of runners and keeps no record of a run: nothing is saved and nothing is sent to any site ·
   Beep Test · SCR-BEEPTEST-05, SCR-BEEPTEST-07 · `refbox/src/beep_test/cadence.rs:329`,
-  `refbox/src/app/mod.rs:8713`
+  `refbox/src/app/mod.rs:8817`
 
 - **BEH-BEEP-06** · The displays during the test. The display windows and the LED panel show "BEEP
   TEST", the lap clock and the lap number (BEH-PANEL-12), sent every 0.1 seconds (BEH-PANEL-04); before
@@ -3994,7 +4034,7 @@ here was read from the code; none was run.
   display windows and the LED panel show 0:00 whenever the time shown is under 0:10, that is for the
   last 10 values (0:09 to 0:00) of every lap and for almost all of the count-in, while the refbox
   screen and the JSON feed count down as normal (BEH-PANEL-11) · Beep Test · SCR-BEEPSETTINGS-04,
-  SCR-BEEPSETTINGS-06, SCR-COUNTDOWN-02 · picture `refbox/src/app/mod.rs:8729`, default
+  SCR-BEEPSETTINGS-06, SCR-COUNTDOWN-02 · picture `refbox/src/app/mod.rs:8833`, default
   `refbox/src/config.rs:406`, 0:00 `refbox/src/app/update_sender.rs:504`
 
 - **BEH-BEEP-07** · Settings in Beep Test. Once the test has run (until RESET or the end), APP MODE,
@@ -4007,8 +4047,8 @@ here was read from the code; none was run.
   SOUND START PLAY, AUTO SOUND STOP PLAY, STARTING SIDES (ignored, BEH-PANEL-09) and PLAYER DISPLAY
   BRIGHTNESS (the saved level is used, BEH-PANEL-10) · Beep Test · SCR-BEEPSETTINGS-01 to -08,
   SCR-BEEPSOUND-08 · greyed `refbox/src/app/view_builders/beep_test_settings.rs:57`, sound
-  `refbox/src/app/mod.rs:8958`, keeps running `refbox/src/app/mod.rs:9675`, layout
-  `refbox/src/app/mod.rs:4788`, idle at launch `refbox/src/beep_test/cadence.rs:55`
+  `refbox/src/app/mod.rs:9062`, keeps running `refbox/src/app/mod.rs:9799`, layout
+  `refbox/src/app/mod.rs:4870`, idle at launch `refbox/src/beep_test/cadence.rs:55`
 
 ## LANGUAGE
 
@@ -4027,7 +4067,7 @@ below give the rules behind them. Every rule here was read from the code; none w
   chosen in one mode is used in the others. It changes the refbox's own screens only (BEH-LANGUAGE-05)
   · all · SCR-SETTINGS-04, SCR-LANGUAGE-01, SCR-BEEPSETTINGS-05, SCR-BEEPLANG-01 · list
   `refbox/src/app/languages.rs:5`, notes `refbox/src/app/view_builders/shared_elements.rs:1506`,
-  setting `refbox/src/config.rs:452`, saved `refbox/src/app/mod.rs:7425`, `refbox/src/app/mod.rs:8886`
+  setting `refbox/src/config.rs:452`, saved `refbox/src/app/mod.rs:7529`, `refbox/src/app/mod.rs:8990`
 
 - **BEH-LANGUAGE-02** · The language at launch. The app starts in the language given by the
   `--language` launch option, when there is one (a command-line option, not for operators); otherwise
@@ -4050,7 +4090,7 @@ below give the rules behind them. Every rule here was read from the code; none w
   game check; in Hockey or Rugby a change of typeface during a game restarts the app and the game in
   progress is lost (code reading only, not run). In Beep Test the language can only be changed before
   the test has run · all · SCR-LANGUAGE-03, SCR-BEEPLANG-03, SCR-BEEPSETTINGS-05 · page
-  `refbox/src/app/mod.rs:7419`, Beep Test `refbox/src/app/mod.rs:8870`, typefaces
+  `refbox/src/app/mod.rs:7523`, Beep Test `refbox/src/app/mod.rs:8974`, typefaces
   `refbox/src/app/languages.rs:49`, fixed at launch `refbox/src/main.rs:600`
 
 - **BEH-LANGUAGE-04** · Text with no translation. A message missing from the chosen language is shown

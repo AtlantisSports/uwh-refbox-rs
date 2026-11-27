@@ -166,3 +166,27 @@ Work in five screen groups (one helper each is fine, run one at a time):
 - [ ] **Step 1:** PO confirms speakers have checked ES and FR.
 - [ ] **Step 2:** Ask the PO, as two separate questions: how to handle the two manual PDFs the release downloads, and adding download lines for the new ES/FR PDFs to `.github/workflows/release.yml` (its own `chore(ci)` or `docs` PR).
 - [ ] **Step 3:** PO promotes drafts and re-exports PDFs; version in titles set to the release they ship with.
+
+## Deviations
+
+Recorded 2026-11-27, at the end of Phase 1.
+
+- **Task 1 ran in five groups (1a–1e)**, each with its own implementer, review and one fix round,
+  instead of one pass. The whole-file key check (Step 3) and the Step 4 sweep ran in group 1e.
+- **Task 2 ran in five groups (2a–2e)**: 2a GAME-FLOW, TIMEOUT, OVERTIME; 2b PENALTY, SCORE,
+  WARN-FOUL; 2c PORTAL, UPDATE; 2d SOUND, REMOTE, PANEL; 2e MODE, BEEP, LANGUAGE. Group 2a wrote the
+  Part 2 intro and all 14 area headings first, so the areas sit in the order above whatever group
+  filled them. The mode check (Step 2) and the UNCONFIRMED count (Step 3) ran once, in group 2e, over
+  the whole file.
+- **Part 1 corrections were made inside the Part 2 fix rounds.** Where writing a behaviour showed a
+  Part 1 screen item to be wrong, the reviewer confirmed it and that group's fix round corrected it.
+- **Commits are one per group and one per fix round**, not the single
+  `docs(refbox): add desktop refbox feature inventory` commit in Task 2 Step 4. The spec and this
+  plan went in with group 1a.
+- **App bugs found while writing the inventory were not fixed here.** Each crash or game-losing one
+  was reported to the refbox coordinator for the investigation lane; the rest are listed for the PO.
+- **UNCONFIRMED after Phase 1: 13 real items** (18 matches of the word, 5 of them in the header and
+  legend). They go to Task 10 as planned.
+- **Capture tools** (Tasks 3 and 5) live in the coordination tools folder named in Task 3, not in this
+  repository; Task 5's `tools/refbox-capture/` means that folder.
+- **Task 3 starts after Task 2's pull request**, not alongside Phase 1.

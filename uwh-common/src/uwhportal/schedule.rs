@@ -243,6 +243,65 @@ pub struct Game {
     #[serde(rename = "refereeAssignments")]
     pub referee_assignments: Option<Vec<RefereeAssignment>>,
     pub description: Option<String>,
+    /// The game's result as the portal records it. `None` from a portal that
+    /// predates the field, or for a game with nothing recorded yet. Only the
+    /// `forfeit` marks are read by the refbox (see [`Game::skip_reason`]).
+    #[serde(default)]
+    pub score: Option<GameScore>,
+    /// Set by the portal when the game will not be played (for example both
+    /// teams withdrew). Any value, including one this build does not know,
+    /// means the game is skipped; `None` means it is to be played.
+    #[serde(default, rename = "notPlayed")]
+    pub not_played: Option<String>,
+}
+
+/// A game's recorded result. Either side may be absent or `null`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameScore {
+    #[serde(default)]
+    pub dark: Option<GameScoreSide>,
+    #[serde(default)]
+    pub light: Option<GameScoreSide>,
+}
+
+/// One side of a recorded result: its goal count, if any, and whether that
+/// team forfeited the game.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameScoreSide {
+    #[serde(default)]
+    pub value: Option<i32>,
+    #[serde(default)]
+    pub forfeit: bool,
+}
+
+/// Why the refbox passes over a scheduled game instead of running it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkipReason {
+    /// One side (or both) forfeited.
+    Forfeited,
+    /// The portal marked the game as not played.
+    NotPlayed,
+}
+
+impl Game {
+    /// Whether the refbox should skip this game, and why. A not-played mark
+    /// wins over a forfeit; a game with neither is played (`None`).
+    pub fn skip_reason(&self) -> Option<SkipReason> {
+        if self.not_played.is_some() {
+            return Some(SkipReason::NotPlayed);
+        }
+        let forfeited = self.score.as_ref().is_some_and(|score| {
+            [&score.dark, &score.light]
+                .into_iter()
+                .flatten()
+                .any(|side| side.forfeit)
+        });
+        if forfeited {
+            Some(SkipReason::Forfeited)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -584,18 +643,40 @@ impl Schedule {
             .and_then(|g| self.timing_rules.iter().find(|tr| tr.name == g.timing_rule))
     }
 
-    /// The next game on `court` after `after`, by scheduled start time. Games on
-    /// other courts are ignored, as are games starting at or before `after`.
+    /// The next playable game on `court` after `after`, by scheduled start time.
+    /// Games on other courts are ignored, as are games starting at or before
+    /// `after` and games the portal marked as skipped (see [`Game::skip_reason`]).
     ///
-    /// `None` means this court has no further games. Callers must treat that as
-    /// "this court's schedule is finished" and never fall back to guessing a game
-    /// number — on a multi-court event the next number belongs to another court.
-    pub fn next_game_on_court(&self, court: &str, after: OffsetDateTime) -> Option<&Game> {
+    /// `None` means this court has no further playable games. Callers must treat
+    /// that as "this court's schedule is finished" and never fall back to guessing
+    /// a game number — on a multi-court event the next number belongs to another
+    /// court.
+    pub fn next_playable_game_on_court(&self, court: &str, after: OffsetDateTime) -> Option<&Game> {
         self.games
             .values()
             .filter(|game| game.court == court)
             .filter(|game| game.start_time > after)
+            .filter(|game| game.skip_reason().is_none())
             .min_by_key(|game| game.start_time)
+    }
+
+    /// The skipped games on `court` starting strictly between `after` and
+    /// `before`, in start-time order.
+    pub fn skipped_games_on_court_between(
+        &self,
+        court: &str,
+        after: OffsetDateTime,
+        before: OffsetDateTime,
+    ) -> Vec<&Game> {
+        let mut skipped: Vec<&Game> = self
+            .games
+            .values()
+            .filter(|game| game.court == court)
+            .filter(|game| game.start_time > after && game.start_time < before)
+            .filter(|game| game.skip_reason().is_some())
+            .collect();
+        skipped.sort_by_key(|game| game.start_time);
+        skipped
     }
 }
 
@@ -1006,6 +1087,8 @@ mod tests {
             dark_partner: None,
             light_partner: None,
             referee_assignments: None,
+            score: None,
+            not_played: None,
         };
         let serialized = serde_json::to_string(&game).unwrap();
         assert_eq!(
@@ -1031,6 +1114,8 @@ mod tests {
                 dark_partner: None,
                 light_partner: None,
                 referee_assignments: None,
+                score: None,
+                not_played: None,
             }
         );
     }
@@ -1552,6 +1637,8 @@ mod tests {
                     dark_partner: None,
                     light_partner: None,
                     referee_assignments: None,
+                    score: None,
+                    not_played: None,
                 },
                 Game {
                     number: "2".to_string(),
@@ -1564,6 +1651,8 @@ mod tests {
                     dark_partner: None,
                     light_partner: None,
                     referee_assignments: None,
+                    score: None,
+                    not_played: None,
                 },
                 Game {
                     number: "3".to_string(),
@@ -1576,6 +1665,8 @@ mod tests {
                     dark_partner: None,
                     light_partner: None,
                     referee_assignments: None,
+                    score: None,
+                    not_played: None,
                 },
                 Game {
                     number: "4".to_string(),
@@ -1588,6 +1679,8 @@ mod tests {
                     dark_partner: None,
                     light_partner: None,
                     referee_assignments: None,
+                    score: None,
+                    not_played: None,
                 },
             ]
             .into_iter()
@@ -1798,6 +1891,8 @@ mod tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         }
     }
 
@@ -1825,54 +1920,210 @@ mod tests {
     }
 
     #[test]
-    fn next_game_on_court_skips_other_courts() {
+    fn next_playable_skips_other_courts() {
         let schedule = two_court_schedule();
         let next = schedule
-            .next_game_on_court("Court 1", datetime!(2026-08-05 09:00 UTC))
+            .next_playable_game_on_court("Court 1", datetime!(2026-08-05 09:00 UTC))
             .expect("court 1 has a later game");
         // Game 2 starts at the same moment on the other court and must be ignored.
         assert_eq!(next.number, "3");
     }
 
     #[test]
-    fn next_game_on_court_is_none_after_the_last_game() {
+    fn next_playable_is_none_after_the_last_game() {
         let schedule = two_court_schedule();
         assert!(
             schedule
-                .next_game_on_court("Court 1", datetime!(2026-08-05 10:00 UTC))
+                .next_playable_game_on_court("Court 1", datetime!(2026-08-05 10:00 UTC))
                 .is_none()
         );
     }
 
     #[test]
-    fn next_game_on_court_ignores_games_at_or_before_the_anchor() {
+    fn next_playable_ignores_games_at_or_before_the_anchor() {
         let schedule = two_court_schedule();
         // A game starting at exactly the anchor time is not "next".
         let next = schedule
-            .next_game_on_court("Court 2", datetime!(2026-08-05 09:00 UTC))
+            .next_playable_game_on_court("Court 2", datetime!(2026-08-05 09:00 UTC))
             .expect("court 2 has a later game");
         assert_eq!(next.number, "4");
     }
 
     #[test]
-    fn next_game_on_court_from_the_epoch_finds_the_earliest_game() {
+    fn next_playable_from_the_epoch_finds_the_earliest_game() {
         // A fresh launch has no anchor game, so it searches from the beginning of time to
         // offer the first game on the selected court.
         let schedule = two_court_schedule();
         let first = schedule
-            .next_game_on_court("Court 2", OffsetDateTime::UNIX_EPOCH)
+            .next_playable_game_on_court("Court 2", OffsetDateTime::UNIX_EPOCH)
             .expect("court 2 has games");
         assert_eq!(first.number, "2");
     }
 
     #[test]
-    fn next_game_on_court_unknown_court_has_nothing() {
+    fn next_playable_unknown_court_has_nothing() {
         let schedule = two_court_schedule();
         assert!(
             schedule
-                .next_game_on_court("Court 9", datetime!(2026-08-05 08:00 UTC))
+                .next_playable_game_on_court("Court 9", datetime!(2026-08-05 08:00 UTC))
                 .is_none()
         );
+    }
+
+    /// A game read from portal JSON with `extra` merged into the game object,
+    /// so each test states only the fields it is about.
+    fn game_from_json_with(extra: serde_json::Value) -> Game {
+        let mut value =
+            serde_json::to_value(game_at("1", "Court 1", datetime!(2026-08-05 09:00 UTC))).unwrap();
+        let object = value.as_object_mut().unwrap();
+        for (key, field) in extra.as_object().unwrap() {
+            object.insert(key.clone(), field.clone());
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn score_forfeit_true_on_either_side_is_forfeited() {
+        let light_forfeits = game_from_json_with(serde_json::json!({
+            "score": {
+                "dark": {"value": null, "forfeit": false},
+                "light": {"value": null, "forfeit": true}
+            }
+        }));
+        assert_eq!(light_forfeits.skip_reason(), Some(SkipReason::Forfeited));
+
+        let dark_forfeits = game_from_json_with(serde_json::json!({
+            "score": {
+                "dark": {"value": null, "forfeit": true},
+                "light": {"value": null, "forfeit": false}
+            }
+        }));
+        assert_eq!(dark_forfeits.skip_reason(), Some(SkipReason::Forfeited));
+    }
+
+    #[test]
+    fn played_score_is_not_skipped() {
+        let game = game_from_json_with(serde_json::json!({
+            "score": {
+                "dark": {"value": 3, "forfeit": false},
+                "light": {"value": 1, "forfeit": false}
+            }
+        }));
+        assert_eq!(game.skip_reason(), None);
+    }
+
+    #[test]
+    fn null_or_absent_score_is_not_skipped() {
+        let null_score = game_from_json_with(serde_json::json!({"score": null}));
+        assert_eq!(null_score.skip_reason(), None);
+
+        let null_sides =
+            game_from_json_with(serde_json::json!({"score": {"dark": null, "light": null}}));
+        assert_eq!(null_sides.skip_reason(), None);
+
+        let no_key = game_from_json_with(serde_json::json!({}));
+        assert_eq!(no_key.skip_reason(), None);
+    }
+
+    #[test]
+    fn any_not_played_reason_skips() {
+        let withdrew = game_from_json_with(serde_json::json!({"notPlayed": "BothTeamsWithdrew"}));
+        assert_eq!(withdrew.skip_reason(), Some(SkipReason::NotPlayed));
+
+        let unknown = game_from_json_with(serde_json::json!({"notPlayed": "SomethingNew"}));
+        assert_eq!(unknown.skip_reason(), Some(SkipReason::NotPlayed));
+
+        let null_reason = game_from_json_with(serde_json::json!({"notPlayed": null}));
+        assert_eq!(null_reason.skip_reason(), None);
+    }
+
+    fn forfeited_game_at(number: &str, court: &str, start: OffsetDateTime) -> Game {
+        Game {
+            score: Some(GameScore {
+                dark: Some(GameScoreSide {
+                    value: None,
+                    forfeit: true,
+                }),
+                light: None,
+            }),
+            ..game_at(number, court, start)
+        }
+    }
+
+    fn not_played_game_at(number: &str, court: &str, start: OffsetDateTime) -> Game {
+        Game {
+            not_played: Some("BothTeamsWithdrew".to_string()),
+            ..game_at(number, court, start)
+        }
+    }
+
+    fn schedule_of(games: Vec<Game>) -> Schedule {
+        let mut schedule = two_court_schedule();
+        schedule.games = games
+            .into_iter()
+            .map(|game| (game.number.clone(), game))
+            .collect();
+        schedule
+    }
+
+    #[test]
+    fn next_playable_passes_over_consecutive_skipped_games() {
+        let schedule = schedule_of(vec![
+            forfeited_game_at("1", "Court 1", datetime!(2026-08-05 09:00 UTC)),
+            not_played_game_at("2", "Court 1", datetime!(2026-08-05 11:00 UTC)),
+            game_at("3", "Court 1", datetime!(2026-08-05 13:00 UTC)),
+        ]);
+        let next = schedule
+            .next_playable_game_on_court("Court 1", datetime!(2026-08-05 08:00 UTC))
+            .expect("court 1 has a playable game at 13:00");
+        assert_eq!(next.number, "3");
+    }
+
+    #[test]
+    fn next_playable_none_when_rest_skipped() {
+        let schedule = schedule_of(vec![
+            game_at("1", "Court 1", datetime!(2026-08-05 09:00 UTC)),
+            forfeited_game_at("2", "Court 1", datetime!(2026-08-05 11:00 UTC)),
+            not_played_game_at("3", "Court 1", datetime!(2026-08-05 13:00 UTC)),
+            // A playable game on another court must not be offered.
+            game_at("4", "Court 2", datetime!(2026-08-05 12:00 UTC)),
+        ]);
+        assert!(
+            schedule
+                .next_playable_game_on_court("Court 1", datetime!(2026-08-05 09:00 UTC))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn skipped_between_lists_only_this_courts_skipped_games_in_order() {
+        let schedule = schedule_of(vec![
+            // Before the window.
+            forfeited_game_at("1", "Court 1", datetime!(2026-08-05 08:00 UTC)),
+            // The anchor game itself: at `after`, so outside the window.
+            game_at("2", "Court 1", datetime!(2026-08-05 09:00 UTC)),
+            // In the window, out of number order to prove start-time ordering.
+            not_played_game_at("5", "Court 1", datetime!(2026-08-05 10:00 UTC)),
+            forfeited_game_at("3", "Court 1", datetime!(2026-08-05 11:00 UTC)),
+            // In the window but playable.
+            game_at("4", "Court 1", datetime!(2026-08-05 11:30 UTC)),
+            // In the window but on another court.
+            forfeited_game_at("6", "Court 2", datetime!(2026-08-05 10:30 UTC)),
+            // At `before`, so outside the window.
+            forfeited_game_at("7", "Court 1", datetime!(2026-08-05 12:00 UTC)),
+            // After the window.
+            not_played_game_at("8", "Court 1", datetime!(2026-08-05 13:00 UTC)),
+        ]);
+        let skipped: Vec<&str> = schedule
+            .skipped_games_on_court_between(
+                "Court 1",
+                datetime!(2026-08-05 09:00 UTC),
+                datetime!(2026-08-05 12:00 UTC),
+            )
+            .into_iter()
+            .map(|game| game.number.as_str())
+            .collect();
+        assert_eq!(skipped, vec!["5", "3"]);
     }
 
     #[test]
@@ -2006,6 +2257,8 @@ mod tests {
             dark_partner: None,
             light_partner: None,
             referee_assignments: None,
+            score: None,
+            not_played: None,
         };
         Schedule {
             event_id,

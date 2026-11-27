@@ -2651,6 +2651,8 @@ pub fn generate_example_rule_sheets(
             light_partner: None,
             referee_assignments: None,
             description: Some(format!("Example: {}", slug.replace('_', " "))),
+            score: None,
+            not_played: None,
         };
         let officials = OfficialNames::default();
 
@@ -3154,6 +3156,8 @@ mod tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         }
     }
 
@@ -3339,6 +3343,8 @@ mod tests {
                 assign("TimeOrScoreHelper", "users/3"),
             ]),
             description: None,
+            score: None,
+            not_played: None,
         };
         let mut cache = HashMap::from([
             ("users/1".to_string(), "Alice".to_string()),

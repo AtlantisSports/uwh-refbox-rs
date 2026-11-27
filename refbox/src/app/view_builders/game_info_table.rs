@@ -1733,6 +1733,8 @@ mod tests {
                     display_name: None,
                 }]),
                 description: None,
+                score: None,
+                not_played: None,
             },
         );
         Schedule {

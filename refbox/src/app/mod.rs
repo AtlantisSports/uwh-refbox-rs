@@ -3297,7 +3297,7 @@ impl RefBoxApp {
                     }
                 };
 
-                let next_game = schedule.next_game_on_court(pool, this_game_start);
+                let next_game = schedule.next_playable_game_on_court(pool, this_game_start);
 
                 let mut tm = self.tm.lock();
                 let next_game_number = if let Some(next_game) = next_game {
@@ -11068,7 +11068,7 @@ fn next_game_from_schedule(
         .or(last_played_start);
 
     match anchor_start {
-        Some(start) => match schedule.next_game_on_court(court, start) {
+        Some(start) => match schedule.next_playable_game_on_court(court, start) {
             Some(game) => NextGameFromSchedule::Game(game.number.clone()),
             None => NextGameFromSchedule::CourtFinished,
         },
@@ -11095,6 +11095,8 @@ mod refresh_next_game_tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         }
     }
 
@@ -13041,6 +13043,8 @@ mod court_schedule_for_tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         }
     }
 
@@ -13177,6 +13181,8 @@ mod rosters_for_scheduled_game_tests {
             light_partner: None,
             referee_assignments: None,
             description: None,
+            score: None,
+            not_played: None,
         }
     }
 

@@ -502,8 +502,6 @@ gi-ref-water-3 = Water Referee 3
 gi-ref-water-referees = Water Referees
 gi-ref-deck-referees = Deck Referees
 gi-unknown = ???
-gi-game-forfeited-skipped = Laro { $game } na-forfeit, nilaktawan
-gi-game-not-played-skipped = Laro { $game } hindi nilaro, nilaktawan
 game-forfeited = NA-FORFEIT
 game-not-played = HINDI NILARO
 

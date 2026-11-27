@@ -500,8 +500,6 @@ gi-ref-water-3 = ผู้ตัดสินในน้ำ 3
 gi-ref-water-referees = ผู้ตัดสินในน้ำ
 gi-ref-deck-referees = ผู้ตัดสินขอบสระ
 gi-unknown = ???
-gi-game-forfeited-skipped = เกม { $game } ชนะผ่าน ข้ามไป
-gi-game-not-played-skipped = เกม { $game } ไม่ได้แข่ง ข้ามไป
 game-forfeited = ชนะผ่าน
 game-not-played = ไม่ได้แข่ง
 

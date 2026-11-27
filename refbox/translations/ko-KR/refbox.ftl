@@ -504,8 +504,6 @@ gi-ref-water-3 = 수중 심판 3
 gi-ref-water-referees = 수중 심판
 gi-ref-deck-referees = 데크 심판
 gi-unknown = ???
-gi-game-forfeited-skipped = 경기 { $game } 기권, 제외됨
-gi-game-not-played-skipped = 경기 { $game } 미진행, 제외됨
 game-forfeited = 기권
 game-not-played = 미진행
 

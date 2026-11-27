@@ -504,8 +504,6 @@ gi-ref-water-3 = Waterscheidsrechter 3
 gi-ref-water-referees = Waterscheidsrechters
 gi-ref-deck-referees = Kantscheidsrechters
 gi-unknown = ???
-gi-game-forfeited-skipped = Wedstrijd { $game } reglementair, overgeslagen
-gi-game-not-played-skipped = Wedstrijd { $game } niet gespeeld, overgeslagen
 game-forfeited = REGLEMENTAIR
 game-not-played = NIET GESPEELD
 

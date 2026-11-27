@@ -2209,4 +2209,529 @@ Translation keys used in the code that never appear on screen as written, with t
 
 # Part 2: Behaviours
 
+**How to read a Part 2 entry.** Each behaviour is one bullet with five parts, separated by ` · `:
+
+1. **ID**: `BEH-<AREA>-NN`.
+2. **Rule**: what the app does, in plain English, with every time stated with its unit. Where a time
+   is a setting, the entry names it by its on-screen label and key (as in Part 1) and gives its
+   default, from `uwh-common/src/config.rs`.
+3. **Modes**: the app modes the rule applies to: 6v6, 3v3, Rugby, Beep Test, or "all". "Modes" means
+   the APP MODE setting (Hockey 6v6, Hockey 3v3, Rugby, Beep Test), not the game source.
+4. **Screens**: the related Part 1 items (`SCR-` IDs), or — when no screen element is involved.
+5. **Source**: `path:line` at commit `208b38bd`, or `UNCONFIRMED: <what could not be checked>`.
+
+The same conventions as Part 1 apply: "fouls tracked", "keypad forced" and "remote source" mean what
+"About this inventory" says, and the `[hardware]` and `UNCONFIRMED` legend is the same. A "Note:" in a
+rule records something odd the code does; it describes the behaviour, it does not change it.
+
+Two terms used throughout:
+- **Playing period**: the first half, second half, overtime first half, overtime second half or
+  sudden death. **Break**: between games, half time, the pre-overtime break, overtime half time or
+  the pre-sudden-death break.
+- **Score-confirmation window**: a short wait the app opens when a game could end, during which the
+  final score can be confirmed or corrected (Score Confirmation, SCR-SCORECONFIRM). Its length is in
+  SCR-SCORECONFIRM-05.
+
+## GAME-FLOW
+
+Scope: the order of periods in a game, the breaks within and between games, what starts and stops
+the game clock, and how the next game is chosen and timed. Beep Test has its own screen and clock and
+is covered under BEEP (`refbox/src/app/mod.rs:4556`, `refbox/src/app/mod.rs:4725`).
+
+- **BEH-GAME-FLOW-01** · A game is played in this order: first half, half time, second half. Only
+  when the score is level and the game allows it (see OVERTIME) does it go on to the pre-overtime
+  break, overtime first half, overtime half time, overtime second half, the pre-sudden-death break and
+  sudden death. Outside a game the period is "between games". When the game is set to one period (1
+  PERIOD `one-period`), the game is the first half alone: there is no half time and no second half ·
+  6v6 / 3v3 / Rugby · SCR-BANNER-01, SCR-LENGTHEDIT-01 · `uwh-common/src/game_snapshot.rs:181`,
+  `refbox/src/tournament_manager/mod.rs:2742`
+
+- **BEH-GAME-FLOW-02** · Regulation lengths. Each period's clock counts down from its length: a half
+  (or the one period) is HALF LENGTH `half-length-full` (GAME LENGTH `game-length` for one period),
+  default 15:00 (900 s); half time is HALF TIME LENGTH `half-time-length`, default 3:00 (180 s). The
+  default game is two halves. Overtime and sudden-death lengths are under OVERTIME · 6v6 / 3v3 / Rugby
+  · SCR-GAMEOPTS-04, SCR-GAMEOPTS-07, SCR-LENGTHEDIT-01 · defaults `uwh-common/src/config.rs:56`,
+  period lengths `uwh-common/src/game_snapshot.rs:221`
+
+- **BEH-GAME-FLOW-03** · The timing in use can only be replaced between games. During a game the
+  engine refuses new game settings, and APPLY on Game Options with a changed game setting raises the
+  confirmation SCR-CONFIRM-01 instead · 6v6 / 3v3 / Rugby · SCR-GAMEOPTS-20, SCR-CONFIRM-01 ·
+  `refbox/src/tournament_manager/mod.rs:502`
+
+- **BEH-GAME-FLOW-04** · Where a game's timing comes from. MANUAL: the Game Options settings. Remote
+  source: the timing rule the schedule gives that game, taken on when the game is applied between
+  games or when it starts; a game with no timing rule keeps the timing already in use. A timing rule
+  supplies the team timeout count, per half or per game and length, overtime and sudden death on or
+  off, one period or two, all period and break lengths, the minimum break, the Game Block and the
+  sudden-death maximum. When it has no Game Block, the Game Block is the playing time (two halves plus
+  half time, or the one period) plus its minimum break. Three times are never in a timing rule and use
+  the built-in defaults, whatever the settings file says: penalty shot 45 s, nominal break 15:00 (900
+  s), post-game display 2:00 (120 s). The rule's "stop clock in the last 2 minutes" value is shown on
+  the game information table only and does not change the clock · 6v6 / 3v3 / Rugby · SCR-GITABLE-08,
+  SCR-GAMEOPTS-20 · conversion `uwh-common/src/uwhportal/schedule.rs:304`, defaults
+  `uwh-common/src/uwhportal/schedule.rs:341`, Game Block `uwh-common/src/uwhportal/schedule.rs:364`,
+  taken on `refbox/src/tournament_manager/mod.rs:1898`, `refbox/src/tournament_manager/mod.rs:2364`
+
+- **BEH-GAME-FLOW-05** · At launch the app is between games and the break clock counts down the nominal
+  break toward the first game. The nominal break is 15:00 (900 s) by default and has no on-screen
+  setting (settings file only). When the game source is remote and no next game is named yet, the
+  clock is instead parked at 0:00 and nothing starts on its own (see BEH-GAME-FLOW-14) · 6v6 / 3v3 /
+  Rugby · SCR-BANNER-01, SCR-BANNER-03 · `refbox/src/app/mod.rs:4911`,
+  `refbox/src/tournament_manager/mod.rs:276`, default `uwh-common/src/config.rs:66`
+
+- **BEH-GAME-FLOW-06** · When the between-games break reaches 0:00, the next game starts by itself,
+  with no button press: the first half begins with its full length, both teams' used team timeouts go
+  back to 0, and the previous game's score, penalties, warnings and fouls are cleared if they were
+  still showing. Exception: when no next game can be named (BEH-GAME-FLOW-14) the clock holds at 0:00
+  and no game starts · 6v6 / 3v3 / Rugby · SCR-BANNER-01 · `refbox/src/tournament_manager/mod.rs:2499`,
+  `refbox/src/tournament_manager/mod.rs:2339`
+
+- **BEH-GAME-FLOW-07** · START NOW `start-now` during any break ends the break and starts the following
+  playing period at once with its full length: between games the next game's first half, half time
+  the second half, the pre-overtime break the overtime first half, overtime half time the overtime
+  second half, the pre-sudden-death break sudden death. Starting the second half this way also resets
+  per-half team timeouts (BEH-TIMEOUT-01). It is refused, and nothing happens (no buzzer), while any
+  timeout is running, during a playing period, or between games when no next game can be named ·
+  6v6 / 3v3 / Rugby · SCR-MAIN-01 · `refbox/src/tournament_manager/mod.rs:3214`,
+  `refbox/src/app/mod.rs:5205`
+
+- **BEH-GAME-FLOW-08** · The first half's clock reaching 0:00 starts half time, and half time reaching
+  0:00 starts the second half, each by itself with the new period's full length. (A Rugby penalty shot
+  can hold a half at 0:00: BEH-TIMEOUT-12.) · 6v6 / 3v3 / Rugby · SCR-BANNER-01 ·
+  `refbox/src/tournament_manager/mod.rs:2532`, `refbox/src/tournament_manager/mod.rs:2542`,
+  `refbox/src/tournament_manager/mod.rs:2764`
+
+- **BEH-GAME-FLOW-09** · End of the second half. When its clock reaches 0:00 the score-confirmation
+  window always opens first, whatever the score, including a level score that will go to overtime.
+  With CONFIRM SCORE AT GAME END `confirm-score-at-game-end` on (default on) the Score Confirmation
+  screen shows; with it off the window closes at once. When the window closes: scores unequal, the
+  game ends; level with overtime allowed, the pre-overtime break starts; level with overtime off and
+  sudden death allowed, the pre-sudden-death break starts; level with neither, the game ends as a
+  draw. The break that follows is shortened by the time the window was open · 6v6 / 3v3 / Rugby ·
+  SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-05, SCR-APPOPTS-02 · window opened
+  `refbox/src/tournament_manager/mod.rs:2706`, `refbox/src/tournament_manager/mod.rs:2441`, outcome
+  `refbox/src/tournament_manager/mod.rs:3493`, shortening `refbox/src/tournament_manager/mod.rs:3547`,
+  app `refbox/src/app/mod.rs:7722`, default `refbox/src/config.rs:423`
+
+- **BEH-GAME-FLOW-10** · End of a one-period game. When the one period's clock reaches 0:00 the outcome
+  is decided at once, with no score-confirmation window: scores unequal, the game ends; level with
+  overtime allowed, the pre-overtime break starts; level with overtime off and sudden death allowed,
+  the pre-sudden-death break starts; level with neither, the game ends as a draw. Note: the window
+  only opens at the end of a second half, an overtime second half or a sudden death with a maximum
+  time, so a one-period game never gets the confirmation a two-half game gets · 6v6 / 3v3 / Rugby ·
+  SCR-LENGTHEDIT-01 · `refbox/src/tournament_manager/mod.rs:2743`, window periods
+  `refbox/src/tournament_manager/mod.rs:2441`
+
+- **BEH-GAME-FLOW-11** · What ending a game does. The game's result is recorded (score, penalties,
+  and fouls naming both a team and a player; sending it is under PORTAL), the period becomes between
+  games, and the between-games break starts counting down from the moment play ended (the 0:00 of the
+  last period, or the opening of the score-confirmation window). Only the routes in BEH-GAME-FLOW-09,
+  -10 and OVERTIME end a game; RESTART and END CURRENT GAME abandon it and record nothing
+  (BEH-GAME-FLOW-21, -22) · 6v6 / 3v3 / Rugby · — · `refbox/src/tournament_manager/mod.rs:2234`, from
+  the window `refbox/src/tournament_manager/mod.rs:3566`
+
+- **BEH-GAME-FLOW-12** · Length of the break between games. The break counts down to the next game's
+  scheduled start, but is never shorter than MINIMUM BRK BTWN GAMES `minimum-brk-btwn-games` (default
+  4:00, 240 s), so a game that ran long gets a shorter break and one that ran short a longer one. The
+  scheduled start is: with a remote source and a known next game, that game's start time on the
+  schedule; otherwise (MANUAL, or the next game not yet known) one GAME BLOCK `game-block-full`
+  (default 48:00, 2880 s) after the scheduled start of the game just played, where the first game of a
+  session counts from when it actually started. With neither, it is the nominal break (15:00) from
+  now · 6v6 / 3v3 / Rugby · SCR-GAMEOPTS-09, SCR-GAMEOPTS-12 ·
+  `refbox/src/tournament_manager/mod.rs:1794`, slot `refbox/src/tournament_manager/mod.rs:2351`,
+  `refbox/src/tournament_manager/mod.rs:2383`, defaults `uwh-common/src/config.rs:67`
+
+- **BEH-GAME-FLOW-13** · The finished game's score, penalties, warnings and fouls stay on screen for
+  the first 2:00 (120 s, the post-game time: no on-screen setting, settings file only) of the
+  between-games break, then clear while the break carries on. When the break is shorter than that,
+  they stay until the next game starts; starting a game always clears them. They clear only while the
+  break counts down, so on a finished court (BEH-GAME-FLOW-14) the final score stays · 6v6 / 3v3 /
+  Rugby · SCR-MAIN-10 · `refbox/src/tournament_manager/mod.rs:1842`,
+  `refbox/src/tournament_manager/mod.rs:2467`, `refbox/src/tournament_manager/mod.rs:2340`, default
+  `uwh-common/src/config.rs:65`
+
+- **BEH-GAME-FLOW-14** · Finished court. With a remote source, when the schedule has no further game on
+  the selected court after the one in play, that game is still played out in full. When it ends the
+  clock stops at 0:00 instead of starting a break: the banner reads END and "--:--", START NOW is
+  greyed, and no game starts on its own. Picking a game in Settings or a REFRESH that names one brings
+  the court back to a counting break · 6v6 / 3v3 / Rugby · SCR-BANNER-01, SCR-BANNER-03, SCR-MAIN-01,
+  SCR-GAMEINFO-04 · lookup `refbox/src/app/mod.rs:3235`, `refbox/src/tournament_manager/mod.rs:862`,
+  `refbox/src/tournament_manager/mod.rs:2292`, `refbox/src/tournament_manager/mod.rs:2500`, revive
+  `refbox/src/tournament_manager/mod.rs:825`
+
+- **BEH-GAME-FLOW-15** · Which game is next. Remote source: at kickoff the app looks up the earliest
+  game on the selected court that starts after the game just started, and takes its number, timing
+  rule and start time; a game picked in Settings replaces it. MANUAL: the game number plus the court
+  count chosen on the Game Number page (1 to 4 courts), so a court that runs games 1, 3, 5 uses 2
+  courts; the first game of a session is game 1, and a number that is not a whole number (for example
+  "G27") is followed by game 1. A number typed on the Game Number page is used exactly · 6v6 / 3v3 /
+  Rugby · SCR-GAMENUMBER-01, SCR-GAMEOPTS-19, SCR-GITABLE-11 · `refbox/src/app/mod.rs:3219`,
+  `uwh-common/src/uwhportal/schedule.rs:593`, `refbox/src/tournament_manager/mod.rs:616`,
+  `refbox/src/tournament_manager/mod.rs:676`
+
+- **BEH-GAME-FLOW-16** · Hockey has no start or stop button. The game clock runs by itself and stops
+  only while TIME EDIT is open (BEH-GAME-FLOW-18), under a team timeout, referee timeout or penalty
+  shot (TIMEOUT), while the score-confirmation window is open, or when parked at 0:00 on a finished
+  court · 6v6 / 3v3 · SCR-BANNER-07 · only start/stop control
+  `refbox/src/app/view_builders/shared_elements.rs:987`, `refbox/src/tournament_manager/mod.rs:1163`,
+  `refbox/src/tournament_manager/mod.rs:3471`
+
+- **BEH-GAME-FLOW-17** · In Rugby the play/pause button on the banner starts and stops the game clock
+  in any period, breaks included (it does not respond on the locked screens). While a team timeout, referee timeout or penalty shot is running it
+  starts and stops that timeout's clock instead; for a Rugby penalty shot it starts and stops the shot
+  clock and the game clock together · Rugby · SCR-BANNER-09 ·
+  `refbox/src/app/view_builders/shared_elements.rs:987`, `refbox/src/app/mod.rs:8482`,
+  `refbox/src/tournament_manager/mod.rs:3023`, `refbox/src/tournament_manager/mod.rs:3075`
+
+- **BEH-GAME-FLOW-18** · TIME EDIT. Opening it stops whatever clock is running. APPLY sets the game
+  clock, and the timeout clock when a timeout is running, to the edited times. APPLY and CANCEL
+  restart the clock if it was running when the page opened; leaving the page any other way does the
+  same, except while a score-confirmation window is pending. Between games, a break time set this way
+  stands until the next game's start actually moves (BEH-GAME-FLOW-19) · 6v6 / 3v3 / Rugby ·
+  SCR-BANNER-07, SCR-TIMEEDIT-01, SCR-TIMEEDIT-02, SCR-TIMEEDIT-05 · `refbox/src/app/mod.rs:5101`,
+  `refbox/src/app/mod.rs:5152`, other routes `refbox/src/app/mod.rs:4977`,
+  `refbox/src/app/mod.rs:1159`, `refbox/src/tournament_manager/mod.rs:3289`
+
+- **BEH-GAME-FLOW-19** · A changed start time between games. When the schedule is fetched again (at
+  the end of each game, or by REFRESH) and the next game's start has moved while the break counts
+  down, the break is re-timed to the new start, never shorter than the minimum break. An unchanged
+  start leaves the clock alone, including a TIME EDIT. When the move arrives with the break clock
+  stopped or a timeout running, it is remembered and applied at the first fetch after the clock runs
+  again · 6v6 / 3v3 / Rugby · SCR-GAMEINFO-04 · `refbox/src/tournament_manager/mod.rs:747`
+
+- **BEH-GAME-FLOW-20** · A game applied while a timeout is running between games (a Settings pick, a
+  REFRESH that revives a finished court, or the link restored at launch) shows as the next game at
+  once and takes on its timing, but its break does not start until the timeout ends; it then counts
+  down to the game's start, never shorter than the minimum break · 6v6 / 3v3 / Rugby · SCR-RIBBON-07,
+  SCR-GAMEINFO-04 · `refbox/src/tournament_manager/mod.rs:1885`,
+  `refbox/src/tournament_manager/mod.rs:1902`, `refbox/src/tournament_manager/mod.rs:1360`
+
+- **BEH-GAME-FLOW-21** · RESTART `restart` (Game Information, remote source only) abandons the game in
+  play: its score, penalties, fouls, warnings and used team timeouts are cleared, no result is
+  recorded or sent, and the app goes back to the break before the same game, counting down to its
+  scheduled start (never shorter than the minimum break). It does nothing when the game has already
+  ended or the source is no longer remote · 6v6 / 3v3 / Rugby · SCR-GAMEINFO-06, SCR-CONFIRM-13 ·
+  `refbox/src/app/mod.rs:2035`, `refbox/src/tournament_manager/mod.rs:963`
+
+- **BEH-GAME-FLOW-22** · END CURRENT GAME AND APPLY CHANGES (or CHANGE) abandons the game in play: the
+  score, penalties, warnings, fouls and used team timeouts are cleared, no result is recorded, and the
+  app goes back to between games with the new settings. The break that follows: MANUAL, the minimum
+  break (counting down if the clock was running, otherwise held); remote source, a countdown to the
+  chosen game's start, never shorter than the minimum break; on a switch to MANUAL (SCR-CONFIRM-07),
+  the nominal break (15:00) counting down, with the game number reset so the next game is game 1 ·
+  6v6 / 3v3 / Rugby · SCR-CONFIRM-01, SCR-CONFIRM-02, SCR-CONFIRM-07 · `refbox/src/app/mod.rs:3956`,
+  `refbox/src/app/mod.rs:4242`, `refbox/src/tournament_manager/mod.rs:894`,
+  `refbox/src/tournament_manager/mod.rs:540`
+
+- **BEH-GAME-FLOW-23** · KEEP CURRENT GAME AND APPLY CHANGE on a switch to MANUAL (SCR-CONFIRM-07)
+  lets the game in play carry on. The schedule's next game is forgotten, so when this game ends the
+  break is the nominal break (15:00), never shorter than the minimum break; the next game number
+  follows BEH-GAME-FLOW-15's manual rule, so after a game such as "G27" the next game is game 1 · 6v6 /
+  3v3 / Rugby · SCR-CONFIRM-07 · `refbox/src/app/mod.rs:4291`,
+  `refbox/src/tournament_manager/mod.rs:522`, `refbox/src/tournament_manager/mod.rs:654`
+
+- **BEH-GAME-FLOW-24** · How DELAY is worked out. During a game: the projected start of the next game
+  (now, plus the play still to come, plus the minimum break) less its scheduled start
+  (BEH-GAME-FLOW-12). Between games: the end of the break clock less the scheduled start. Overtime is
+  counted only once the pre-overtime break has begun, and sudden death adds nothing. With no next
+  start known (the last game on a court), it is how late the game in play is running against its own
+  scheduled start, and nothing once it has ended. It is 0 before the first game. Whole seconds; the
+  banner hides anything under 1 minute · 6v6 / 3v3 / Rugby · SCR-BANNER-05 ·
+  `refbox/src/tournament_manager/mod.rs:3750`, play to come `refbox/src/tournament_manager/mod.rs:3689`
+
+- **BEH-GAME-FLOW-25** · Catching up after a sleep. When the computer loses more than 5 minutes (300 s)
+  of clock time (it slept, or its clock was corrected) while the game clock is running, with no
+  timeout and no score-confirmation window open, the app moves to where the schedule says it should
+  be now: into the break before the right game, into the right game's regulation period with the time
+  left, or to a parked court when past the last game. Games passed over are not played and record no
+  result. It does nothing during overtime, sudden death or their breaks, or while the clock is held.
+  In MANUAL the lost time is taken off the running clock instead, and a between-games break that would
+  run out is parked at 0:00 rather than starting a game · 6v6 / 3v3 / Rugby · — ·
+  `refbox/src/tournament_manager/mod.rs:2048`, threshold `refbox/src/tournament_manager/time_jump.rs:20`,
+  periods `refbox/src/tournament_manager/placement.rs:69`, manual
+  `refbox/src/tournament_manager/mod.rs:2188`, called each tick `refbox/src/app/mod.rs:12215`
+
+## TIMEOUT
+
+Scope: team timeouts, referee timeouts and penalty shots: when each can be called, how long it lasts,
+how it ends, and switching one into another. The sounds they make are under SOUND.
+
+- **BEH-TIMEOUT-01** · Team timeout allowance. Each team may take TEAM TIMEOUTS `team-timeouts-label`
+  team timeouts (default 1) per half or per game (TIMEOUTS COUNTED PER `timeouts-counted-per`, default
+  per half). On screen the count can only be set to 0 or 1; a schedule's timing rule can give more.
+  Used counts go back to 0 at every kickoff, and also when the second half starts if they are counted
+  per half (by the clock or by START NOW). In a one-period game there is no second half, so the
+  allowance is for the game · 6v6 / 3v3 / Rugby · SCR-TEAMTIMEOUTS-01, SCR-TEAMTIMEOUTS-02,
+  SCR-GAMEOPTS-10, SCR-GITABLE-04 · defaults `uwh-common/src/config.rs:52`,
+  `refbox/src/tournament_manager/mod.rs:2376`, `refbox/src/tournament_manager/mod.rs:2545`,
+  `refbox/src/tournament_manager/mod.rs:3242`
+
+- **BEH-TIMEOUT-02** · A team timeout can be called only in the first or second half (never in
+  overtime, sudden death or a break), only while that team has timeouts left, and only when no
+  timeout is running (during the other team's timeout see BEH-TIMEOUT-07) · 6v6 / 3v3 / Rugby ·
+  SCR-RIBBON-01 · `refbox/src/tournament_manager/mod.rs:1005`,
+  `refbox/src/app/view_builders/shared_elements.rs:250`
+
+- **BEH-TIMEOUT-03** · Calling a team timeout stops the game clock and starts the timeout clock counting
+  down from TEAM TIMEOUT LENGTH `timeout-length` (default 1:00, 60 s; on screen 0:30, 1:00 or 1:30).
+  The team's used count goes up by one at once. When the game clock was already stopped (TIME EDIT
+  open, or Rugby paused), the timeout waits at its full length, still counted, and starts when the
+  clock is next started · 6v6 / 3v3 / Rugby · SCR-RIBBON-01, SCR-TEAMTIMEOUTS-03, SCR-BANNER-04 ·
+  `refbox/src/tournament_manager/mod.rs:1160`, `refbox/src/tournament_manager/mod.rs:3034`, default
+  `uwh-common/src/config.rs:59`
+
+- **BEH-TIMEOUT-04** · When a team timeout's clock reaches 0:00 it ends by itself and the game clock
+  carries on from where it stopped; no operator action is needed · 6v6 / 3v3 / Rugby · SCR-BANNER-04 ·
+  `refbox/src/tournament_manager/mod.rs:2633`
+
+- **BEH-TIMEOUT-05** · END TIMEOUT ends a team timeout early, from 15 seconds after it started: the game
+  clock carries on and the timeout stays used. A timeout that never started counting (BEH-TIMEOUT-03)
+  is simply removed and the game clock stays stopped · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-MAIN-04
+  · `refbox/src/tournament_manager/mod.rs:1381`, `refbox/src/app/mod.rs:7863`
+
+- **BEH-TIMEOUT-06** · CANCEL TIMEOUT, offered for the first 15 seconds of a team timeout, undoes it:
+  the game clock carries on and the team gets the timeout back. The 15 seconds are counted from the
+  timeout's full length, so the button follows the timeout clock as shown. A tap that arrives after
+  the timeout has gone does nothing · 6v6 / 3v3 / Rugby · SCR-RIBBON-03, SCR-MAIN-04 ·
+  `refbox/src/tournament_manager/mod.rs:1458`, `refbox/src/app/mod.rs:7918`, window
+  `refbox/src/app/view_builders/shared_elements.rs:185`
+
+- **BEH-TIMEOUT-07** · During the first 15 seconds of a team timeout, the other team's button reads
+  SWITCH TO and moves the timeout to that team: the other team is charged one timeout and the first
+  team gets its one back; the timeout clock carries on. Offered only when the other team has timeouts
+  left; after the 15 seconds the other team's button is greyed · 6v6 / 3v3 / Rugby · SCR-RIBBON-05 ·
+  `refbox/src/tournament_manager/mod.rs:1091`, `refbox/src/tournament_manager/mod.rs:1229`
+
+- **BEH-TIMEOUT-08** · Giving a used team timeout back: holding a team's greyed timeout button for 3
+  seconds lowers its used count by one, so it can call a timeout again. Offered only in the first or
+  second half, with no timeout running, when the team has used all its allowed timeouts (at least
+  one). It changes nothing else; if the game has moved on during the hold, nothing is given back ·
+  6v6 / 3v3 / Rugby · SCR-RIBBON-02 · `refbox/src/tournament_manager/mod.rs:1247`, hold
+  `refbox/src/app/mod.rs:95`, `refbox/src/app/mod.rs:8620`
+
+- **BEH-TIMEOUT-09** · Referee timeout. It can be started whenever no timeout is running, in any period
+  including every break and between games, but not during a team timeout. It stops the running clock
+  (during a break, the break clock, so the next period does not start) and counts up from 0:00 with no
+  limit: it ends only when the operator ends it (CANCEL REF TIMEOUT), and the stopped clock then
+  carries on. Started with the clock already stopped, it waits at 0:00 and starts counting when the
+  clock is started · 6v6 / 3v3 / Rugby · SCR-RIBBON-06, SCR-RIBBON-07 ·
+  `refbox/src/tournament_manager/mod.rs:1032`, `refbox/src/tournament_manager/mod.rs:1179`,
+  `refbox/src/tournament_manager/mod.rs:1397`
+
+- **BEH-TIMEOUT-10** · Hockey penalty shot. It can be started in a playing period only (first or second
+  half, an overtime half, sudden death), when no timeout is running. It works like a referee timeout:
+  the game clock stops and the penalty-shot clock counts up from 0:00 with no limit until the operator
+  ends it (CANCEL PEN SHOT), and the game clock then carries on · 6v6 / 3v3 · SCR-RIBBON-09,
+  SCR-RIBBON-10 · `refbox/src/tournament_manager/mod.rs:1043`,
+  `refbox/src/tournament_manager/mod.rs:1196`, `refbox/src/app/mod.rs:7853`
+
+- **BEH-TIMEOUT-11** · Rugby penalty shot. Same periods as BEH-TIMEOUT-10, but the game clock keeps
+  running and the shot clock counts down from the penalty-shot length, 45 s by default (no on-screen
+  setting; settings file only, and always 45 s for a schedule's game, BEH-GAME-FLOW-04). The shot ends
+  by itself at 0:00, or earlier with CANCEL PEN SHOT. Started while the game clock is stopped, it
+  waits at its full length and starts with the game clock · Rugby · SCR-RIBBON-09, SCR-RIBBON-10,
+  SCR-BANNER-09 · `refbox/src/tournament_manager/mod.rs:1213`, `refbox/src/app/mod.rs:7851`, expiry
+  `refbox/src/tournament_manager/mod.rs:2655`, default `uwh-common/src/config.rs:60`
+
+- **BEH-TIMEOUT-12** · A Rugby penalty shot over the end of a period. When the game clock reaches 0:00
+  while a shot is running, the period is held at 0:00 until the shot ends, and then ends as usual,
+  timed from the shot's end. At the end of a second half or overtime second half: when the shot runs
+  out by itself, the score-confirmation window opens whatever the score (as in BEH-GAME-FLOW-09); when
+  the operator ends it early, the window opens only if the game is over (scores unequal, or nothing
+  left to play), and otherwise the next break starts at once. In a sudden death with a maximum time
+  the window opens either way. Note: the two ways of ending the shot treat a level second half
+  differently · Rugby · SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
+  `refbox/src/tournament_manager/mod.rs:2535`, `refbox/src/tournament_manager/mod.rs:2809`, natural end
+  `refbox/src/tournament_manager/mod.rs:2390`, `refbox/src/tournament_manager/mod.rs:3401`, early end
+  `refbox/src/tournament_manager/mod.rs:1319`
+
+- **BEH-TIMEOUT-13** · Switching a referee timeout to a penalty shot (SWITCH TO PEN SHOT), offered only
+  in a playing period: the timeout becomes a penalty shot that keeps the referee timeout's running
+  count, and the game clock stays stopped · 6v6 / 3v3 · SCR-RIBBON-11 ·
+  `refbox/src/tournament_manager/mod.rs:1119`, `refbox/src/tournament_manager/mod.rs:1287`
+
+- **BEH-TIMEOUT-14** · Rugby: switching a referee timeout to a penalty shot (SWITCH TO PEN SHOT),
+  offered only in a playing period, starts a shot clock counting down from the full penalty-shot length
+  (45 s), but the game clock stays stopped, unlike a shot started directly (BEH-TIMEOUT-11). Note: when
+  such a shot ends (by itself or by CANCEL PEN SHOT), the game clock restarts from the full length of
+  the current period, not from where it stopped · Rugby · SCR-RIBBON-11 ·
+  `refbox/src/tournament_manager/mod.rs:1140`, `refbox/src/tournament_manager/mod.rs:1296`, restart
+  `refbox/src/tournament_manager/mod.rs:2903`
+
+- **BEH-TIMEOUT-15** · Switching a penalty shot to a referee timeout (SWITCH TO REF): the shot becomes a
+  referee timeout that keeps the shot's running count, and the game clock stays stopped · 6v6 / 3v3 ·
+  SCR-RIBBON-08 · `refbox/src/tournament_manager/mod.rs:1108`,
+  `refbox/src/tournament_manager/mod.rs:1273`
+
+- **BEH-TIMEOUT-16** · Rugby: switching a penalty shot to a referee timeout (SWITCH TO REF) starts a
+  referee timeout counting up from 0:00, and the game clock, which the shot left running, keeps
+  running under it, unlike a referee timeout started directly (BEH-TIMEOUT-09) · Rugby · SCR-RIBBON-08
+  · `refbox/src/tournament_manager/mod.rs:1273`
+
+- **BEH-TIMEOUT-17** · Ending a timeout that ends the game. Ending any timeout first checks whether doing
+  so ends the game; if it does, the score-confirmation window opens and the Score Confirmation screen
+  shows, whatever CONFIRM SCORE AT GAME END is set to. The cases found: a Rugby penalty shot holding a
+  second half, an overtime second half or a timed sudden death at 0:00 (BEH-TIMEOUT-12), and a game
+  clock left running under a referee timeout (BEH-TIMEOUT-16) that has passed 0:00. A team timeout,
+  referee timeout or Hockey penalty shot otherwise stops the game clock, so ending it cannot end the
+  game · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
+  `refbox/src/tournament_manager/mod.rs:1316`, `refbox/src/app/mod.rs:7866`,
+  `refbox/src/app/mod.rs:7907`, `refbox/src/tournament_manager/mod.rs:3193`
+
+## PENALTY
+
+Scope: penalties (timed and total dismissal): starting, running, serving and editing them across
+periods.
+
+_To be written._
+
+## OVERTIME
+
+Scope: overtime and sudden death: when each is entered, their lengths, how sudden death ends, and the
+Sudden Death page.
+
+- **BEH-OVERTIME-01** · Settings and defaults: OVERTIME ALLOWED `overtime-allowed` (default YES);
+  SUDDEN DEATH ALLOWED `sudden-death-allowed` (default YES, with no maximum time); PRE OT BREAK LENGTH
+  `pre-ot-break-length` 3:00 (180 s); OT HALF LENGTH `ot-half-length` 5:00 (300 s); OT HALF TIME
+  LENGTH `ot-half-time-length` 3:00 (180 s); PRE SD BREAK LENGTH `pre-sd-break-length` 1:00 (60 s).
+  With a remote source they come from the game's timing rule (BEH-GAME-FLOW-04) · 6v6 / 3v3 / Rugby ·
+  SCR-GAMEOPTS-02, SCR-GAMEOPTS-03, SCR-GAMEOPTS-05, SCR-GAMEOPTS-06, SCR-GAMEOPTS-08,
+  SCR-GAMEOPTS-11, SCR-GITABLE-05 · `uwh-common/src/config.rs:54`, `uwh-common/src/config.rs:61`,
+  lengths `uwh-common/src/game_snapshot.rs:221`
+
+- **BEH-OVERTIME-02** · Overtime is played only when the score is level at the end of regulation (the
+  second half, after the score-confirmation window; or the one period) and overtime is allowed. It
+  runs: pre-overtime break, overtime first half, overtime half time, overtime second half, each period
+  following the last by itself at 0:00, and each break cut short by START NOW. The overtime first half
+  always goes on to overtime half time, whatever the score · 6v6 / 3v3 / Rugby · SCR-BANNER-01,
+  SCR-MAIN-01 · `refbox/src/tournament_manager/mod.rs:3496`, `refbox/src/tournament_manager/mod.rs:2748`,
+  `refbox/src/tournament_manager/mod.rs:2561`, `refbox/src/tournament_manager/mod.rs:2791`,
+  `refbox/src/tournament_manager/mod.rs:3248`
+
+- **BEH-OVERTIME-03** · End of the overtime second half. When its clock reaches 0:00 the
+  score-confirmation window opens whatever the score (as in BEH-GAME-FLOW-09). When it closes: scores
+  unequal, the game ends; level with sudden death allowed, the pre-sudden-death break starts (shortened
+  by the time the window was open); level without it, the game ends as a draw · 6v6 / 3v3 / Rugby ·
+  SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-05 · `refbox/src/tournament_manager/mod.rs:2443`,
+  `refbox/src/tournament_manager/mod.rs:3504`
+
+- **BEH-OVERTIME-04** · Sudden death is played when the score is level at the end of regulation with
+  overtime off and sudden death allowed, or level at the end of overtime with sudden death allowed. The
+  pre-sudden-death break comes first; it ends by itself at 0:00 or with START NOW ·
+  6v6 / 3v3 / Rugby · SCR-BANNER-01, SCR-MAIN-01 · `refbox/src/tournament_manager/mod.rs:3498`,
+  `refbox/src/tournament_manager/mod.rs:3507`, `refbox/src/tournament_manager/mod.rs:2761`,
+  `refbox/src/tournament_manager/mod.rs:2591`
+
+- **BEH-OVERTIME-05** · The sudden-death clock. With no MAXIMUM TIME `maximum-time` it counts up from
+  0:00 and never runs out. With a maximum it counts down from it. A stored maximum of 0:00 (possible
+  from a schedule; the Sudden Death page refuses it) is played as no maximum · 6v6 / 3v3 / Rugby ·
+  SCR-SUDDENDEATH-02, SCR-SUDDENDEATH-03, SCR-BANNER-03 · `uwh-common/src/game_snapshot.rs:213`,
+  `uwh-common/src/config.rs:228`, `refbox/src/tournament_manager/mod.rs:2960`
+
+- **BEH-OVERTIME-06** · A goal ends sudden death. The first goal recorded (SCORE BLACK or SCORE WHITE,
+  or the scorer page when TRACK CAP NUMBER is on) opens the score-confirmation window and the Score
+  Confirmation screen at once, whatever CONFIRM SCORE AT GAME END is set to, even with the clock
+  stopped; a referee timeout or penalty shot that is running ends. A repeat goal tap while the window
+  is open is ignored · 6v6 / 3v3 / Rugby · SCR-MAIN-11, SCR-ADDSCORE-04, SCR-SCORECONFIRM-02 ·
+  `refbox/src/tournament_manager/mod.rs:393`, `refbox/src/tournament_manager/mod.rs:3428`,
+  `refbox/src/app/mod.rs:5255`, `refbox/src/app/mod.rs:5867`
+
+- **BEH-OVERTIME-07** · A score edit in sudden death. APPLY on Score Edit that leaves the scores unequal
+  ends sudden death the same way as a goal (BEH-OVERTIME-06). An edit that leaves them level is saved
+  and play goes on · 6v6 / 3v3 / Rugby · SCR-SCOREEDIT-05 · `refbox/src/tournament_manager/mod.rs:430`,
+  `refbox/src/app/mod.rs:5315`
+
+- **BEH-OVERTIME-08** · Closing the sudden-death window. It closes with YES, with DONE on the final-score
+  page, or by itself after half the MINIMUM BRK BTWN GAMES (default 2:00, 120 s). Scores unequal: the
+  game ends. Scores put back level (the goal disallowed with NO and DONE): sudden death carries on from
+  the time it showed when the goal was scored, and the disallowed scorer is cleared; except that a
+  sudden death whose maximum had already run out ends level · 6v6 / 3v3 / Rugby ·
+  SCR-SCORECONFIRM-03, SCR-SCORECONFIRM-04, SCR-SCORECONFIRM-05, SCR-SCOREEDIT-06 ·
+  `refbox/src/tournament_manager/mod.rs:3513`, `refbox/src/tournament_manager/mod.rs:66`, length
+  `refbox/src/tournament_manager/mod.rs:3384`
+
+- **BEH-OVERTIME-09** · A sudden death with a maximum time that reaches 0:00 with no goal opens the
+  score-confirmation window (the Score Confirmation screen shows when CONFIRM SCORE AT GAME END is on).
+  When it closes with the score still level the game ends as a draw; if the score is corrected to
+  unequal, the game ends with that result · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02 ·
+  `refbox/src/tournament_manager/mod.rs:2444`, `refbox/src/tournament_manager/mod.rs:3448`, backstop
+  `refbox/src/tournament_manager/mod.rs:2603`
+
+- **BEH-OVERTIME-10** · The sudden-death clock while the window is open: with a maximum, it keeps
+  showing the time that was left; without one, it shows 0:00 until play resumes or the game ends ·
+  6v6 / 3v3 / Rugby · SCR-BANNER-03 · `refbox/src/tournament_manager/mod.rs:3462`
+
+- **BEH-OVERTIME-11** · The Sudden Death page's choices are written to Game Options and saved by its
+  APPLY, so they take effect between games only (BEH-GAME-FLOW-03). MAXIMUM TIME SET with 0:00 is
+  refused while sudden death is YES; the time editor opens at 5:00 when no maximum is stored · 6v6 /
+  3v3 / Rugby · SCR-SUDDENDEATH-01, SCR-SUDDENDEATH-03, SCR-SUDDENDEATH-05 ·
+  `refbox/src/app/view_builders/sudden_death_edit.rs:19`,
+  `refbox/src/app/view_builders/sudden_death_edit.rs:56`,
+  `refbox/src/app/view_builders/sudden_death_edit.rs:71`
+
+- **BEH-OVERTIME-12** · Overtime and sudden death are left out of the Game Block check: GAME BLOCK is
+  red only when it is shorter than the regulation playing time plus the minimum break, and yellow when
+  the spare time is no more than the team-timeout time both teams could take. Overtime, sudden death
+  and their breaks are not counted · 6v6 / 3v3 / Rugby · SCR-GAMEOPTS-12, SCR-LENGTHEDIT-04 ·
+  `uwh-common/src/config.rs:201`, `uwh-common/src/config.rs:210`, `uwh-common/src/config.rs:215`
+
+## SCORE
+
+Scope: recording goals and scorers, editing the score, and the score-confirmation window.
+
+_To be written._
+
+## WARN-FOUL
+
+Scope: warnings and fouls: recording, editing and when they are tracked.
+
+_To be written._
+
+## PORTAL
+
+Scope: linking to the Portal or a custom site, fetching events, schedules and rosters, and sending
+results.
+
+_To be written._
+
+## SOUND
+
+Scope: automatic and manual buzzers, whistles and countdown beeps, and the sound settings.
+
+_To be written._
+
+## REMOTE
+
+Scope: the wireless referee remotes: pairing them and what their buttons do. `[hardware]`
+
+_To be written._
+
+## PANEL
+
+Scope: what the LED panel and the display outputs show. `[hardware]`
+
+_To be written._
+
+## UPDATE
+
+Scope: checking for and installing app updates.
+
+_To be written._
+
+## MODE
+
+Scope: the APP MODE setting (Hockey 6v6, Hockey 3v3, Rugby, Beep Test) and what changing it does.
+
+_To be written._
+
+## BEEP
+
+Scope: the Beep Test: its levels, timing and sounds.
+
+_To be written._
+
+## LANGUAGE
+
+Scope: choosing the app's language and how translated text is shown.
+
 _To be written._

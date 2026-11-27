@@ -502,6 +502,10 @@ gi-ref-water-3 = Pengadil Air 3
 gi-ref-water-referees = Pengadil Air
 gi-ref-deck-referees = Pengadil Tepi Kolam
 gi-unknown = ???
+gi-game-forfeited-skipped = Perlawanan { $game } menang WO, dilangkau
+gi-game-not-played-skipped = Perlawanan { $game } tidak dimainkan, dilangkau
+game-forfeited = WO
+game-not-played = TIDAK DIMAINKAN
 
 shut-down = MATIKAN
 restart-pi = MULA SEMULA PI

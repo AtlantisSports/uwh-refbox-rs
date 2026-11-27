@@ -3318,19 +3318,357 @@ being retried and expired; items that also run in Beep Test say so in their mode
 
 Scope: automatic and manual buzzers, whistles and countdown beeps, and the sound settings.
 
-_To be written._
+The sound settings and their buttons are SCR-SOUNDOPTS-01 to -13, SCR-BUZZER-01 to -04 and, in Beep
+Test, SCR-BEEPSOUND and SCR-BEEPBUZZER; the items below give the rules behind them. "Above-water
+speaker" and "underwater speaker" are the left and right channels of the computer's one stereo sound
+output (`refbox/src/sound_controller/mod.rs:718`). Every rule here was read from the code; none was
+heard on a running app.
+
+- **BEH-SOUND-01** · Sound settings and their defaults: SOUND ENABLED `sound-enabled` YES, WHISTLE
+  ENABLED `whistle-enabled` YES, BUZZER SOUND `buzzer-sound` BUZZ, ABOVE WATER VOLUME
+  `above-water-volume` MAX, UNDERWATER VOLUME `underwater-volume` MAX, WHISTLE VOLUME `whistle-volume`
+  MEDIUM, AUTO SOUND START PLAY `auto-sound-start-play` YES, AUTO SOUND STOP PLAY
+  `auto-sound-stop-play` YES, ALARM BUTTON `alarm-button` NO, no remotes; AUDIBLE COUNTDOWN
+  `audible-countdown-for-last-10-seconds` (on the Countdown page) NO. The volume steps are 12, 8 and 4
+  dB below MAX for LOW, MEDIUM and HIGH; OFF is silent. Changes take effect on APPLY, for the next
+  sound that starts · all · SCR-SOUNDOPTS-01 to -13, SCR-COUNTDOWN-03, SCR-BEEPSOUND-01 to -08 ·
+  defaults `refbox/src/sound_controller/mod.rs:61`, `refbox/src/sound_controller/mod.rs:187`,
+  `refbox/src/sound_controller/sounds.rs:81`, `refbox/src/config.rs:426`, steps
+  `refbox/src/sound_controller/mod.rs:196`, apply `refbox/src/app/mod.rs:3605`
+
+- **BEH-SOUND-02** · Which speaker plays what. The buzzer (automatic, ALARM, wired button, remote and
+  TEST) and the countdown beep play on both speakers, at ABOVE WATER VOLUME and UNDERWATER VOLUME. The
+  whistle plays on the above-water speaker only, at WHISTLE VOLUME, and only with WHISTLE ENABLED on.
+  With SOUND ENABLED off every sound is silent on both speakers, but the app still runs each sound's
+  timing and still flashes the displays (BEH-PANEL-07). With WHISTLE ENABLED off the whistle is not
+  skipped: it plays silently for its length (about 1.1 s) and holds the single sound slot
+  (BEH-SOUND-10) while it does · all · SCR-SOUNDOPTS-01, -04, -05, -07, -08 ·
+  `refbox/src/sound_controller/mod.rs:718`, whistle `refbox/src/sound_controller/mod.rs:481`, clip
+  length `refbox/resources/sounds/whistle.raw`
+
+- **BEH-SOUND-03** · Length of a buzzer. An automatic buzzer and a TEST play the chosen sound's pattern
+  a whole number of times, as close to 2.15 s as the pattern allows: 2.0 s for BUZZ, WHOOP, CRAZY and
+  TRILL, 2.1 s for AIRHORN, KLAXON, PULSE, SIREN and PIP, 2.15 s for PIPES, 2.25 s for DE DE DU and 2.4
+  s for TWO TONE; it fades in and out over 0.05 s. The ALARM, the wired button and a remote play the
+  pattern over and over for as long as they are held. The whistle plays once (about 1.1 s) and the
+  countdown beep once (0.25 s) · all · SCR-BUZZER-03 · target `refbox/src/sound_controller/mod.rs:45`,
+  whole patterns `refbox/src/sound_controller/mod.rs:739`, `refbox/src/sound_controller/mod.rs:797`,
+  held sounds `refbox/src/sound_controller/mod.rs:503`, clip lengths `refbox/resources/sounds/`
+
+- **BEH-SOUND-04** · Automatic buzzer at the end of a period. When a running clock reaches 0:00 the
+  buzzer sounds: at the end of a break (between games, half time, the pre-overtime break, overtime half
+  time, the pre-sudden-death break) only with AUTO SOUND START PLAY on; at the end of a half (first,
+  second, overtime first, overtime second, or the one period) and of a sudden death that has a maximum
+  time, only with AUTO SOUND STOP PLAY on. A sudden death with no maximum counts up and never buzzes;
+  nor does a sudden death ended by a goal (BEH-OVERTIME-06). The end of the second half buzzes when its
+  clock reaches 0:00, before the score-confirmation window (BEH-GAME-FLOW-09), and nothing sounds when
+  the window closes. It sounds when the clock is seen to change to 0:00, so it is not repeated while a
+  clock stays at 0:00. No buzzer between games on a finished court (BEH-GAME-FLOW-14) · 6v6 / 3v3 /
+  Rugby · SCR-SOUNDOPTS-09, SCR-SOUNDOPTS-10, SCR-BANNER-01 · `refbox/src/app/mod.rs:2129`, periods
+  `refbox/src/app/mod.rs:1504`, settings `refbox/src/app/mod.rs:2172`, finished court
+  `refbox/src/app/mod.rs:2137`
+
+- **BEH-SOUND-05** · START NOW buzzer. Ending a break with START NOW plays the start-of-play buzzer at
+  once, with AUTO SOUND START PLAY on; it is the buzzer the break's 0:00 would have played. A START NOW
+  that is refused (BEH-GAME-FLOW-07) makes no sound, and a tap that lands as the break reaches 0:00 by
+  itself is not heard twice · 6v6 / 3v3 / Rugby · SCR-MAIN-01 · `refbox/src/app/mod.rs:5224`, rule
+  `refbox/src/app/mod.rs:1523`, refused `refbox/src/app/mod.rs:5209`, no double
+  `refbox/src/sound_controller/mod.rs:344`
+
+- **BEH-SOUND-06** · 30-second whistle. In a break before play (between games, half time, the
+  pre-overtime break, overtime half time, the pre-sudden-death break) the whistle sounds when the clock
+  changes to 0:30 (a break of exactly 30 seconds whistles as it starts). It does not sound in a break
+  shorter than 30 seconds, under a referee timeout, or between games on a finished court. Whether it is
+  heard is BEH-SOUND-02 · 6v6 / 3v3 / Rugby · SCR-SOUNDOPTS-04 · `refbox/src/app/mod.rs:2156`,
+  `refbox/src/app/mod.rs:2179`
+
+- **BEH-SOUND-07** · Countdown beeps. With AUDIBLE COUNTDOWN on (default off), one short beep sounds as
+  the clock changes to each of 0:10, 0:09 … 0:01 in a break before play (the same breaks as
+  BEH-SOUND-06), on both speakers at the buzzer volumes; then the start-of-play buzzer follows at 0:00
+  (BEH-SOUND-04). None while a timeout runs or on a finished court. VISUAL COUNTDOWN does not affect
+  them. There are no countdown beeps in Beep Test · 6v6 / 3v3 / Rugby · SCR-COUNTDOWN-03 ·
+  `refbox/src/app/mod.rs:1531`, `refbox/src/app/mod.rs:2188`, volumes
+  `refbox/src/sound_controller/mod.rs:492`, Beep Test `refbox/src/app/mod.rs:2216`
+
+- **BEH-SOUND-08** · Team timeout sounds. During a team timeout the whistle sounds when its clock
+  changes to 0:15, and the buzzer when it changes to 0:00; the timeout buzzer is not switched by AUTO
+  SOUND START PLAY or STOP PLAY. A timeout cancelled or ended early makes no sound. A referee timeout
+  and a penalty shot (Hockey or Rugby) make no sound at all, at their start or end. Note: in Rugby, the
+  game clock can run under a penalty shot or a referee timeout switched from one (BEH-TIMEOUT-11, -16);
+  no automatic sound plays while it does, so a period that ends under it, or a half held at 0:00 by a
+  shot (BEH-TIMEOUT-12), ends without its buzzer (code reading only, not run) · 6v6 / 3v3 / Rugby ·
+  SCR-SOUNDOPTS-04, SCR-RIBBON-01 · `refbox/src/app/mod.rs:2139`, no sound
+  `refbox/src/app/mod.rs:2150`, Rugby shot shown as a penalty shot
+  `refbox/src/tournament_manager/mod.rs:4098`
+
+- **BEH-SOUND-09** · Events that make no sound: a goal, a penalty given or ending (the app has no sound
+  for penalties), a warning or foul, the score-confirmation window opening or closing, and anything to
+  do with the Portal. Every automatic sound comes from the clocks (BEH-SOUND-04 to -08) · 6v6 / 3v3 /
+  Rugby · — · only clock triggers `refbox/src/app/mod.rs:2129`, sound list
+  `refbox/src/sound_controller/mod.rs:223`
+
+- **BEH-SOUND-10** · One sound at a time. The app plays a single sound at once; others wait their turn
+  in order, and a sound already waiting is not added again. The ALARM goes to the front: it cuts off a
+  sound that is playing, and the sound it cut off then plays again from the start once the ALARM is
+  released. Everything else waits: an automatic buzzer due while a remote or the wired button is held
+  plays when it is let go, and a remote pressed while another sound plays is heard only if it is still
+  held when that sound ends (code reading only, not run; how a held remote keeps signalling is
+  BEH-REMOTE-03) · all · SCR-MAIN-05 · `refbox/src/sound_controller/mod.rs:344`, front
+  `refbox/src/sound_controller/mod.rs:359`, order `refbox/src/sound_controller/mod.rs:565`
+
+- **BEH-SOUND-11** · ALARM (manual alarm). With SOUND ENABLED and ALARM BUTTON both on, pressing the
+  ALARM button or the spacebar sounds the main BUZZER SOUND for as long as either is held, after a hold
+  of 150 ms in a playing period with no timeout running, or 1 second at any other time (the time is
+  chosen when the press starts). Released sooner, nothing sounds. The spacebar works only on the Main
+  screen. There is no ALARM in Beep Test (no button on its screen, and the spacebar is ignored there) ·
+  6v6 / 3v3 / Rugby · SCR-MAIN-05, SCR-SOUNDOPTS-06 · `refbox/src/app/mod.rs:8504`, hold times
+  `refbox/src/app/mod.rs:4954`, spacebar `refbox/src/app/mod.rs:8548`, `refbox/src/app/mod.rs:9686`,
+  start `refbox/src/app/mod.rs:8581`
+
+- **BEH-SOUND-12** · Wired buzzer button `[hardware]`. On a Raspberry Pi a buzzer button wired to the
+  Pi (GPIO pin 12) sounds the main BUZZER SOUND for as long as it is held, in every mode and on every
+  screen, whatever ALARM BUTTON says (UNCONFIRMED: which electrical change of the button counts as
+  "pressed"; the code starts the sound on the pin going high and stops it on the pin going low). On any
+  other computer there is no wired button · all · — ·
+  `refbox/src/sound_controller/button_handler/mod.rs:99`, `refbox/src/sound_controller/mod.rs:403`,
+  `refbox/src/sound_controller/mod.rs:518`
+
+- **BEH-SOUND-13** · Beep Test sounds. In each lap the whistle sounds when the lap clock changes to
+  0:05 and the buzzer when it changes to 0:00, the buzzer only with AUTO SOUND START PLAY on (it cannot
+  be seen or changed in Beep Test mode; default on). There are no countdown beeps and no ALARM; the
+  wired button and remotes work as in the other modes. The test itself is under BEEP · Beep Test ·
+  SCR-BEEPSOUND-03, SCR-BEEPTEST-07 · `refbox/src/app/mod.rs:2216`, `refbox/src/app/mod.rs:2233`,
+  `refbox/src/app/mod.rs:2234`
+
+- **BEH-SOUND-14** · TEST and REFRESH OUTPUT. TEST on the buzzer page plays the sound chosen there for
+  the length of an automatic buzzer (BEH-SOUND-03), with the saved volumes, without flashing the
+  displays. REFRESH OUTPUT (Windows and macOS only) stops any sound that is playing and switches to the
+  computer's current default sound output; the sound that was cut off, and any waiting, then play from
+  the start on the new output (UNCONFIRMED: what happens when the computer has no usable output at that
+  moment) · all · SCR-BUZZER-03, SCR-BEEPBUZZER-03, SCR-SOUNDOPTS-11 · `refbox/src/app/mod.rs:7465`,
+  `refbox/src/sound_controller/mod.rs:476`, refresh `refbox/src/sound_controller/mod.rs:377`
+
+- **BEH-SOUND-15** · No sound output. The app opens the computer's sound output once at launch, in
+  every mode and whatever the sound settings say. When it cannot, the app can stop during launch before
+  its window appears, leaving only an error in its log file; a display window opened at launch then
+  closes by itself (BEH-PANEL-02). This has been seen only on a development machine (Windows Subsystem
+  for Linux) and not every time (UNCONFIRMED: what happens on a Raspberry Pi, Windows or macOS computer
+  with no sound device) · all · — · `refbox/src/app/mod.rs:4647`,
+  `refbox/src/sound_controller/mod.rs:309`
 
 ## REMOTE
 
 Scope: the wireless referee remotes: pairing them and what their buttons do. `[hardware]`
 
-_To be written._
+The Remotes page and its buttons are SCR-REMOTES-01 to -05; the items below give the rules behind them.
+The remote's own firmware (`wireless-remote/`) was not read for this inventory, so what a remote sends,
+and when, is taken from what the refbox accepts.
+
+- **BEH-REMOTE-01** · What the refbox needs to hear remotes `[hardware]`. Only on a Raspberry Pi fitted
+  with the refbox's radio board. At launch the app reads the board's rotary switch: position 0 is the
+  United States band (914.9 MHz), 1 Europe (868.3 MHz), 2 Australia (918.0 MHz). Any other position, or
+  a switch that has not settled within about 1 second, means the radio is not used for the whole
+  session: no remote is heard, and the only sign is a line in the log. The switch is read only at
+  launch, so a change needs a restart. On any computer that is not a Raspberry Pi there are no remotes,
+  but MANAGE REMOTES is still offered. If the radio fails to start on a Pi, remotes are not heard for
+  the session (UNCONFIRMED: not run; read from the code, where that failure stops the radio listener) ·
+  6v6 / 3v3 / Rugby / Beep Test · SCR-SOUNDOPTS-03, SCR-REMOTES-03 ·
+  `refbox/src/sound_controller/button_handler/mod.rs:94`, switch
+  `refbox/src/sound_controller/button_handler/mod.rs:125`, bands `wireless-modes/src/lib.rs:34`,
+  `wireless-modes/src/lib.rs:43`, radio start `refbox/src/sound_controller/button_handler/mod.rs:169`
+
+- **BEH-REMOTE-02** · A remote's identity. Each signal carries the remote's ID and a check value; a
+  signal that fails the check is ignored. The Remotes page shows the ID as a short code of letters and
+  digits (the ID written in base 58), not as a plain number `[hardware]` · 6v6 / 3v3 / Rugby / Beep
+  Test · SCR-REMOTES-01 · `refbox/src/sound_controller/button_handler/mod.rs:231`, shown as
+  `refbox/src/sound_controller/button_handler/mod.rs:8`
+
+- **BEH-REMOTE-03** · What a press does. A signal from a remote in the saved list sounds the buzzer:
+  that remote's own SOUND, or with DEFAULT the saved BUZZER SOUND, on both speakers at the buzzer
+  volumes. It keeps sounding while signals keep arriving and stops 0.6 seconds after the last one
+  (UNCONFIRMED: how often a remote repeats its signal while its button is held, so whether the buzzer
+  lasts exactly as long as the press). It works in every period and state, on every screen, in every
+  mode including Beep Test, whatever ALARM BUTTON says; it never stops or starts a clock or changes the
+  game. With SOUND ENABLED off it is silent but still flashes the displays (BEH-PANEL-07). Several
+  remotes, or a remote during another sound, take turns (BEH-SOUND-10). A remote not in the saved list
+  makes no sound `[hardware]` · 6v6 / 3v3 / Rugby / Beep Test · SCR-REMOTES-01 ·
+  `refbox/src/sound_controller/mod.rs:415`, 0.6 seconds `refbox/src/sound_controller/mod.rs:48`, sound
+  chosen `refbox/src/sound_controller/mod.rs:533`
+
+- **BEH-REMOTE-04** · Adding a remote. ADD waits for the next signal from any remote, listed or not,
+  and adds that remote as a new row with SOUND: DEFAULT. Nothing stops a remote already in the list
+  from being added again as a second row; only the first row's SOUND is then used. A new remote is not
+  heard until APPLY saves the list; until then its presses make no sound. When no radio is listening
+  (BEH-REMOTE-01), the wait ends at once and nothing is added. Known crash: a wait left open when the
+  page is left ends at the next press of any remote, and the app stops (SCR-REMOTES-03) `[hardware]` ·
+  6v6 / 3v3 / Rugby · SCR-REMOTES-03, SCR-REMOTES-05 · `refbox/src/app/mod.rs:7471`,
+  `refbox/src/app/mod.rs:7490`, no duplicate check `refbox/src/app/mod.rs:7499`, every signal ends the
+  wait `refbox/src/sound_controller/button_handler/mod.rs:249`, saved `refbox/src/app/mod.rs:3613`
+
+- **BEH-REMOTE-05** · Changing and removing remotes. SOUND on a row steps through DEFAULT and the
+  twelve sounds; DELETE removes the row. Both are held until APPLY on the Remotes page, which saves the
+  list at once and puts it into use; BACK or CANCEL drops them. The code sets no limit on the number of
+  remotes; the page shows four rows, and scrolling to a fifth is the known crash in SCR-REMOTES-02 ·
+  6v6 / 3v3 / Rugby · SCR-REMOTES-01, SCR-REMOTES-02, SCR-REMOTES-04, SCR-REMOTES-05 ·
+  `refbox/src/app/mod.rs:7404`, `refbox/src/app/mod.rs:7507`, `refbox/src/app/mod.rs:3613`
+
+- **BEH-REMOTE-06** · Remotes in Beep Test. The saved list and each remote's sound carry into Beep Test
+  mode and work there (BEH-REMOTE-03), but the Remotes page cannot be reached from the Beep Test
+  settings, so remotes can be added, changed or removed only in Hockey or Rugby mode `[hardware]` ·
+  Beep Test · SCR-BEEPSOUND-01 · same sound controller in every mode `refbox/src/app/mod.rs:4647`, no
+  route `refbox/src/app/view_builders/beep_test_settings.rs:196`
 
 ## PANEL
 
 Scope: what the LED panel and the display outputs show. `[hardware]`
 
-_To be written._
+The Display Options page and its buttons are SCR-DISPLAYOPTS-01 to -07 and, in Beep Test,
+SCR-BEEPSETTINGS-04 and -06; the items below give the rules behind them. "Display window" means a
+player display window on the refbox computer (OPEN NEW DISPLAY); "the displays" means the LED panel and
+the display windows together. The pictures described here are drawn by the display windows; what the
+physical LED panel draws is its own hardware's work (BEH-PANEL-13).
+
+- **BEH-PANEL-01** · The outputs. The refbox feeds the game to three kinds of consumer: an LED panel on
+  a serial port, given with `--serial-port` at launch (`/dev/ttyUSB0` when no port is named; 115200
+  baud by default, 8 data bits, even parity, 1 stop bit) `[hardware]`; display windows on the same
+  computer, which connect to the refbox's binary network port (19541 by default); and a JSON feed on
+  port 19540 for the stream overlay and the overlay bridge, which are separate apps not covered here.
+  Without `--serial-port` there is no LED panel output at all · 6v6 / 3v3 / Rugby / Beep Test ·
+  SCR-DEV-02 · `refbox/src/main.rs:138`, `refbox/src/main.rs:146`, serial settings
+  `refbox/src/main.rs:533`, feeds `refbox/src/app/update_sender.rs:956`
+
+- **BEH-PANEL-02** · Display windows. One opens by itself at launch unless the app is started with
+  `--no-simulate`; this happens even when an LED panel is given. More can be opened with OPEN NEW
+  DISPLAY, which is greyed (and refused) when an LED panel is given. A new window shows the latest
+  picture at once. A window that cannot reach the refbox tries again every 0.5 seconds and closes
+  itself after 21 failed tries (about 10 seconds); a window closes when the refbox closes the
+  connection, for example when the app closes or restarts · 6v6 / 3v3 / Rugby / Beep Test ·
+  SCR-DISPLAYOPTS-03 · launch `refbox/src/main.rs:517`, open `refbox/src/app/mod.rs:5940`, latest
+  picture `refbox/src/app/update_sender.rs:604`, retries `refbox/src/sim_app/mod.rs:280`, closes
+  `refbox/src/sim_app/mod.rs:308`
+
+- **BEH-PANEL-03** · "An LED panel is connected" means the app was started with `--serial-port`, not
+  that the port opened. A port that is busy is tried again for up to about 2 seconds; a port that is
+  missing or still failing leaves the panel unavailable for the whole session, with only a log line and
+  no message on screen. The Display Options page still treats the panel as connected: DISPLAY LAYOUT
+  reads DEFAULT and is greyed, OPEN NEW DISPLAY is greyed and PLAYER DISPLAY BRIGHTNESS can be pressed
+  `[hardware]` · 6v6 / 3v3 / Rugby / Beep Test · SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-03,
+  SCR-DISPLAYOPTS-04 · `refbox/src/app/mod.rs:4632`, retry `refbox/src/app/update_sender.rs:31`,
+  `refbox/src/app/update_sender.rs:62`
+
+- **BEH-PANEL-04** · When the displays change. A new picture is sent each time the app's view of the
+  game changes: every whole-second step of a running clock, and every event (a goal, a timeout, a
+  penalty, a period change, a time or score edit). While every clock is stopped and nothing happens,
+  nothing new is sent. The LED panel is sent the latest picture again every 0.1 seconds, so it keeps
+  showing the last state. A picture that cannot be delivered is dropped and the next one carries the
+  fresh state. Settings: DISPLAY LAYOUT reaches the display windows as soon as APPLY is pressed;
+  STARTING SIDES, PLAYER DISPLAY BRIGHTNESS and VISUAL COUNTDOWN `show-countdown-for-last-10-seconds`
+  reach the displays with the next picture, which is within a second while a clock runs (code reading
+  only, not run). In Beep Test a picture is sent every 0.1 seconds · 6v6 / 3v3 / Rugby / Beep Test ·
+  SCR-DISPLAYOPTS-07, SCR-COUNTDOWN-02 · sent `refbox/src/app/mod.rs:1925`, panel repeat
+  `refbox/src/app/update_sender.rs:91`, `refbox/src/app/update_sender.rs:264`, dropped
+  `refbox/src/app/update_sender.rs:572`, layout `refbox/src/app/mod.rs:3602`, others
+  `refbox/src/app/update_sender.rs:630`, Beep Test `refbox/src/app/mod.rs:9680`
+
+- **BEH-PANEL-05** · What the displays are told. The period, the period clock (shown at most as 99:59),
+  any timeout with its own clock, both scores, up to three penalties per team (the running ones with
+  the least time left first, then total dismissals; a penalty that has run out is left off), the
+  starting sides, the brightness, the flash and whether it is Beep Test; display windows are also told
+  the layout. Nothing else: team names, game numbers, warnings, fouls and the recent goal
+  (BEH-SCORE-03) are not sent, so no display shows them. Between games the displays show what the Main
+  screen shows, so the finished game's score stays up as in BEH-GAME-FLOW-13. Note: a referee timeout
+  or penalty shot whose count passes 99:59 cannot be sent; the code then stops sending to every display
+  for the rest of the session (code reading only, not run) · 6v6 / 3v3 / Rugby · — ·
+  `uwh-common/src/game_snapshot.rs:29`, penalties `uwh-common/src/game_snapshot.rs:88`, 99:59
+  `uwh-common/src/game_snapshot.rs:108`, `matrix-drawing/src/transmitted_data.rs:56`, layout
+  `refbox/src/sim_frame.rs:67`, limit `uwh-common/src/game_snapshot.rs:565`,
+  `refbox/src/app/update_sender.rs:541`
+
+- **BEH-PANEL-06** · The DEFAULT picture. In the middle, the clock in a colour that shows the state:
+  green in a half, yellow in a break, red in sudden death. Above it the period, in fixed English text
+  (not translated): "NEXT GAME IN", "1ST HALF", "HALF TIME", "2ND HALF", "PRE-OVERTIME", "O/T 1ST
+  HALF", "O/T HALF TIME", "O/T 2ND HALF", "PRE-SUDDEN DEATH" or "SUDDEN DEATH". During a timeout the
+  game clock is drawn smaller beside a two-line short period name, and above them: "WHITE TIMEOUT" or
+  "BLACK TIMEOUT" with the seconds left as ":SS", in white or blue; "REF TIMEOUT" in yellow, with the
+  clock yellow; or "PENALTY SHOT" in red, with the clock red. A referee timeout's or penalty shot's own
+  count, including the Rugby shot's countdown, is not shown. Each side shows that team's score (Black
+  in blue) and its penalties: "#" and the cap number in the team colour, with the time left below in
+  red or "DSMS" for a total dismissal; three stacked, or two side by side when the score has two digits
+  (then drawn smaller). Note: a team timeout of 100 seconds or more (possible only from a schedule's
+  timing rule; the on-screen choices stop at 1:30) or a score of 100 or more cannot be drawn, and the
+  code then stops the display window (code reading only, not run) · 6v6 / 3v3 / Rugby ·
+  SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-05 · `matrix-drawing/src/drawing.rs:21`, colours
+  `matrix-drawing/src/drawing.rs:60`, timeouts `matrix-drawing/src/drawing.rs:85`, scores
+  `matrix-drawing/src/drawing.rs:239`, penalties `matrix-drawing/src/drawing.rs:306`, limits
+  `matrix-drawing/src/drawing.rs:405`, `matrix-drawing/src/drawing.rs:241`
+
+- **BEH-PANEL-07** · The flash. When an automatic buzzer, the ALARM, the wired button or a remote
+  starts a sound while nothing else is sounding (or straight after the whistle), the displays flash.
+  The LED panel is told to flash for 3 of its 0.1-second repeats (0.3 seconds). The DEFAULT picture in
+  a display window turns one solid colour (cyan) and stays so until the first picture sent after those
+  0.3 seconds, which is within about a second while a clock runs, but lasts until the next event while
+  every clock is stopped (code reading only, not run). There is no flash for the whistle, a countdown
+  beep or TEST, nor for a buzzer that follows or cuts off another buzzer. It happens even with SOUND
+  ENABLED off. The full-screen layouts never flash · 6v6 / 3v3 / Rugby / Beep Test · SCR-MAIN-05 ·
+  `refbox/src/sound_controller/mod.rs:465`, `refbox/src/sound_controller/mod.rs:574`,
+  `refbox/src/sound_controller/mod.rs:585`, `refbox/src/app/update_sender.rs:93`,
+  `refbox/src/app/update_sender.rs:271`, `refbox/src/app/update_sender.rs:636`,
+  `matrix-drawing/src/drawing.rs:53`
+
+- **BEH-PANEL-08** · The full-screen layouts, for display windows only (with an LED panel given, every
+  window shows DEFAULT). CLASSIC: a score box at each side under "WHITE" and "BLACK", the state text
+  and clock between them. CORNERS: smaller score boxes in the top corners, the state text and a large
+  clock in the middle. BIG TIME: the state text and a very large clock, no scores. SCORES ONLY: two
+  large score boxes and nothing else. The state text is the period name in capitals ("FIRST HALF",
+  "BETWEEN GAMES" and so on) or, during a timeout, "WHITE T/O", "BLACK T/O", "REF T/O" or "PENALTY
+  SHOT"; during any timeout the clock is the timeout's own clock, unlike DEFAULT. All text is fixed
+  English. No penalties are shown. The layout chosen in game modes is saved and used again at the next
+  launch · 6v6 / 3v3 / Rugby · SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-05 ·
+  `refbox/src/sim_app/scoreboard.rs:20`, `refbox/src/sim_app/scoreboard.rs:37`, layouts
+  `refbox/src/sim_app/scoreboard.rs:161`, `refbox/src/sim_app/scoreboard.rs:267`,
+  `refbox/src/sim_app/scoreboard.rs:292`, `refbox/src/sim_app/scoreboard.rs:390`, saved
+  `refbox/src/config.rs:456`, at launch `refbox/src/app/mod.rs:4640`
+
+- **BEH-PANEL-09** · Sides. STARTING SIDES decides which side of the displays shows White; by default
+  White is on the left. The displays never swap sides by themselves, at half time or at any other
+  point; only the setting moves them. Beep Test ignores the setting (BEH-PANEL-12) · 6v6 / 3v3 / Rugby
+  · SCR-DISPLAYOPTS-01 · default `refbox/src/config.rs:28`, sent `refbox/src/app/mod.rs:1927`,
+  `matrix-drawing/src/drawing.rs:223`
+
+- **BEH-PANEL-10** · Brightness `[hardware]`. PLAYER DISPLAY BRIGHTNESS has four levels, LOW, MEDIUM,
+  HIGH and OUTDOOR, default LOW, and is sent to the LED panel with every picture. Display windows
+  ignore it. It can be changed only from Display Options in a game mode with an LED panel given; Beep
+  Test uses the saved level (UNCONFIRMED: how bright each level is on the panel) · 6v6 / 3v3 / Rugby /
+  Beep Test · SCR-DISPLAYOPTS-04 · `matrix-drawing/src/transmitted_data.rs:14`, default
+  `refbox/src/config.rs:29`, ignored `refbox/src/sim_app/mod.rs:138`, Beep Test
+  `refbox/src/app/mod.rs:8742`
+
+- **BEH-PANEL-11** · VISUAL COUNTDOWN on the displays. With it off, the last part of a break before
+  play shows the coming period's length instead of the countdown, as SCR-COUNTDOWN-02 says (from 0:09
+  down, the clock values below 10 seconds). The JSON feed is not affected. Note: in Beep Test, with
+  VISUAL COUNTDOWN off (it cannot be changed in that mode), every lap's last 10 values (0:09 to 0:00)
+  show as 0:00 on the displays, because a lap has no "coming period" length (code reading only, not
+  run) · 6v6 / 3v3 / Rugby / Beep Test · SCR-COUNTDOWN-02 · `refbox/src/app/update_sender.rs:504`, Beep
+  Test `refbox/src/app/mod.rs:8729`
+
+- **BEH-PANEL-12** · Beep Test on the displays. The period name is replaced by "BEEP TEST", the clock
+  is the lap clock in yellow, and the only score is the lap count, always on the left: in white on
+  DEFAULT, in a box labelled "LAPS" on CLASSIC and CORNERS, in a box with no label on SCORES ONLY, and
+  not at all on BIG TIME. The layout is chosen on the Beep Test settings page, starts as DEFAULT at
+  every launch and is not saved (SCR-BEEPSETTINGS-04) · Beep Test · SCR-BEEPSETTINGS-04,
+  SCR-BEEPSETTINGS-06 · `refbox/src/app/mod.rs:8729`, `matrix-drawing/src/drawing.rs:95`,
+  `matrix-drawing/src/drawing.rs:239`, `refbox/src/sim_app/scoreboard.rs:174`, start
+  `refbox/src/app/mod.rs:4640`
+
+- **BEH-PANEL-13** · What the physical LED panel shows `[hardware]`. UNCONFIRMED: the panel draws the
+  picture itself from the data in BEH-PANEL-05, and its program is not part of the refbox. The
+  repository holds two designs. The DEFAULT picture (BEH-PANEL-06) is described in the code as a copy
+  of a 256 by 64 dot LED panel. A second, digit-style panel design ("sunlight display", `led-panel/`)
+  is modelled in the code as: two digits per score, the clock as minutes and seconds, a team timeout as
+  its seconds only (up to 99), lamps for each side's team timeout, for a referee timeout or penalty
+  shot and for the period (1, 2, half time, overtime, sudden death), and every segment lit for a flash.
+  Which panel a venue has, and how it really looks, was not checked · 6v6 / 3v3 / Rugby / Beep Test · —
+  · `refbox/src/sim_frame.rs:5`, `led-panel-sim/src/lib.rs:262`, `led-panel/README.md`
 
 ## UPDATE
 

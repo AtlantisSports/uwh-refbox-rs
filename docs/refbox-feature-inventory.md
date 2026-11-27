@@ -3015,7 +3015,270 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
 Scope: linking to the Portal or a custom site, fetching events, schedules and rosters, and sending
 results.
 
-_To be written._
+Part 1 group (d) describes the Portal pages and SCR-GAMEOPTS-13 to -20, SCR-SITEURL and the
+confirmation pages SCR-CONFIRM-04 to -12 describe the controls; the items below give the rules behind
+them. "The site" means the Portal or the custom site the refbox is talking to. Nothing in this area
+applies in Beep Test, which has no game site, except where an item says so.
+
+- **BEH-PORTAL-01** · Where games come from. There are three game sources: MANUAL (nothing is fetched
+  from or sent to any site), the Portal, and a custom (third-party) site. The Portal is the UWH Portal
+  (`https://api.uwhportal.com`) in Hockey 6v6 and 3v3 and the UWR Portal (`https://api.uwrportal.com`)
+  in Rugby. A custom site is the address typed on the Site URL page; the event is named inside that
+  address, so a custom site has no event list. Beep Test is given the UWH Portal's address, but the
+  only call it makes is the event-list fetch at launch (BEH-PORTAL-05) · 6v6 / 3v3 / Rugby (Beep Test
+  as stated) · SCR-GAMEOPTS-13, SCR-GAMEOPTS-15, SCR-SITEURL-05, SCR-BANNER-08 · sources
+  `refbox/src/app/mod.rs:864`, addresses `refbox/src/app/mod.rs:1269`, custom event
+  `refbox/src/app/mod.rs:2859`
+
+- **BEH-PORTAL-02** · Which server, and https. A developer can point the app at another Portal (for
+  example a test Portal) by setting the environment variable `UWH_PORTAL_URL_OVERRIDE` (Hockey and
+  Beep Test) or `UWR_PORTAL_URL_OVERRIDE` (Rugby) before launch; the address used is logged. It never
+  changes a custom site's address. The Portal must be an https address unless the app was launched with
+  `--allow-http`; a plain-http Portal address without it is logged once at launch, then every Portal
+  request is refused before it leaves the computer and the tile turns red with no "Access token
+  expired" row (BEH-PORTAL-04). A custom site uses http or https as typed, with no launch flag needed.
+  Note: the saved link (BEH-PORTAL-17) does not record which Portal server it was made against, so a
+  link made against a test Portal is restored against the real one on a launch without the variable ·
+  6v6 / 3v3 / Rugby · SCR-BANNER-08 · override `refbox/src/app/mod.rs:1278`, https check
+  `refbox/src/app/mod.rs:1316`, flag `refbox/src/main.rs:155`, custom `refbox/src/app/mod.rs:881`,
+  never sent `refbox/src/portal_manager/health.rs:297`, link gap
+  `refbox/src/portal_manager/link_session.rs:43`
+
+- **BEH-PORTAL-03** · Access keys. Linking sends the site this refbox's Refbox ID and the code typed on
+  the login page, for one event; the site answers with an access key (SCR-PORTALLOGIN-07 lists the
+  answers). The login request gives up after 10 seconds. A key is filed against the site's address and
+  the event it was issued for (not the event selected when the answer arrives) and saved to the
+  settings file at once, so it survives a restart. Keys for other events and other sites are kept
+  alongside it, one per site and event; a new login for the same site and event replaces that one.
+  Every request about an event that needs a key carries that event's own key: the schedule fetch, the
+  key check, result uploads and live updates. When no key is held for the event, none of these is sent
+  at all. Note: the event list is fetched with no key; the team list and rosters go through the
+  refbox's shared connection, which carries whichever key the background sender last attached (none
+  before its first call) · 6v6 / 3v3 / Rugby · SCR-PORTALLOGIN-05, SCR-PORTALLOGIN-07,
+  SCR-GAMEOPTS-16 · request `uwh-common/src/uwhportal/mod.rs:221`, timeout `refbox/src/app/mod.rs:92`,
+  filed `refbox/src/app/mod.rs:8388`, `refbox/src/config.rs:690`, saved `refbox/src/app/mod.rs:8411`,
+  per event `refbox/src/app/mod.rs:801`, `refbox/src/portal_manager/mod.rs:194`, shared connection
+  `refbox/src/app/mod.rs:2351`, `refbox/src/app/mod.rs:2381`
+
+- **BEH-PORTAL-04** · The background key check. While an event is linked, a background check asks the
+  site whether the linked event's key is still good: the first about 2 seconds after launch, then 5
+  minutes (300 s) after the last successful exchange with the site (a result accepted also counts),
+  and every 15 seconds after a check that failed, until one passes. It wakes every 2 seconds to decide.
+  With no event linked it asks nothing and counts as passed, so after an event is first linked the
+  next background check can be up to 5 minutes away. Outcomes: accepted, which clears both
+  problems below; refused, any other error answer from the site (a server error included) or no key
+  held for the linked event: the "Access token expired" row, a red tile, and REFRESH and RESTART
+  greyed; the site not reached, or the request refused before leaving the computer: a red tile only,
+  with REFRESH still usable, cleared by the next check that reaches the site. Nothing else is shown.
+  The key is also checked, separately, when Settings is opened, an event is picked and the site
+  changes (SCR-GAMEOPTS-16) · 6v6 / 3v3 / Rugby · SCR-BANNER-08, SCR-PORTALDETAIL-04,
+  SCR-GAMEOPTS-16, SCR-GAMEINFO-04, SCR-GAMEINFO-06 · timing
+  `refbox/src/portal_manager/health.rs:20`, `refbox/src/portal_manager/health.rs:24`,
+  `refbox/src/portal_manager/health.rs:262`, outcomes `refbox/src/portal_manager/health.rs:272`, no
+  event `refbox/src/portal_manager/mod.rs:311`, flags `refbox/src/portal_manager/mod.rs:1177`,
+  `refbox/src/portal_manager/mod.rs:1192`, greyed `refbox/src/app/view_builders/game_info.rs:66`
+
+- **BEH-PORTAL-05** · The Portal event list. It is fetched at launch whatever the source (in Beep Test
+  too), and on every switch into the Portal: a source-button tap, or turning MANUAL GAMES off when it
+  returns to the Portal. It is never fetched on a timer. It asks for at most 100 events whose schedule
+  is published and which are in progress or upcoming; launched with `--all-events` it asks the Portal
+  for its "Past" events instead (UNCONFIRMED: whether the Portal then returns past events only or
+  every event). A failed fetch is logged only and EVENT keeps reading "Loading...". Note: after a
+  launch without network the list is not fetched again until a switch into the Portal, and until it
+  has arrived a Portal schedule that does arrive (for example from REFRESH) is thrown away with a log
+  line · 6v6 / 3v3 / Rugby (fetched in Beep Test, never used) · SCR-GAMEOPTS-14, SCR-PICKLIST-02 ·
+  `refbox/src/app/mod.rs:2285`, request `uwh-common/src/uwhportal/mod.rs:682`, launch
+  `refbox/src/app/mod.rs:4935`, switch `refbox/src/app/mod.rs:3053`, MANUAL GAMES
+  `refbox/src/app/mod.rs:7338`, flag `refbox/src/main.rs:159`, schedule thrown away
+  `refbox/src/app/mod.rs:8305`
+
+- **BEH-PORTAL-06** · Teams and schedule. Picking a Portal event fetches its team list and its schedule
+  (the schedule only when a key is held for it). A custom site's are fetched when it is adopted: on a
+  switch to the custom site, on the Site URL page's APPLY and at launch when it is the saved source.
+  The schedule is fetched again: at the end of every game with a remote source and a linked event; by
+  REFRESH; after a successful login; after RESTART; when an APPLY moves the refbox onto the Portal with
+  an event already staged; and at launch for a restored Portal link, once the event list has arrived
+  and only if the event is in it. It is never fetched on a timer. Each schedule fetch also asks the site
+  for referee names; if that fails the schedule still loads and referees show "-". A failed schedule
+  fetch changes nothing and shows nothing (REFRESH stops spinning). A schedule that arrives while TIME
+  EDIT is open is held and applied when the page closes. What a new schedule does to the next game and
+  the break clock is under GAME-FLOW (BEH-GAME-FLOW-14, -15, -19, -20) · 6v6 / 3v3 / Rugby ·
+  SCR-PICKLIST-02, SCR-GAMEINFO-04, SCR-GAMEINFO-05 · pick `refbox/src/app/mod.rs:7118`, custom
+  `refbox/src/app/mod.rs:2929`, `refbox/src/app/mod.rs:4939`, game end `refbox/src/app/mod.rs:3307`,
+  REFRESH `refbox/src/app/mod.rs:6127`, login `refbox/src/app/mod.rs:8443`, RESTART
+  `refbox/src/app/mod.rs:2120`, APPLY `refbox/src/app/mod.rs:6387`, restore
+  `refbox/src/app/mod.rs:7959`, referee names `refbox/src/app/mod.rs:2428`, held
+  `refbox/src/app/mod.rs:8046`
+
+- **BEH-PORTAL-07** · Rosters (cap numbers for the player grid). When a schedule arrives, the roster of
+  every team named in it that the refbox does not already hold is fetched, once per team per run of
+  the app. At each kickoff with a remote source, the two teams of the next game on the court are
+  fetched again whether held or not. A failed fetch keeps what was held. A roster that arrives empty
+  is held as empty, so REFRESH does not ask for it again; cap numbers added on the site later reach the
+  refbox only at the kickoff before that team's game, or after a restart. The grid a game uses is fixed
+  at its kickoff and does not change during the game. All rosters are dropped on a switch of source
+  · 6v6 / 3v3 / Rugby · SCR-KEYPAD-03 · schedule `refbox/src/app/mod.rs:8098`, kickoff
+  `refbox/src/app/mod.rs:3243`, `refbox/src/app/mod.rs:3258`, failure `refbox/src/app/mod.rs:2394`,
+  fixed `refbox/src/app/mod.rs:3187`, dropped `refbox/src/app/mod.rs:2995`
+
+- **BEH-PORTAL-08** · What is sent when a game ends. When a game passes to between games by one of the
+  normal endings (BEH-GAME-FLOW-09, -10 and OVERTIME) with a remote source and a linked event, one
+  result is queued and sending starts at once: the event, the game number, both scores and the game's
+  stats (each goal with team, cap number, period and clock reading; each penalty; each foul naming a
+  team and a player, BEH-WARN-FOUL-05). Nothing is queued, with only a log line: with MANUAL as the
+  source at that moment (including a game kept running through a switch to MANUAL, BEH-GAME-FLOW-23),
+  with no linked event, or with a blank game number. RESTART and END CURRENT GAME record nothing
+  (BEH-GAME-FLOW-21, -22), and a game passed over after a sleep sends nothing (BEH-GAME-FLOW-25). The
+  schedule is fetched again at the same moment (BEH-PORTAL-06) · 6v6 / 3v3 / Rugby · SCR-BANNER-08,
+  SCR-PORTALDETAIL-06 · `refbox/src/app/mod.rs:1872`, `refbox/src/app/mod.rs:3274`, queued
+  `refbox/src/app/mod.rs:3310`, not queued `refbox/src/app/mod.rs:3308`, `refbox/src/app/mod.rs:3320`,
+  `refbox/src/app/mod.rs:3323`, stats `refbox/src/tournament_manager/game_stats.rs:105`,
+  `refbox/src/tournament_manager/mod.rs:2255`
+
+- **BEH-PORTAL-09** · A waiting result belongs to its event and site. It is sent to the site it was
+  queued on, with its own event's key, whatever event is linked later, and it keeps being sent when the
+  source is MANUAL (the connection stays on the last site and the tile stays shown while results
+  wait). Changing the source or the site while results wait raises SCR-CONFIRM-10, and SWITCH ANYWAY
+  discards every waiting result (one log line each, nothing kept). From that moment no result already
+  handed to the background sender can be sent either. This discard on a switch is known; a warning in
+  place of a block is a parked follow-up · 6v6 / 3v3 / Rugby · SCR-CONFIRM-10, SCR-BANNER-08 · own key
+  `refbox/src/portal_manager/mod.rs:329`, MANUAL keeps the site `refbox/src/app/mod.rs:871`, warning
+  `refbox/src/app/mod.rs:966`, `refbox/src/app/mod.rs:1194`, discard
+  `refbox/src/portal_manager/mod.rs:637`, `refbox/src/app/mod.rs:2682`
+
+- **BEH-PORTAL-10** · Where waiting results are kept. They are saved in `portal_queue.json` in the
+  settings folder (in the computer's temporary folder when the settings folder cannot be read), and
+  the file is rewritten on every change, so a restart, a crash or a power cut keeps them and sending
+  resumes on the next launch. A file that cannot be understood is renamed
+  `portal_queue.corrupt.<date and time>.json` and an empty list is started (log line only). When
+  neither folder can be read, the Portal part does not start (BEH-PORTAL-16) and results recorded in
+  that session are held in memory only, lost when the app closes. The list of recent successes (the
+  last 5) is held in memory only · 6v6 / 3v3 / Rugby · SCR-PORTALDETAIL-02, SCR-PORTALDETAIL-08 · file
+  `refbox/src/portal_manager/queue.rs:79`, corrupt `refbox/src/portal_manager/queue.rs:93`, folders
+  `refbox/src/app/mod.rs:4698`, memory only `refbox/src/portal_manager/mod.rs:894`, recent
+  `refbox/src/portal_manager/mod.rs:21`
+
+- **BEH-PORTAL-11** · Automatic retries. The background sender wakes every 2 seconds. A result whose
+  score the site has not accepted is tried (the score, then the stats) when it has not been tried yet
+  or its last try was 15 seconds or more ago, so about every 15 seconds; each try adds one to its
+  "(attempt N)" count. Tapping its yellow row skips the wait, so it is tried at the next wake. A
+  successful login resets every count and tries every result again at once. After a restart each
+  result is tried at once; its count goes on from the last saved value, which can be lower than the
+  count last shown. Every failure is a log line only · 6v6 / 3v3 / Rugby · SCR-PORTALDETAIL-06 · wake
+  `refbox/src/portal_manager/health.rs:24`, interval `refbox/src/portal_manager/health.rs:29`,
+  `refbox/src/portal_manager/health.rs:234`, tap `refbox/src/portal_manager/mod.rs:1126`, login
+  `refbox/src/portal_manager/mod.rs:1201`, count not saved `refbox/src/portal_manager/mod.rs:1265`
+
+- **BEH-PORTAL-12** · Stuck results. A result whose score has not been accepted 30 minutes after it was
+  queued (or after the last Retry or RETRY ALL) turns into a red "Score send error" row and is no
+  longer tried automatically: it waits for the operator's Retry (which marks it to overwrite what the
+  site holds), RETRY ALL or Discard. The 30 minutes count from the time of day the result was queued,
+  carried across restarts. The red row and red tile appear within a second · 6v6 / 3v3 / Rugby ·
+  SCR-PORTALDETAIL-05, SCR-PORTALDETAIL-11, SCR-PORTALATTN-06, SCR-PORTALATTN-07, SCR-BANNER-08 ·
+  `refbox/src/portal_manager/mod.rs:513`, not retried `refbox/src/portal_manager/health.rs:32`, ticked
+  every second `refbox/src/app/mod.rs:9668`
+
+- **BEH-PORTAL-13** · Score accepted, stats not. When the site accepts the score but the stats fail
+  (refused, or no answer), the result becomes a yellow "Stats not sent" row. It is never tried again on
+  its own, never turns red and does not count toward the tile's colour; Retry or RETRY ALL each make one
+  more stats-only try. Two of the Portal's answers end it as done rather than failed: the event keeps no
+  stats ("This event does not require unique cap numbers."), and, only when an earlier stats send for
+  that result got no answer, the "duplicate" answer (it was saved after all). Any other answer leaves
+  the row · 6v6 / 3v3 / Rugby · SCR-PORTALDETAIL-07, SCR-PORTALATTN-02, SCR-PORTALATTN-07 ·
+  `refbox/src/portal_manager/health.rs:442`, retry `refbox/src/portal_manager/health.rs:339`, answers
+  `refbox/src/portal_manager/health.rs:155`, `refbox/src/portal_manager/health.rs:171`, row
+  `refbox/src/portal_manager/mod.rs:1219`
+
+- **BEH-PORTAL-14** · Expiry. Any waiting result, stats-only ones included, is removed from the list 120
+  hours (5 days) after the time it was queued, and copied first into `portal_queue.expired.json` in the
+  same folder, which the app never shows. This is checked at launch and every second, but never while
+  the Portal part has failed to start (BEH-PORTAL-16). Nothing is shown but a log line · 6v6 / 3v3 /
+  Rugby · SCR-PORTALDETAIL-02 · `refbox/src/portal_manager/mod.rs:526`, sweep
+  `refbox/src/portal_manager/mod.rs:711`, `refbox/src/portal_manager/mod.rs:741`, archive
+  `refbox/src/portal_manager/queue.rs:169`
+
+- **BEH-PORTAL-15** · The tile's colour. Red when any of these holds: the last key check was refused or
+  failed (BEH-PORTAL-04), a result is stuck (BEH-PORTAL-12), the last key check could not reach the
+  site, or the Portal part failed to start. Otherwise yellow while any result's score is still waiting.
+  Otherwise green, including while only "Stats not sent" rows wait. It is worked out again every second
+  and whenever the background sender reports · 6v6 / 3v3 / Rugby · SCR-BANNER-08 ·
+  `refbox/src/portal_manager/mod.rs:785`, every second `refbox/src/app/mod.rs:6026`
+
+- **BEH-PORTAL-16** · When the Portal part cannot start. If the connection to the site cannot be
+  created at launch, or neither the settings folder nor the temporary folder can be read for the
+  waiting results, the app runs its games as normal but sends nothing for the rest of the session: no
+  background sender, no key check, no live updates. The tile is red with the "Connection unavailable"
+  row; rows cannot be tapped, RETRY ALL does nothing and REFRESH logs a line and does nothing. Results
+  of the session are still queued (kept on disk only when the folder could be read). Only a restart
+  can clear it · 6v6 / 3v3 / Rugby · SCR-PORTALDETAIL-03, SCR-PORTALDETAIL-11, SCR-BANNER-08 · start
+  `refbox/src/app/mod.rs:4672`, `refbox/src/portal_manager/mod.rs:894`, taps
+  `refbox/src/app/mod.rs:6034`, RETRY ALL `refbox/src/portal_manager/mod.rs:1085`, REFRESH
+  `refbox/src/app/mod.rs:6152`, live `refbox/src/app/mod.rs:672`
+
+- **BEH-PORTAL-17** · Coming back after a restart. While the source is remote and an event is linked,
+  the app keeps a saved link (`portal_link.json` in the settings folder): event, court, the game being
+  played or next, the last game played and its scheduled start, the app mode, the site and the time.
+  It is rewritten on APPLY and source switches, at the end of every game, and each time the background
+  sender reports (at least every 5 minutes or so while all is well); it is deleted when an APPLY or
+  switch leaves no event linked or the source MANUAL. At launch it is restored only when it was written
+  against the same site (the Portal, or exactly the same custom address), the same Portal (UWH or UWR;
+  Beep Test counts as neither) and within the last 120 hours (5 days), or when the computer's clock
+  reads earlier than the time it was saved (a Raspberry Pi starting before its clock is set). Restored:
+  the source, event, court and remembered game, which shows as next with no timing until a schedule
+  confirms it; the key check and schedule fetch follow (BEH-PORTAL-04, -06). Otherwise the app starts
+  unlinked and the file is kept. Note: the Portal choice itself is not brought back any other way, so a
+  refbox on the Portal with no restorable link starts on MANUAL; a saved custom site always comes back.
+  What the clock does at launch is BEH-GAME-FLOW-05 · 6v6 / 3v3 / Rugby · SCR-GAMEOPTS-13,
+  SCR-GAMEOPTS-14, SCR-BANNER-08 · `refbox/src/portal_manager/link_session.rs:26`, written
+  `refbox/src/app/mod.rs:3417`, heartbeat `refbox/src/app/mod.rs:6021`, game end
+  `refbox/src/app/mod.rs:3344`, restore rule `refbox/src/app/mod.rs:10248`, restore
+  `refbox/src/app/mod.rs:4831`, launch source `refbox/src/app/mod.rs:4566`
+
+- **BEH-PORTAL-18** · Switching source or site. A switch is refused while a game is in progress and
+  warned about while results wait (BEH-PORTAL-09); Part 1 gives the order of the checks
+  (SCR-GAMEOPTS-13, SCR-GAMEOPTS-20, SCR-SITEURL-05). A switch made moves the connection to the new
+  site at once and clears the event, court, schedule and rosters; the between-games clock and the next
+  game number are reset. Any answer still arriving from the site left behind (teams, roster, schedule,
+  a login answer or a key check) is thrown away with a log line only, so a login sent before the switch
+  has to be done again · 6v6 / 3v3 / Rugby · SCR-GAMEOPTS-13, SCR-CONFIRM-09, SCR-CONFIRM-10,
+  SCR-CONFIRM-12, SCR-SITEURL-05 · `refbox/src/app/mod.rs:2952`, connection
+  `refbox/src/app/mod.rs:2749`, answers dropped `refbox/src/app/mod.rs:1098`,
+  `refbox/src/app/mod.rs:8319`
+
+- **BEH-PORTAL-19** · Changing APP MODE between Portals. A change between Hockey and Rugby, or to or
+  from Beep Test, restarts the app (SCR-CONFIRM-08) and unlinks the event. With the Portal as source,
+  every waiting result is discarded during that restart. Between Hockey and Rugby the operator is first
+  warned by SCR-CONFIRM-10, because the Portal address changes; from Hockey to Beep Test there is no such
+  warning, because Beep Test uses the UWH address, so waiting results are discarded silently (log line
+  only). With a custom site the waiting results are kept and sent after the restart · all ·
+  SCR-CONFIRM-08, SCR-CONFIRM-10, SCR-APPOPTS-11 · `refbox/src/app/mod.rs:3492`, discarded
+  `refbox/src/app/mod.rs:4164`, Beep Test settings route `refbox/src/app/mod.rs:9222`, no warning
+  `refbox/src/app/mod.rs:2619`
+
+- **BEH-PORTAL-20** · Live updates: game state. With LIVE UPDATES on, the Portal as source, Hockey 6v6
+  or 3v3, an event linked and a key held for it, the refbox sends the Portal the state of play: period,
+  game clock reading and whether it is running, the timeout (with a team timeout's own clock), both
+  scores, the recent goal (BEH-SCORE-03) and the penalties still running (served ones left out).
+  During a game it is about the game in play; between games, about the next game, with no scores; on a
+  finished court, one last between-games message about the game just played, not repeated. A change of
+  game, period, score, clock running or stopped, clock edited while stopped, penalty added, edited or
+  removed, or timeout is sent at once; otherwise the message is sent again every 5 seconds. Each send
+  may take 3 seconds, one at a time, the newest state replacing any not yet sent. A failed send is not
+  retried or saved: the next change or the next 5-second send replaces it, and the log names each kind
+  of failure once, then stays quiet about it for 10 minutes. Nothing is shown on screen and the tile is
+  not affected. Not sent with a custom site or MANUAL, in Rugby or Beep Test, or with LIVE UPDATES off
+  (the stored choice is kept) · 6v6 / 3v3 · SCR-APPOPTS-08 · conditions `refbox/src/config.rs:519`,
+  frame `refbox/src/live_updates/mod.rs:168`, at once `refbox/src/live_updates/mod.rs:279`, timing
+  `refbox/src/live_updates/sender.rs:25`, sender `refbox/src/live_updates/sender.rs:40`, quiet
+  `refbox/src/live_updates/sender.rs:258`, app `refbox/src/app/mod.rs:5039`
+
+- **BEH-PORTAL-21** · Live updates: running stats. Under the same conditions, and only while a game is
+  in play, the refbox also sends the list of goals and penalties so far (fouls are never in it; they go
+  with the end-of-game result). It is sent when the list changes, not on a timer. A failed send is tried
+  again every 15 seconds until the Portal accepts it, a newer list replaces it, or the game ends; each
+  send may take 3 seconds. Nothing is saved to disk and nothing is shown on screen · 6v6 / 3v3 ·
+  SCR-APPOPTS-08 · `refbox/src/live_updates/mod.rs:142`, `refbox/src/live_updates/stats_sender.rs:27`,
+  `refbox/src/live_updates/stats_sender.rs:42`, list `refbox/src/tournament_manager/game_stats.rs:121`
 
 ## SOUND
 
@@ -3039,7 +3302,78 @@ _To be written._
 
 Scope: checking for and installing app updates.
 
-_To be written._
+The Updates page and its buttons are SCR-UPDATES-01 to -08; the items below give the rules behind
+them. There is no setting for updates and the app never checks or installs on its own.
+
+- **BEH-UPDATE-01** · Which builds can update themselves. Only the 64-bit ARM Linux build (the one used
+  on the Raspberry Pi) can; every other build shows the reduced Updates page, and a check or install
+  asked of it any other way is refused with a log line. The only route to the Updates page is Check
+  Version on App Options, which is greyed during a game; Beep Test's own settings have no route to it,
+  so the app cannot be updated while in Beep Test mode `[hardware]` · 6v6 / 3v3 / Rugby ·
+  SCR-APPOPTS-10, SCR-UPDATES-02 · `refbox/src/updater/release.rs:25`, refused
+  `refbox/src/app/mod.rs:6428`, `refbox/src/app/mod.rs:6485`, page
+  `refbox/src/app/view_builders/configuration.rs:2773`, only route
+  `refbox/src/app/view_builders/configuration.rs:612`
+
+- **BEH-UPDATE-02** · Checking. Check for Updates asks GitHub for the latest published release of the
+  refbox (drafts and pre-releases are not offered), over https, giving up after 10 seconds. An update is
+  offered only when that release's version number is higher than the running one (compared as major,
+  minor and patch numbers). What the operator sees: no answer, an answer that is not the expected
+  data (for example a hotel or venue Wi-Fi sign-in page) or any other error status: "Couldn't reach the
+  update server…"; refused as too many requests (HTTP 403): "The update server is busy…"; a release that
+  lacks the Pi program or its checksum file, or has an unreadable version: "The downloaded update wasn't
+  valid…", although nothing was downloaded. A result that arrives after CANCEL, or after the page was
+  left, is ignored `[hardware]` · 6v6 / 3v3 / Rugby · SCR-UPDATES-02, SCR-UPDATES-03, SCR-UPDATES-06 ·
+  `refbox/src/updater/net.rs:7`, timeout `refbox/src/updater/net.rs:10`, busy
+  `refbox/src/updater/net.rs:22`, newer `refbox/src/app/mod.rs:6459`, messages
+  `refbox/src/app/mod.rs:131`, ignored `refbox/src/app/mod.rs:6444`
+
+- **BEH-UPDATE-03** · Downloading and checking the download. Install is accepted only between games; a
+  press after a game has started returns to App Options. The app first checks it can write in the
+  folder the program is in, then downloads the new program there as `refbox.new` (up to 180 seconds),
+  then its checksum file (up to 30 seconds), and compares the download's SHA-256 checksum with it. A
+  failure stops there with the matching message (no space, no permission, no internet, not valid) and
+  the running program is untouched. CANCEL while downloading or checking returns to "Update available"
+  and the result, when it comes, is ignored. Note: the between-games check is made only when Install is
+  pressed; if the break runs out and a game starts while the update is downloading or being checked,
+  the install and the restart still go ahead during that game (code reading only, not run)
+  `[hardware]` · 6v6 / 3v3 / Rugby · SCR-UPDATES-06, SCR-UPDATES-07 · game check
+  `refbox/src/app/mod.rs:6494`, download `refbox/src/updater/net.rs:42`, checksum
+  `refbox/src/updater/net.rs:89`, `refbox/src/updater/verify.rs:4`, no later game check
+  `refbox/src/app/mod.rs:6533`, `refbox/src/app/mod.rs:6580`, `refbox/src/app/mod.rs:6662`
+
+- **BEH-UPDATE-04** · Installing. The downloaded program must first pass a test start: it is run on its
+  own and must exit cleanly without opening a window; if it does not, nothing is changed and "The
+  downloaded update wasn't valid" shows. Then the running program is kept beside it as
+  `refbox-v<old version>.bak` and the new one takes its place in a single step, so the program file is
+  never missing. A trial note is saved (BEH-UPDATE-05) and the app closes and starts the new version
+  with the same launch options. Waiting results, the saved link and the settings carry over through
+  their files (BEH-PORTAL-10, -17); a game in progress is not (BEH-UPDATE-03) `[hardware]` · 6v6 / 3v3 /
+  Rugby · SCR-UPDATES-03, SCR-UPDATES-07 · test start `refbox/src/app/mod.rs:6614`, swap
+  `refbox/src/updater/swap.rs:38`, trial `refbox/src/app/mod.rs:6631`, restart
+  `refbox/src/app/mod.rs:6677`, `refbox/src/main.rs:725`
+
+- **BEH-UPDATE-05** · Automatic revert. A newly installed version is on trial until it has run for 20
+  seconds. Its first start marks the trial as started; reaching 20 seconds clears it. If the app starts
+  again while the trial is still marked (the new version crashed, the power was cut, or the app was
+  restarted for any reason, its own language or mode restart included, within those 20 seconds), that
+  start puts the previous version back, launches it, and the app opens on the Updates page with
+  "Reverted to the previous version because the update didn't start correctly…", shown once. If the
+  previous version cannot be put back, the new version starts anyway (log line only) `[hardware]` · 6v6
+  / 3v3 / Rugby · SCR-UPDATES-03, SCR-UPDATES-06 · 20 seconds `refbox/src/app/mod.rs:4945`, cleared
+  `refbox/src/app/mod.rs:6772`, decision `refbox/src/updater/marker.rs:186`, revert
+  `refbox/src/main.rs:621`
+
+- **BEH-UPDATE-06** · Going back by hand. "Revert to Previous Version" is offered whenever a
+  `refbox-v<version>.bak` file is in the program's folder; confirming it puts that file back in place
+  of the running program and restarts the app, after which that copy is gone. If the file has gone by
+  the time Revert is pressed, "The downloaded update wasn't valid" shows. Note: a backup is replaced only
+  by one with the same version number, so after two or more updates older backups stay in the folder;
+  the one offered and used is whichever the folder listing gives first (UNCONFIRMED: which one that is
+  on the Pi), and it may not be the version installed just before the current one `[hardware]` · 6v6 /
+  3v3 / Rugby · SCR-UPDATES-05, SCR-UPDATES-08 · offered `refbox/src/app/mod.rs:2328`, revert
+  `refbox/src/app/mod.rs:6693`, `refbox/src/updater/swap.rs:74`, only same name replaced
+  `refbox/src/updater/swap.rs:46`
 
 ## MODE
 

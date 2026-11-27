@@ -2614,7 +2614,123 @@ how it ends, and switching one into another. The sounds they make are under SOUN
 Scope: penalties (timed and total dismissal): starting, running, serving and editing them across
 periods.
 
-_To be written._
+- **BEH-PENALTY-01** · Penalty lengths by mode. Hockey 6v6 offers 1m, 2m and 5m; Hockey 3v3 30s, 1m
+  and 2m; Rugby 2m, 4m and 5m; every mode also offers TD (total dismissal), which has no length and
+  never runs out. The lengths are 30 s, 60 s, 120 s, 240 s and 300 s. A new penalty starts on 1m in
+  Hockey 6v6, 30s in Hockey 3v3 and 2m in Rugby. Beep Test has no penalties · 6v6 / 3v3 / Rugby ·
+  SCR-PENALTYEDIT-03, SCR-PENALTIES-02, SCR-PENALTIES-05 · lengths
+  `refbox/src/tournament_manager/penalty.rs:24`, buttons
+  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:27`, default
+  `refbox/src/app/view_builders/penalties.rs:24`
+
+- **BEH-PENALTY-02** · Giving a penalty. Penalties are added on the Penalties screen and take effect
+  only on its APPLY; until then a new one reads "Pending". Each needs a player number from 1 to 99;
+  nothing else is required. When fouls are tracked an infraction can be chosen; otherwise the
+  penalty is saved with none. On APPLY each new penalty is stamped with the period and the game
+  clock reading at that moment, which is where its time starts counting from · 6v6 / 3v3 / Rugby ·
+  SCR-PENALTIES-06, SCR-PENALTYEDIT-02, SCR-PENALTYEDIT-06 · `refbox/src/penalty_editor.rs:331`,
+  `refbox/src/tournament_manager/mod.rs:1484`, number rule
+  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:185`, infraction picker
+  `penalty_edit.rs:136`
+
+- **BEH-PENALTY-03** · When a penalty's time runs. A penalty's time is worked out from the game clock,
+  so it runs only while the game clock runs in a playing period, and is held whenever the game clock
+  is: during every break (half time, the pre-overtime break, overtime half time, the pre-sudden-death
+  break, between games), under a team timeout, referee timeout or Hockey penalty shot, while TIME EDIT
+  is open, while Rugby play is paused, and while the score-confirmation window is open. It keeps
+  running when the game clock does under a Rugby penalty shot (BEH-TIMEOUT-11) or a Rugby referee
+  timeout switched from a shot (BEH-TIMEOUT-16). A penalty given while the clock is held, or during a
+  break, shows its full length and starts when play next runs. Time left over at the end of a period
+  carries into the next playing period of the same game, overtime and sudden death included; for
+  example a 2m penalty with 0:40 left when the second half ends serves its last 0:40 in the overtime
+  first half (or in sudden death when there is no overtime). For a one-period game see
+  BEH-PENALTY-13 · 6v6 / 3v3 / Rugby · SCR-MAIN-12, SCR-PENALTIES-01 ·
+  `refbox/src/tournament_manager/penalty.rs:58`, periods that count
+  `uwh-common/src/game_snapshot.rs:197`
+
+- **BEH-PENALTY-04** · Served. A timed penalty is served when its time left reaches 0:00; it then reads
+  "Served" and stays in the list (see BEH-PENALTY-05). The app makes no sound when a penalty ends
+  (nothing under `refbox/src/sound_controller/` reads penalties). A total dismissal is never served
+  during the game and reads "TD" on the Main screen and "Dismissed" on the Penalties screen · 6v6 /
+  3v3 / Rugby · SCR-MAIN-12, SCR-PENALTIES-01 · `refbox/src/tournament_manager/penalty.rs:137`,
+  `refbox/src/tournament_manager/mod.rs:3630`, Main screen text
+  `refbox/src/app/view_builders/shared_elements.rs:1108`
+
+- **BEH-PENALTY-05** · When served penalties leave the list. Served penalties are removed when the
+  second half, the overtime first half, the overtime second half or sudden death begins, whether it
+  begins by the clock or by START NOW, so a penalty served during a half stays on show, marked
+  Served, through the break after it. They are also removed after a sleep catch-up that lands in the
+  same game (BEH-GAME-FLOW-25), and on an APPLY that would leave a team with more than 8
+  (BEH-PENALTY-06). Total dismissals stay all game. A removed penalty stays in the game's record
+  (BEH-PENALTY-10) · 6v6 / 3v3 / Rugby · SCR-MAIN-12 · `refbox/src/tournament_manager/mod.rs:1581`,
+  by the clock `refbox/src/tournament_manager/mod.rs:2615`, START NOW
+  `refbox/src/tournament_manager/mod.rs:3273`, sleep `refbox/src/tournament_manager/mod.rs:2027`
+
+- **BEH-PENALTY-06** · At most 8 penalties per team. On APPLY, while a team's list holds more than 8,
+  its served penalties are removed, oldest first. If more than 8 remain (running penalties and total
+  dismissals), all of them are kept and in force, and the Confirmation page error variant opens with
+  the English text "The { teams } penalty list(s) is/are too long. Some penalties will not be visible
+  on the main page." Note: { teams } is a code form such as "BlackWhiteBundle { black: true, white:
+  false }", not a team name · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · limit
+  `refbox/src/penalty_editor.rs:425`, `refbox/src/tournament_manager/mod.rs:1556`, message
+  `refbox/src/app/mod.rs:5435`, `refbox/src/penalty_editor.rs:391`
+
+- **BEH-PENALTY-07** · Editing and deleting. An existing penalty can be changed to another player,
+  length, infraction or team, or marked for deletion; nothing changes until APPLY, and BACK or CANCEL
+  on the Penalties screen throws every change away. An edit keeps the penalty's original start, so
+  lengthening a served penalty makes it run again for the difference, and shortening a running one
+  below the time already served makes it served at once. Moving it to the other team puts it at the
+  end of that team's list. A deleted penalty is removed with no record · 6v6 / 3v3 / Rugby ·
+  SCR-PENALTIES-01, SCR-PENALTIES-04, SCR-PENALTYEDIT-05 · `refbox/src/tournament_manager/mod.rs:1527`,
+  delete `refbox/src/tournament_manager/mod.rs:1512`, `refbox/src/penalty_editor.rs:275`
+
+- **BEH-PENALTY-08** · Changes are matched to penalties by their place in the list when the Penalties
+  screen opened. Note: if the list changes underneath while the screen is open (served penalties
+  removed because the second half or another playing period began, or the finished game's penalties
+  cleared during the between-games break, BEH-GAME-FLOW-13), APPLY edits or deletes whichever penalty
+  is now in that place, or fails part-way and opens the Confirmation page error variant. When the
+  score-confirmation window opens while the screen is open, the app leaves it and the unsaved changes
+  are lost (BEH-SCORE-08) · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · session copy
+  `refbox/src/penalty_editor.rs:188`, applied by place `refbox/src/penalty_editor.rs:363`,
+  `refbox/src/tournament_manager/mod.rs:1512`, `refbox/src/tournament_manager/mod.rs:1527`
+
+- **BEH-PENALTY-09** · TIME EDIT and penalties. Because penalty time follows the game clock, setting
+  the game clock forward serves that much of every running penalty, and setting it back gives that
+  much back to every penalty still in the list. A penalty that would then have more than its full
+  length left (the clock set back to before it was given) is restarted at the new clock reading with
+  its full length · 6v6 / 3v3 / Rugby · SCR-BANNER-07, SCR-TIMEEDIT-01 ·
+  `refbox/src/tournament_manager/mod.rs:3289`, called from `refbox/src/app/mod.rs:5167`
+
+- **BEH-PENALTY-10** · What is recorded. Each penalty goes into the game's result with its team,
+  player, length (or total dismissal), the period and game clock reading when it was given, and the
+  time of day. The infraction is not part of the record. A penalty is recorded when it leaves the
+  list as served (BEH-PENALTY-05, -06), and every penalty still in the list is recorded when the game
+  ends (BEH-GAME-FLOW-11). Sending the result is under PORTAL · 6v6 / 3v3 / Rugby · — ·
+  `refbox/src/tournament_manager/game_stats.rs:173`, at removal
+  `refbox/src/tournament_manager/mod.rs:1599`, at game end `refbox/src/tournament_manager/mod.rs:2249`
+
+- **BEH-PENALTY-11** · Penalties do not carry over to the next game. Once the game has ended, every
+  penalty counts as served: the Main screen shows each one, total dismissals included, as "Served".
+  Note: the Penalties screen shows a total dismissal from the finished game as "#7 - 0:00 (TD)". The
+  list clears with the rest of the finished game (BEH-GAME-FLOW-13) · 6v6 / 3v3 / Rugby ·
+  SCR-MAIN-12, SCR-PENALTIES-01 · `refbox/src/tournament_manager/penalty.rs:109`, Main screen
+  `refbox/src/tournament_manager/penalty.rs:155`, Penalties screen
+  `refbox/src/tournament_manager/mod.rs:3630`
+
+- **BEH-PENALTY-12** · A penalty given between games. Given while the finished game is still on show
+  (its first 2:00, BEH-GAME-FLOW-13), it is cleared with that game. Given after that, it belongs to
+  the next game: it shows its full length during the break and starts running with the first half ·
+  6v6 / 3v3 / Rugby · SCR-PENALTIES-02 · clear `refbox/src/tournament_manager/mod.rs:2467`,
+  `refbox/src/tournament_manager/mod.rs:993`, kept at kickoff
+  `refbox/src/tournament_manager/mod.rs:2340`, `refbox/src/tournament_manager/penalty.rs:89`
+
+- **BEH-PENALTY-13** · A one-period game that goes to overtime or sudden death. Note: the penalty
+  timing counts a second half even in a one-period game, where none is played. A timed penalty still
+  running when the one period ends is therefore counted as having run one more full GAME LENGTH, so
+  unless its length is longer than that it shows as served from the pre-overtime (or
+  pre-sudden-death) break and is not served in overtime or sudden death · 6v6 / 3v3 / Rugby ·
+  SCR-LENGTHEDIT-01 · `refbox/src/tournament_manager/penalty.rs:73`,
+  `uwh-common/src/game_snapshot.rs:197`, `uwh-common/src/game_snapshot.rs:221`
 
 ## OVERTIME
 
@@ -2711,13 +2827,146 @@ Sudden Death page.
 
 Scope: recording goals and scorers, editing the score, and the score-confirmation window.
 
-_To be written._
+- **BEH-SCORE-01** · Recording a goal. SCORE BLACK or SCORE WHITE adds one goal to that team. It can be
+  pressed in every period except between games, breaks and running timeouts included. With TRACK CAP
+  NUMBER `track-cap-number` on (default YES) the scorer page opens first and the goal is added only
+  on its DONE, which needs a player number from 1 to 99 or TEAM SCORE; CANCEL adds nothing. With it off
+  the goal is added at once with no scorer. In sudden death the goal ends the game (BEH-OVERTIME-06);
+  in the pre-sudden-death break it does not · 6v6 / 3v3 / Rugby · SCR-MAIN-11, SCR-ADDSCORE-02,
+  SCR-ADDSCORE-04, SCR-APPOPTS-03, SCR-KEYPAD-03 · `refbox/src/app/mod.rs:5239`,
+  `refbox/src/app/mod.rs:5851`, rule `refbox/src/app/view_builders/keypad_pages/score_add.rs:71`,
+  default `refbox/src/config.rs:407`
+
+- **BEH-SCORE-02** · What is recorded for each goal: the team, the scorer's cap number (0 for a TEAM
+  SCORE goal or when TRACK CAP NUMBER is off), the period, the game clock reading at the goal (time
+  left; in a sudden death with no maximum, time played), and the time of day. A goal scored during a
+  break is recorded against that break and its clock. Score Edit records no goal and removes none:
+  lowering a score there leaves the goals already recorded as they are, so the list of goals can
+  disagree with the final score. Sending the result is under PORTAL · 6v6 / 3v3 / Rugby · — ·
+  `refbox/src/tournament_manager/game_stats.rs:44`, `refbox/src/tournament_manager/mod.rs:343`,
+  edits `refbox/src/tournament_manager/mod.rs:465`
+
+- **BEH-SCORE-03** · The latest goal is marked as the recent goal, with its team and scorer, until the
+  game clock has run 15 seconds past it or the period changes; while the clock is stopped it stays
+  marked, and in a sudden death with no maximum (a clock counting up) only a period change unmarks
+  it. A disallowed sudden-death goal is unmarked at once (BEH-OVERTIME-08). What the displays do
+  with it is under PANEL · 6v6 / 3v3 / Rugby · — · `refbox/src/tournament_manager/mod.rs:47`,
+  `refbox/src/tournament_manager/mod.rs:53`, `refbox/src/tournament_manager/mod.rs:356`
+
+- **BEH-SCORE-04** · Score Edit. Tapping a team's score opens it in every period except between games;
+  "+" and "-" change a score by one, each score staying between 0 and 255. APPLY sets both scores to
+  what is shown and does nothing else, except in sudden death (BEH-OVERTIME-07); BACK or CANCEL
+  changes nothing. Because it is greyed between games, a finished game's score cannot be changed
+  from the Main screen once the score-confirmation window has closed · 6v6 / 3v3 / Rugby ·
+  SCR-MAIN-10, SCR-SCOREEDIT-01, SCR-SCOREEDIT-04, SCR-SCOREEDIT-05 · `refbox/src/app/mod.rs:5230`,
+  `refbox/src/app/mod.rs:5274`, `refbox/src/app/mod.rs:5287`
+
+- **BEH-SCORE-05** · The score-confirmation window opens at the end of the second half and the
+  overtime second half whatever the score, when a sudden death with a maximum runs out, on a
+  sudden-death goal or score edit, and when ending a timeout ends the game (BEH-GAME-FLOW-09,
+  BEH-OVERTIME-03, -06, -07, -09, BEH-TIMEOUT-17). Its length is set out in SCR-SCORECONFIRM-05; with
+  the default settings it is 1:30 (90 s) after the second half (half of the 3:00 pre-overtime break),
+  0:30 (30 s) after the overtime second half (half of the 1:00 pre-sudden-death break) and 2:00
+  (120 s) in sudden death (half of the 4:00 minimum break) · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02,
+  SCR-SCORECONFIRM-05 · `refbox/src/tournament_manager/mod.rs:3360`, defaults
+  `uwh-common/src/config.rs:63`, `uwh-common/src/config.rs:64`, `uwh-common/src/config.rs:67`
+
+- **BEH-SCORE-06** · YES closes the window with the score as shown. NO opens the final-score page,
+  where the score can be corrected; its CANCEL is greyed, so it is left by DONE or by the countdown,
+  which keeps running. DONE closes the window with the score as corrected. Either way the outcome
+  follows from the score at that moment: unequal, the game ends; level, the game goes on to
+  overtime or sudden death when allowed, or ends as a draw (BEH-GAME-FLOW-09, BEH-OVERTIME-03, -08).
+  So a correction can turn a finished game into one that goes to overtime, and the reverse · 6v6 /
+  3v3 / Rugby · SCR-SCORECONFIRM-03, SCR-SCORECONFIRM-04, SCR-SCOREEDIT-02, SCR-SCOREEDIT-03,
+  SCR-SCOREEDIT-06 · `refbox/src/app/mod.rs:7758`, `refbox/src/app/mod.rs:5287`, outcome
+  `refbox/src/tournament_manager/mod.rs:3485`
+
+- **BEH-SCORE-07** · When the countdown runs out, the window closes with the score the game holds, as
+  if YES had been pressed: a score typed on the final-score page but not saved with DONE is dropped.
+  The outcome is the same as in BEH-SCORE-06, so a level score still goes on to overtime or sudden
+  death when allowed. With CONFIRM SCORE AT GAME END `confirm-score-at-game-end` off, the window at
+  the end of a second half, overtime second half or timed sudden death closes at once with no screen;
+  a sudden-death goal or score edit, and a timeout that ends the game, still show the Score
+  Confirmation screen (BEH-OVERTIME-06, BEH-TIMEOUT-17) · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-05,
+  SCR-APPOPTS-02 · expiry `refbox/src/tournament_manager/mod.rs:2706`, app
+  `refbox/src/app/mod.rs:7789`, setting off `refbox/src/app/mod.rs:7732`
+
+- **BEH-SCORE-08** · Whatever page is open when the window opens at the end of a period is closed
+  without saving: the app goes to Score Confirmation (or, with CONFIRM SCORE AT GAME END off, to the
+  Main screen). A score being edited, a goal being entered on the scorer page, and unsaved penalty,
+  warning or foul changes are lost · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02 ·
+  `refbox/src/app/mod.rs:7722`, `refbox/src/app/mod.rs:7753`
 
 ## WARN-FOUL
 
 Scope: warnings and fouls: recording, editing and when they are tracked.
 
-_To be written._
+- **BEH-WARN-FOUL-01** · When they are tracked. Warnings and fouls can be recorded only when fouls are
+  tracked: TRACK FOULS AND WARNINGS `track-fouls-and-warnings` (default NO) and TRACK CAP NUMBER
+  `track-cap-number` (default YES) both on. Otherwise ADD WARNING, ADD FOUL and the FOULS AND
+  WARNINGS panel are not drawn, so none of their screens can be reached, and the penalty page has no
+  infraction picker. Turning tracking off hides the controls only: warnings and fouls already
+  recorded stay in the game, and its fouls are still recorded when it ends (BEH-WARN-FOUL-05) · 6v6 /
+  3v3 / Rugby · SCR-APPOPTS-03, SCR-APPOPTS-07, SCR-MAIN-02, SCR-MAIN-03, SCR-MAIN-09,
+  SCR-PENALTYEDIT-02 · `refbox/src/config.rs:490`, defaults `refbox/src/config.rs:407`,
+  `refbox/src/config.rs:414`, controls `refbox/src/app/view_builders/main_view.rs:97`, no check at
+  game end `refbox/src/tournament_manager/mod.rs:2259`
+
+- **BEH-WARN-FOUL-02** · Kinds. A warning always belongs to Black or White, and is either for a player
+  (a number from 1 to 99) or a team warning with no player. A foul is against Black or White, and then
+  always names a player (1 to 99), or it is an equal foul, with no team and no player. Every warning
+  and foul needs an infraction other than "?" · 6v6 / 3v3 / Rugby · SCR-ADDWARNING-02,
+  SCR-ADDWARNING-06, SCR-ADDFOUL-01, SCR-ADDFOUL-05 · warning rule
+  `refbox/src/app/view_builders/keypad_pages/warning_add.rs:98`, foul rule
+  `refbox/src/app/view_builders/keypad_pages/foul_add.rs:93`
+
+- **BEH-WARN-FOUL-03** · Recording. Each warning or foul is stamped with the period, the game clock
+  reading and the time of day: from the Main screen when DONE is pressed, from the Warnings or Fouls
+  screen when APPLY is pressed (the screens' rules are under Part 1, group (c)). Neither has any
+  effect on the clocks, the score or the timeouts · 6v6 / 3v3 / Rugby · SCR-ADDWARNING-06,
+  SCR-ADDFOUL-05, SCR-WARNINGS-06, SCR-FOULS-06 · `refbox/src/tournament_manager/mod.rs:1612`,
+  `refbox/src/tournament_manager/mod.rs:1640`, `refbox/src/app/mod.rs:5600`,
+  `refbox/src/app/mod.rs:5654`
+
+- **BEH-WARN-FOUL-04** · Editing and deleting. An edit can change the team (for a foul, to or from
+  equal), the player and the infraction; it keeps the original stamp. Moving an entry to another team
+  or column puts it at the end of that list, so it shows as the newest there. A deleted entry is gone
+  with no record. There is no limit on how many warnings or fouls a list holds · 6v6 / 3v3 / Rugby ·
+  SCR-WARNINGS-01, SCR-WARNINGS-06, SCR-FOULS-01, SCR-FOULS-06, SCR-ADDWARNING-05, SCR-ADDFOUL-04 ·
+  `refbox/src/tournament_manager/mod.rs:1677`, `refbox/src/tournament_manager/mod.rs:1709`, delete
+  `refbox/src/tournament_manager/mod.rs:1743`, `refbox/src/tournament_manager/mod.rs:1758`, no limit
+  `refbox/src/penalty_editor.rs:559`
+
+- **BEH-WARN-FOUL-05** · What is recorded. When the game ends, every Black or White foul goes into the
+  game's result with its team, player, infraction, period, game clock reading and time of day. Equal
+  fouls and warnings are not part of the result. Sending the result is under PORTAL · 6v6 / 3v3 /
+  Rugby · — · `refbox/src/tournament_manager/mod.rs:2259`,
+  `refbox/src/tournament_manager/game_stats.rs:93`
+
+- **BEH-WARN-FOUL-06** · Warnings, fouls and penalties are separate records. A warning or foul never
+  gives a penalty, a penalty never adds a warning or foul, and no number of warnings or fouls
+  triggers anything; the only effect of a count is on the Main screen layout (4 or more warnings,
+  SCR-MAIN-08). A penalty's own infraction (SCR-PENALTYEDIT-02) is kept with the penalty only · 6v6 /
+  3v3 / Rugby · SCR-MAIN-08 · warnings and fouls are added only at `refbox/src/app/mod.rs:5600`,
+  `refbox/src/app/mod.rs:5654`, `refbox/src/penalty_editor.rs:625`, `refbox/src/penalty_editor.rs:720`
+
+- **BEH-WARN-FOUL-07** · Warnings and fouls belong to one game. They are cleared with the finished game
+  during the between-games break or at kickoff (BEH-GAME-FLOW-13), and by RESTART. One recorded
+  between games while the finished game is still on show is cleared with it; one recorded after that
+  belongs to the next game, stamped "between games" · 6v6 / 3v3 / Rugby · SCR-WFSUMMARY-01,
+  SCR-WFSUMMARY-02 · `refbox/src/tournament_manager/mod.rs:993`,
+  `refbox/src/tournament_manager/mod.rs:2340`, `refbox/src/tournament_manager/mod.rs:2467`
+
+- **BEH-WARN-FOUL-08** · An entry left open. When the game ends while a warning or foul is being typed,
+  or while the Warnings or Fouls screen holds unsaved changes, the app leaves the screen and nothing is
+  saved; the next EDIT WARNINGS or EDIT FOULS starts afresh and discards the changes left open (Part 1,
+  group (c), and BEH-SCORE-08). Note: as with penalties (BEH-PENALTY-08), changes on those screens are
+  matched by place in the list when the screen opened. If the finished game's warnings and fouls
+  are cleared while the screen is open between games, an APPLY that includes an edit or a deletion
+  fails, saves nothing and opens the Confirmation page error variant; one with only new entries adds
+  them to the next game · 6v6 / 3v3 / Rugby · SCR-WARNINGS-06, SCR-FOULS-06,
+  SCR-CONFIRM-03 · `refbox/src/app/mod.rs:7728`, discard `refbox/src/app/mod.rs:5351`,
+  `refbox/src/app/mod.rs:5361`, by place `refbox/src/penalty_editor.rs:363`
 
 ## PORTAL
 

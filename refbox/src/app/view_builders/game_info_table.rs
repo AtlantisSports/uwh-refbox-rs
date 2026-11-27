@@ -299,6 +299,8 @@ pub(in super::super) fn game_info_rows(
 /// One note per game the portal marks skipped that starts strictly between the
 /// last game and the upcoming one, on the upcoming game's court. Nothing unless
 /// both games are in the schedule: without both start times there is no window.
+/// Nothing either when the last game was on another court: after a court switch
+/// the window would list games this refbox never stepped past.
 fn skipped_game_notes(
     schedule: Option<&Schedule>,
     last_game: Option<&GameNumber>,
@@ -312,6 +314,9 @@ fn skipped_game_notes(
     else {
         return Vec::new();
     };
+    if last.court != upcoming.court {
+        return Vec::new();
+    }
     schedule
         .skipped_games_on_court_between(&upcoming.court, last.start_time, upcoming.start_time)
         .into_iter()
@@ -2111,5 +2116,24 @@ mod tests {
             None,
         );
         assert!(notes(&rows).is_empty(), "no last game: {:?}", notes(&rows));
+    }
+
+    #[test]
+    fn no_note_when_the_last_game_was_on_another_court() {
+        // After a court switch: the last game ended was game 8 on Court 2 at 09:00,
+        // the upcoming one is game 13 on Court 1. Games 11 and 12 fall inside the
+        // window on Court 1, but this refbox never stepped past them.
+        let mut schedule = schedule_with_skipped_games();
+        let g8 = uwh_common::uwhportal::schedule::Game {
+            number: "8".to_string(),
+            court: "Court 2".to_string(),
+            ..schedule.games["9"].clone()
+        };
+        schedule.games.insert(g8.number.clone(), g8);
+        let rows = skipped_game_notes(Some(&schedule), Some(&"8".to_string()), &"13".to_string());
+        assert!(notes(&rows).is_empty(), "court switch: {:?}", notes(&rows));
+        // Control: the same window from game 9 on Court 1 does list them.
+        let rows = skipped_game_notes(Some(&schedule), Some(&"9".to_string()), &"13".to_string());
+        assert_eq!(notes(&rows).len(), 2);
     }
 }

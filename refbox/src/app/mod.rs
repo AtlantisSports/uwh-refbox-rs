@@ -3875,6 +3875,9 @@ impl RefBoxApp {
             if tm.current_period() != GamePeriod::BetweenGames {
                 return Some(ConfirmationKind::GameConfigChangedFromApply(new_config));
             }
+            // The game the engine held before this APPLY, to tell a hand pick
+            // from the refbox's own automatic choice shown back on the page.
+            let held_before = tm.next_game_info().as_ref().map(|info| info.number.clone());
             // Safety: precondition checked above (period != BetweenGames / next-game info just set); error path is unreachable in this control flow.
             tm.set_config(new_config.clone()).unwrap();
 
@@ -3930,7 +3933,9 @@ impl RefBoxApp {
             self.config.game = new_config;
             self.commit_link_selection(link);
             // After the commit, which clears the hand pick when the event changes.
-            self.next_game_picked_by_hand = Some(picked);
+            if is_hand_pick(&picked, held_before.as_ref()) {
+                self.next_game_picked_by_hand = Some(picked);
+            }
             return None;
         }
 
@@ -3947,6 +3952,10 @@ impl RefBoxApp {
             if tm.current_period() != GamePeriod::BetweenGames {
                 return Some(ConfirmationKind::GameNumberChangedFromApply);
             }
+            // The game the engine held before this APPLY. Between games the page
+            // opens on it, so the guard above holds even when the operator left it
+            // alone; only a different game is a hand pick.
+            let held_before = tm.next_game_info().as_ref().map(|info| info.number.clone());
             let next_game_info = if edited.uses_remote() {
                 let (game, timing) = edited
                     .schedule
@@ -3974,7 +3983,9 @@ impl RefBoxApp {
             } else {
                 tm.set_next_game(next_game_info);
             }
-            picked = Some(edited.game_number.clone());
+            if is_hand_pick(&edited.game_number, held_before.as_ref()) {
+                picked = Some(edited.game_number.clone());
+            }
         }
 
         std::mem::drop(tm);
@@ -4074,6 +4085,9 @@ impl RefBoxApp {
                 let edited = self.edited_settings.as_ref().unwrap();
                 let link = LinkSelection::from_edited(edited);
                 let picked = edited.game_number.clone();
+                // Mid-game the game the engine holds is the one in play, which is
+                // what the page opened on: keeping it is not a hand pick.
+                let hand_pick = is_hand_pick(&picked, Some(&self.snapshot.game_number));
                 let mut tm = self.tm.lock();
                 let now = Instant::now();
                 tm.reset_game(now);
@@ -4134,7 +4148,9 @@ impl RefBoxApp {
                 // Before `persist_config`, which writes the source this sets.
                 self.commit_link_selection(link);
                 // After the commit, which clears the hand pick when the event changes.
-                self.next_game_picked_by_hand = Some(picked);
+                if hand_pick {
+                    self.next_game_picked_by_hand = Some(picked);
+                }
                 self.persist_config();
                 // Paired with `persist_config` exactly as the live Apply path pairs
                 // them. The note is what a relaunch restores from, so committing the
@@ -11112,6 +11128,14 @@ struct Anchor<'a> {
     remembered_start: Option<time::OffsetDateTime>,
 }
 
+/// Whether a Settings APPLY that leaves `chosen` as the next game records it as
+/// picked by hand: only when it differs from the game the engine held when the
+/// APPLY began. The page opens on the held game, so applying it unchanged keeps
+/// the refbox's own automatic choice, which must still yield to a forfeit.
+fn is_hand_pick(chosen: &GameNumber, held_before: Option<&GameNumber>) -> bool {
+    held_before != Some(chosen)
+}
+
 /// Decide what a freshly-received schedule means for the upcoming game.
 ///
 /// The refbox never invents a game: every answer here comes from the schedule or
@@ -11214,6 +11238,26 @@ fn next_game_from_schedule(
         // The anchor is not in this schedule and no start time was remembered for
         // it, so nothing can be judged. Not a guess, and not "finished".
         None => NextGameFromSchedule::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod is_hand_pick_tests {
+    use super::*;
+
+    #[test]
+    fn applying_the_held_game_unchanged_is_not_a_hand_pick() {
+        assert!(!is_hand_pick(&"11".to_string(), Some(&"11".to_string())));
+    }
+
+    #[test]
+    fn choosing_a_different_game_is_a_hand_pick() {
+        assert!(is_hand_pick(&"12".to_string(), Some(&"11".to_string())));
+    }
+
+    #[test]
+    fn choosing_a_game_when_none_was_held_is_a_hand_pick() {
+        assert!(is_hand_pick(&"11".to_string(), None));
     }
 }
 
@@ -11470,7 +11514,7 @@ mod refresh_next_game_tests {
                 &schedule,
                 None,
                 Some(&"12".to_string()),
-                None,
+                Some(&"12".to_string()),
                 anchor(&"9".to_string(), None),
                 Some("Court 1"),
                 NOW,

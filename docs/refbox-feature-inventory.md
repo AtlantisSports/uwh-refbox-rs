@@ -35,7 +35,7 @@ IDs are never reused or renumbered. A removed item keeps its ID with a note sayi
 3. **What it does**
 4. **Shown when**: the condition from the code that decides whether the element is drawn, whether it
    can be pressed (enabled), and whether its label changes. "Always" means no condition.
-5. **Goes to**: the screen it opens. Screens described in a later group are named, not numbered.
+5. **Goes to**: the screen it opens. Some entries name the screen instead of giving its ID.
 6. **Source**: `path:line`, or `UNCONFIRMED: <what could not be checked>`.
 
 **Settings named in conditions.** Conditions name a setting by its on-screen label and key, for
@@ -135,9 +135,9 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9616`.
 
 - **SCR-RIBBON-01** · "BLACK / TIMEOUT" `dark-timeout-line-1` + `dark-timeout-line-2` (and the White
   mirror "WHITE / TIMEOUT" `light-timeout-line-1` + `light-timeout-line-2`) · Starts a team timeout for
-  that team · No timeout running. Enabled only in the first or second half, while the team has
+  that team · With no timeout running: enabled only in the first or second half, while the team has
   timeouts left; greyed otherwise (overtime, sudden death and breaks included). During a referee
-  timeout or a penalty shot both team buttons keep this label and are greyed · — ·
+  timeout or a penalty shot: the same label on both team buttons, greyed · — ·
   `refbox/src/app/view_builders/shared_elements.rs:250`, during a referee timeout or penalty shot
   `shared_elements.rs:290`, `shared_elements.rs:365`, rule
   `refbox/src/tournament_manager/mod.rs:1005`
@@ -493,10 +493,10 @@ banner and the timeout ribbon.
 ### Keypad panel (shared by the number-entry pages)
 
 How you reach it: it is the left-hand panel of the Add Score page, the Penalty edit page, the Game
-Number page, and (in other groups) the Add Foul, Add Warning and Portal login pages. The right-hand side
-belongs to each page. The Team Timeouts page does not use it. Built by
-`refbox/src/app/view_builders/keypad_pages/mod.rs:44`. Every keypad page shows the time banner and the
-timeout ribbon.
+Number page, and the Add Foul (SCR-ADDFOUL), Add Warning (SCR-ADDWARNING) and Portal login
+(SCR-PORTALLOGIN) pages. The right-hand side belongs to each page. The Team Timeouts page does not use
+it. Built by `refbox/src/app/view_builders/keypad_pages/mod.rs:44`. Every keypad page shows the time
+banner and the timeout ribbon.
 
 - **SCR-KEYPAD-01** · Title row: the page's label on the left, the value on the right. Labels: "PLAYER /
   NUMBER:" `player-number` (Add Score, Penalty, Add Foul, Add Warning), "GAME / NUMBER:" `game-number`
@@ -659,7 +659,7 @@ the time banner and the timeout ribbon.
 
 ### Confirmation page
 
-How you reach it: it is raised by an action that needs a decision, mostly a settings APPLY (group b)
+How you reach it: it is raised by an action that needs a decision, mostly a settings APPLY (the Settings pages)
 and RESTART on the Game Information screen. It shows one message and one to four buttons; which ones
 depend on what raised it. No title. Built by `refbox/src/app/view_builders/confirmation.rs:12`;
 choices handled at `refbox/src/app/mod.rs:7515`. Shows the time banner (locked) and the timeout ribbon.
@@ -1933,10 +1933,11 @@ when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
 ## Group (e): Beep Test
 
 Beep Test is the app mode for running a referee or player fitness test: timed laps grouped into
-levels; in the standard schedules each level's laps are shorter than the last level's. The app is
-put into this mode with APP MODE on App Options (SCR-APPOPTS-01, then a restart) and opens on the
-Beep Test screen whenever it starts in this mode (`refbox/src/app/mod.rs:4725`). The game screens and their settings (groups a to d) are not used
-in this mode; the one exception is the startup rollback notice described at SCR-UPDATES-06.
+levels; in the standard schedules each level's laps are shorter than the last level's. The app is put
+into this mode with APP MODE on App Options (SCR-APPOPTS-01), then the confirmation page
+(SCR-CONFIRM-08) and a restart, and opens on the Beep Test screen whenever it starts in this mode
+(`refbox/src/app/mod.rs:4725`). The game screens and their settings (groups a to d) are not used in
+this mode; the one exception is the startup rollback notice described at SCR-UPDATES-06.
 
 None of the Beep Test screens draws the time banner or the timeout ribbon (the Beep Test builders do
 not build a banner; ribbon left out at `refbox/src/app/mod.rs:9625`, `refbox/src/app/mod.rs:9630`).
@@ -2044,11 +2045,13 @@ player display brightness here.
   `refbox/src/app/view_builders/beep_test_settings.rs:137`, handler `refbox/src/app/mod.rs:8811`
 - **SCR-BEEPSETTINGS-08** · "RESTART TO APPLY" `restart-to-apply` (blue, bottom right) · Saves the new
   mode and restarts the app in it, at once, with no confirmation page. It also unlinks the linked
-  event, and when the game source is the Portal it discards any game results still waiting to be sent
-  · Shown only when the mode held on APP MODE differs from the mode in use and the test has not run;
+  event, and when the game source is the Portal it discards any game results still waiting to be sent.
+  Normally there are none: switching into Beep Test on the Portal goes through the confirmation page
+  (SCR-CONFIRM-08), whose restart already empties that list · Shown only when the mode held on APP MODE differs from the mode in use and the test has not run;
   otherwise the slot is empty · — (the app restarts) ·
   `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9196`,
-  discard `refbox/src/app/mod.rs:9221`
+  discard `refbox/src/app/mod.rs:9221`, earlier
+  emptying `refbox/src/app/mod.rs:3492`, `refbox/src/app/mod.rs:4164`
 
 ### Beep Test sound page
 
@@ -2128,8 +2131,8 @@ the court-length presets. The schedule as delivered is REF 25M (`refbox/src/conf
 - **SCR-BEEPLEVELS-02** · "LEVEL" `beep-test-top-level-label` with the chosen level's number, then "-"
   and "+" (blue, or grey when not pressable; fixed symbols) · "-" deletes the chosen level; the level
   before it is then chosen (or, when the first level was deleted, the new first level). "+" copies
-  the chosen level, puts the copy right after it and chooses the copy, so the number goes up although
-  a level has been added, not moved to · "-" greyed when only one level is left; "+" greyed at 10
+  the chosen level, puts the copy right after it and chooses the copy, so LEVEL then shows the copy's
+  number, one higher than before · "-" greyed when only one level is left; "+" greyed at 10
   levels · — · `refbox/src/app/view_builders/beep_test_settings.rs:798`, handlers
   `refbox/src/app/mod.rs:9140`, `refbox/src/app/mod.rs:9121`
 - **SCR-BEEPLEVELS-03** · "TIME" `beep-test-edit-time` with the chosen level's lap time in seconds,
@@ -2145,8 +2148,8 @@ the court-length presets. The schedule as delivered is REF 25M (`refbox/src/conf
   "REF 22M" and "22M", "REF 21M" and "21M" ("REF" is `beep-test-preset-ref`; the pool lengths are
   fixed text) · Replaces the whole held schedule with the standard one for that pool length and
   chooses level 1. The REF buttons give the shorter 26-lap referee schedule, the others the full
-  37-lap schedule. The button whose schedule matches the held schedule is blue; after any hand edit
-  none is · Always · — · `refbox/src/app/view_builders/beep_test_settings.rs:494`, order
+  37-lap schedule. The button whose schedule matches the held schedule is blue; when the held schedule
+  matches no preset, none is · Always · — · `refbox/src/app/view_builders/beep_test_settings.rs:494`, order
   `beep_test_settings.rs:472`, handler `refbox/src/app/mod.rs:9152`, schedules
   `refbox/src/config.rs:322`
 - **SCR-BEEPLEVELS-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away the held changes ·
@@ -2194,12 +2197,9 @@ Command-line options and developer settings. These stay out of the manual.
   pressed · Only when the app is started with this option · — · `refbox/src/main.rs:146`,
   `refbox/src/app/mod.rs:4632`
 
-_Other groups add their entries here._
-
 ## Keys not shown as labels
 
-Translation keys used in the code covered so far that never appear on screen as written, with the
-reason. Other groups add their entries here.
+Translation keys used in the code that never appear on screen as written, with the reason.
 
 - `num-tos-per-half`, `num-tos-per-game`: the title-row labels for the Team Timeouts page
   (`refbox/src/app/message.rs:1105`), but that page is drawn without the keypad panel

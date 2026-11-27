@@ -498,17 +498,19 @@ timeout ribbon.
 
 - **SCR-KEYPAD-01** · Title row: the page's label on the left, the value on the right. Labels: "PLAYER /
   NUMBER:" `player-number` (Add Score, Penalty, Add Foul, Add Warning), "GAME / NUMBER:" `game-number`
-  (Game Number) · Shows what is being entered and the number so far. On the player pages it shows "-"
-  (a fixed symbol) when no player is chosen · Always · — ·
+  (Game Number), "CODE" `portal-login-code` (Portal login) · Shows what is being entered and the
+  number so far. On the player pages it shows "-" (a fixed symbol) when no player is chosen · Always · — ·
   `refbox/src/app/view_builders/keypad_pages/mod.rs:296`, labels `refbox/src/app/message.rs:1098`,
-  value `keypad_pages/mod.rs:235`
+  value `keypad_pages/mod.rs:235`, Portal login label `refbox/src/app/message.rs:1107`
 - **SCR-KEYPAD-02** · Number pad: "7" "8" "9" / "4" "5" "6" / "1" "2" "3" / "0" and a backspace icon
   (digits are fixed symbols, not translated) · Each digit adds to the end of the number; backspace
   removes the last digit. A digit that would go past the page's maximum is ignored (player 99, game
-  number 9999) · Shown when the player grid is not shown (SCR-KEYPAD-03). Greyed and not pressable when
-  the entry names no player: a team goal, an "equal" foul, or a team warning · — ·
+  number 9999, Portal login code 999999) · Shown when the player grid is not shown (SCR-KEYPAD-03).
+  Greyed and not pressable when the entry names no player: a team goal, an "equal" foul, or a team
+  warning · — ·
   `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:255`, digit
-  handling `refbox/src/app/mod.rs:5750`, maximums `refbox/src/app/message.rs:1086`
+  handling `refbox/src/app/mod.rs:5750`, maximums `refbox/src/app/message.rs:1086`,
+  Portal login `refbox/src/app/message.rs:1094`
 - **SCR-KEYPAD-03** · Player grid: the team's cap numbers as buttons in the team's colour, in rows of
   three, lowest first, each number once (6 cells in Hockey 3v3, 12 in Hockey 6v6, 15 in Rugby; leftover
   cells blank). On a roster larger than that, the highest numbers are left off and can only be entered
@@ -1738,24 +1740,38 @@ check `refbox/src/app/mod.rs:5733`, reopened `refbox/src/app/mod.rs:7660`. It us
   never sees it · Always pressable · Leaves at once, like CANCEL: Game Options page (SCR-GAMEOPTS)
   normally, the Portal detail page (SCR-PORTALDETAIL) when no settings are being edited. When the
   site answers: (a) the key is accepted: it is saved at once against that site and event, ACCESS
-  TOKEN turns "Connected" (only if the held event is still the one the code was sent for), waiting
-  results are retried straight away, the schedule is fetched again, and the app opens the Game
+  TOKEN turns "Connected" (only if the held event is still the one the code was sent for), yellow
+  "Score not sent" results are retried on the next try (red "Score send error" and "Stats not sent"
+  rows are left for the operator: Retry, or RETRY ALL), the schedule is fetched again, and the app
+  opens the Game
   Options page; (b) the code is wrong, or the site was not expecting this refbox: SCR-CONFIRM-05;
   (c) the site sends a key that is empty or cannot be used: SCR-CONFIRM-06. (d) No answer within 10
-  seconds, or a network failure: nothing is shown on screen (a log line only), and ACCESS TOKEN keeps
-  showing "Checking..." until the Game Options page is opened again, which checks afresh. (e) An
+  seconds, a network failure, or any other error answer from the site (any other status, or a reply
+  without a key or a known reason): nothing is shown on screen (a log line only), and ACCESS TOKEN
+  keeps showing "Checking..." until Settings is left and opened again, which checks a saved key
+  afresh, or shows "Tap to Connect" with no check if there is none. Switching to another Settings
+  page and back to Game Options does not re-check. (e) An
   answer from a site the refbox has since switched away from is thrown away silently and the screen
   does not change. Note: on (a) the app always opens the Game Options page, which needs settings
-  being edited; if the operator has left Settings before the answer arrives there are none, and the
-  page's builder would then stop the app (code reading only, not run) ·
+  being edited; if there are none when the answer arrives, the page's builder stops the app. Two
+  routes lead there: the operator leaves Settings during the up-to-10-second wait; or, once on the
+  no-settings route (OK on SCR-CONFIRM-05 / -06 after leaving Settings, then DONE, which lands on the
+  Portal detail page), any later successful login (code reading only, not run). Note: on that same
+  no-settings route, DONE stops the app at once if no event has been linked yet (an event held only
+  in the discarded settings is not used), for example on a first-ever login where the wrong code was
+  typed and the operator left Settings before the failure came back (code reading only, not run) ·
   `refbox/src/app/view_builders/keypad_pages/portal_login.rs:36`, sent
-  `refbox/src/app/mod.rs:6948`, Checking `refbox/src/app/mod.rs:6964`, request
-  `refbox/src/app/mod.rs:2457`, no-answer `refbox/src/app/mod.rs:2481`, timeout
+  `refbox/src/app/mod.rs:6962`, event `refbox/src/app/mod.rs:6966`, no-event stop
+  `refbox/src/app/mod.rs:6971`, Checking `refbox/src/app/mod.rs:6964`, request
+  `refbox/src/app/mod.rs:2457`, every error silent `refbox/src/app/mod.rs:2479`,
+  `uwh-common/src/uwhportal/mod.rs:249`, timeout
   `refbox/src/app/mod.rs:92`, answer `refbox/src/app/mod.rs:8318`, stale answer
   `refbox/src/app/mod.rs:8319`, unusable key `refbox/src/app/mod.rs:8379`, saved
   `refbox/src/app/mod.rs:8411`, retried `refbox/src/app/mod.rs:8432`, schedule
   `refbox/src/app/mod.rs:8443`, Game Options `refbox/src/app/mod.rs:8448`, wrong code
-  `refbox/src/app/mod.rs:8454`, re-check on open `refbox/src/app/mod.rs:4429`, builder
+  `refbox/src/app/mod.rs:8454`, re-check on entering Settings
+  `refbox/src/app/mod.rs:4412`, `refbox/src/app/mod.rs:4429`, tab switch `refbox/src/app/mod.rs:6193`,
+  retry rules `refbox/src/portal_manager/mod.rs:1201`, `refbox/src/portal_manager/health.rs:32`, builder
   `refbox/src/app/mod.rs:9405`
 
 ### Portal detail page
@@ -1768,7 +1784,8 @@ that shows it, this page included; SEE QUEUED RESULTS on SCR-CONFIRM-10; BACK an
 on the Portal attention page (SCR-PORTALATTN); and, rarely, CANCEL or DONE on the Portal login page
 when no settings are being edited (SCR-PORTALLOGIN-06, -07). It always opens scrolled to the top.
 Built by `refbox/src/app/view_builders/portal_detail.rs:32`; drawn at `refbox/src/app/mod.rs:9463`.
-Shows the short time banner (not locked: tapping it opens Time Edit) but not the timeout ribbon.
+Shows the short time banner (not locked: tapping it opens Time Edit) and the timeout ribbon
+(`refbox/src/app/mod.rs:9615`).
 
 - **SCR-PORTALDETAIL-01** · "CONNECTION STATUS" `portal-summary-title` · Page title, above the list ·
   Always · — · `refbox/src/app/view_builders/portal_detail.rs:46`
@@ -1782,19 +1799,26 @@ Shows the short time banner (not locked: tapping it opens Time Edit) but not the
   `refbox/src/portal_manager/mod.rs:1338`
 - **SCR-PORTALDETAIL-03** · "Connection unavailable — results will not upload"
   `portal-row-startup-failed` (red, cannot be tapped) · Says the Portal part of the app could not
-  start when the app launched (no connection to the site could be set up, or neither the settings
-  folder nor the temporary folder could be written), so nothing can be sent until the app is
+  start when the app launched (the connection to the site could not be created, which happens only
+  with an https-only setting the address breaks, not when the network is down; or neither the
+  settings folder nor the temporary folder could be used), so nothing can be sent until the app is
   restarted. While it shows, no row on the page responds to a tap except the access-token row, and
   RETRY ALL is greyed · When the Portal part failed to start · — ·
-  `refbox/src/app/view_builders/portal_detail.rs:137`, set `refbox/src/app/mod.rs:4679`,
+  `refbox/src/app/view_builders/portal_detail.rs:137`, set `refbox/src/app/mod.rs:4664`,
+  `refbox/src/app/mod.rs:4679`,
   `refbox/src/app/mod.rs:4714`, taps ignored `refbox/src/app/mod.rs:6034`
 - **SCR-PORTALDETAIL-04** · "Access token expired — tap to re-login" `portal-row-token-expired` (red
-  button) · Says the site refused the refbox's access key the last time it was checked. Tapping opens
-  Game Options, where ACCESS TOKEN leads to the login page · When the latest key check reached the
-  site and the key was refused. Cleared by a successful login or a later check that passes. A check
-  that cannot reach the site does not show this row · Game Options page (SCR-GAMEOPTS) ·
+  button) · Says the last check of the refbox's access key failed. Tapping opens Game Options, where
+  ACCESS TOKEN leads to the login page. Note: a server error on the site also shows as "Access token
+  expired". Note: the tap opens Settings afresh, so if this page was reached by SEE QUEUED RESULTS,
+  the settings being edited there are thrown away · When the latest key check failed for a reason
+  other than not reaching the site: the site refused the key, answered with an error, or the refbox
+  holds no key for the linked event. Cleared by a successful login or a later check that passes. A
+  check that cannot reach the site does not add this row · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/portal_detail.rs:143`, set `refbox/src/portal_manager/mod.rs:1177`,
-  unreachable `refbox/src/portal_manager/mod.rs:1192`, cleared `refbox/src/portal_manager/mod.rs:1201`
+  unreachable `refbox/src/portal_manager/mod.rs:1192`, cleared `refbox/src/portal_manager/mod.rs:1201`,
+  any failure `refbox/src/portal_manager/health.rs:319`, no key `refbox/src/portal_manager/mod.rs:206`,
+  settings replaced `refbox/src/app/mod.rs:4472`
 - **SCR-PORTALDETAIL-05** · "Game { game number } Score send error, tap to fix" `portal-row-stuck`
   (red button) · A game whose score has not been accepted and has been waiting 30 minutes or more.
   Tapping opens the attention page for that game · Score not accepted, waiting 30 minutes or more
@@ -1831,7 +1855,8 @@ Shows the short time banner (not locked: tapping it opens Time Edit) but not the
 - **SCR-PORTALDETAIL-10** · "BACK" `back` (red, bottom left) · Closes the page · Always · Where the
   page was first opened from: the Settings page that raised SCR-CONFIRM-10, when it was reached by
   SEE QUEUED RESULTS (the settings being edited are kept, including when the operator went on to the
-  attention page and back, or tapped the status tile meanwhile); otherwise the Main screen, whatever
+  attention page and back, or tapped the status tile meanwhile, but not after a tap on the
+  access-token row, see SCR-PORTALDETAIL-04); otherwise the Main screen, whatever
   screen the status tile was tapped on ·
   `refbox/src/app/view_builders/portal_detail.rs:97`, handler `refbox/src/app/mod.rs:5975`, target
   `refbox/src/app/mod.rs:989`, remembered on open `refbox/src/app/mod.rs:1006`
@@ -1852,8 +1877,8 @@ How you reach it: tapping a red "Score send error" row (SCR-PORTALDETAIL-05) or 
 sent" row (SCR-PORTALDETAIL-07) on the Portal detail page. It opens with the discard not yet armed.
 Built by `refbox/src/app/view_builders/portal_attention_action.rs:33`; drawn at
 `refbox/src/app/mod.rs:9470`; opened `refbox/src/app/mod.rs:6052`. Shows the short time banner (not
-locked) but not the timeout ribbon. Tapping the status tile in the banner goes to the Portal detail
-page.
+locked) and the timeout ribbon (`refbox/src/app/mod.rs:9615`). Tapping the status tile in the banner,
+when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
 
 - **SCR-PORTALATTN-01** · "Game { game number } submission error" `portal-page-title-attention` ·
   Page title, naming the game · Always · — ·

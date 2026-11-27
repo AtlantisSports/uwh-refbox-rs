@@ -207,12 +207,12 @@ version) at the top of the centre column, and the timeout ribbon along the botto
   `refbox/src/app/mod.rs:5205`, buzzer rule `refbox/src/app/mod.rs:1523`
 - **SCR-MAIN-02** · "ADD WARNING" `add-warning` (blue) · Opens the page for recording a warning ·
   Fouls tracked, and either: a break with no timeout (beside START NOW); a playing period with no
-  timeout (beside ADD FOUL); or any timeout running (beside ADD FOUL) · Add Warning page (group c) ·
+  timeout (beside ADD FOUL); or any timeout running (beside ADD FOUL) · Add Warning page (SCR-ADDWARNING) ·
   `refbox/src/app/view_builders/main_view.rs:71`, placements at `main_view.rs:96`, `main_view.rs:148`,
   `main_view.rs:159`
 - **SCR-MAIN-03** · "ADD FOUL" `add-foul` (orange) · Opens the page for recording a foul · Fouls
   tracked, and either a playing period (first or second half, an overtime half, sudden death) with no
-  timeout, or any timeout running · Add Foul page (group c) ·
+  timeout, or any timeout running · Add Foul page (SCR-ADDFOUL) ·
   `refbox/src/app/view_builders/main_view.rs:84`, placements at `main_view.rs:97`, `main_view.rs:159`
 - **SCR-MAIN-04** · Timeout stop button in the centre column, one of: "CANCEL TIMEOUT" `cancel-timeout`
   (orange), "END TIMEOUT" `end-timeout` (red), "CANCEL REF TIMEOUT" `cancel-ref-timeout` (orange),
@@ -254,7 +254,7 @@ version) at the top of the centre column, and the timeout ribbon along the botto
   "Unsportsmanlike" `unsportsmanlike`, "Free Arm" `free-arm`, "False Start" `false-start`. Tapping the
   panel opens the warnings and fouls summary. Note: the rows are built from the warnings list only;
   fouls are not drawn here despite the title · Fouls tracked. Sits beside the alarm button when the
-  alarm is shown, otherwise below the game information · Warnings and fouls summary (group c) ·
+  alarm is shown, otherwise below the game information · Warnings and fouls summary (SCR-WFSUMMARY) ·
   `refbox/src/app/view_builders/main_view.rs:238`, `refbox/src/app/view_builders/main_view.rs:341`,
   rows `refbox/src/app/view_builders/shared_elements.rs:1960`, names
   `refbox/src/app/view_builders/shared_elements.rs:1998`
@@ -1446,7 +1446,216 @@ use chosen. Built by `refbox/src/app/view_builders/configuration.rs:2636`; opene
 
 ## Group (c): Warnings and fouls
 
-_To be written (warnings, fouls, warnings and fouls summary, Add Warning and Add Foul pages)._
+Every screen in this group is reached only from the Main screen's ADD WARNING, ADD FOUL and FOULS AND
+WARNINGS controls (SCR-MAIN-02, -03, -09), which are drawn only when fouls are tracked. So none of
+these screens can be opened unless TRACK FOULS and TRACK CAP NUMBER are both on, and none exists in
+Beep Test mode. They work the same in Hockey 6v6, Hockey 3v3 and Rugby; the only difference by mode is
+the size of the player grid (SCR-KEYPAD-03). All of them show the time banner (short version, not
+locked) and the timeout ribbon (`refbox/src/app/mod.rs:9631`).
+
+A foul belongs to Black, to White, or to neither team: the third case is written "equal" (the EQUAL
+column, `equal`). A warning always belongs to a team, and is either for a player or a team warning
+(no player). A team's warnings and fouls are its record for the current game only: both lists are
+emptied when the next game is prepared, during the break or at its start
+(`refbox/src/tournament_manager/mod.rs:993`, callers `tournament_manager/mod.rs:2342`,
+`tournament_manager/mod.rs:2472`).
+
+**When changes are kept.** There are two ways to record, and they save differently:
+- From the Main screen (ADD WARNING, ADD FOUL), DONE records the entry in the game at once, stamped
+  with the game clock at that moment. There is no APPLY step (`refbox/src/app/mod.rs:5600`,
+  `refbox/src/app/mod.rs:5654`).
+- From the Warnings and Fouls list screens (EDIT WARNINGS, EDIT FOULS), every add, edit and delete is
+  held as an unsaved change until APPLY on that list screen. New entries are stamped with the game
+  clock at the moment of APPLY, not when they were typed (`refbox/src/penalty_editor.rs:370`). BACK or
+  CANCEL on the list screen throws all of them away (`refbox/src/app/mod.rs:5459`,
+  `refbox/src/app/mod.rs:5481`). Opening the time editor from the banner and closing it returns to the
+  same screen with the unsaved changes still there (`refbox/src/app/mod.rs:5191`).
+- When the game ends while any screen in this group is open, the app leaves it by itself: to Score
+  Confirmation when CONFIRM SCORE `confirm-score-at-game-end` is on, otherwise to the Main screen. An
+  entry being typed, and any unsaved changes on a list screen, are lost (`refbox/src/app/mod.rs:7728`,
+  `refbox/src/app/mod.rs:7753`).
+
+### Warnings and fouls summary screen
+
+How you reach it: tap the FOULS AND WARNINGS panel on the Main screen (SCR-MAIN-09). It is read-only:
+nothing is changed here. No title. Built by
+`refbox/src/app/view_builders/warnings_fouls_summary.rs:9`; handler `refbox/src/app/mod.rs:6171`.
+
+Layout: the time banner at the top, then two grey panels side by side (FOULS on the left, WARNINGS on
+the right), then a row of three buttons.
+
+- **SCR-WFSUMMARY-01** · "FOULS" `fouls` panel · Lists every foul of the current game, newest first, in
+  three lists: Black's and White's side by side, and the equal fouls below them. A team foul row shows
+  the infraction's short name and the player ("#7") in the team's colour; an equal foul row shows only
+  the infraction's name, centred, on blue. The names are those listed under SCR-MAIN-09. The panel
+  scrolls when the lists are long · Always · — ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:45`,
+  `warnings_fouls_summary.rs:66`, rows `refbox/src/app/view_builders/shared_elements.rs:1960`
+- **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, newest
+  first, one list per team side by side, in the team's colour. Each row shows the infraction's short
+  name and the player ("#7") or "T" `team-warning-abreviation` for a team warning. Unlike the Main
+  screen panel there is no limit of 10. The panel scrolls when the lists are long · Always · — ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:20`, rows
+  `refbox/src/app/view_builders/shared_elements.rs:1967`
+- **SCR-WFSUMMARY-03** · "BACK" `back` (red) · Returns to the Main screen · Always · Main screen ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:94`, handler `refbox/src/app/mod.rs:6790`
+- **SCR-WFSUMMARY-04** · "EDIT FOULS" `edit-fouls` (orange) · Opens the foul list for editing, with
+  all three lists scrolled to the top · Always · Fouls screen (SCR-FOULS) ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:98`, handler `refbox/src/app/mod.rs:5360`
+- **SCR-WFSUMMARY-05** · "EDIT WARNINGS" `edit-warnings` (blue) · Opens the warning list for editing,
+  with both lists scrolled to the top · Always · Warnings screen (SCR-WARNINGS) ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:102`, handler `refbox/src/app/mod.rs:5350`
+
+### Warnings screen (warning list for both teams)
+
+How you reach it: "EDIT WARNINGS" on the Warnings and fouls summary (SCR-WFSUMMARY-05). Changes made
+here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warnings.rs:11`; handlers
+`refbox/src/app/mod.rs:5350` (open) and `refbox/src/app/mod.rs:5459` (close).
+
+- **SCR-WARNINGS-01** · "BLACK WARNINGS" `black-warnings` and "WHITE WARNINGS" `white-warnings` lists
+  (the title is drawn in capitals whatever the language) · One scrolling list per team, three rows
+  visible, newest first. Each row reads "#7 - Stick Foul" for a player, or "T - Stick Foul" for a team
+  warning (`warning`; "T" is `team-warning-abreviation`, the name is one of those under SCR-MAIN-09).
+  Tapping a row opens that warning for editing. Unsaved changes are coloured: new green, edited orange,
+  deleted red. A row marked deleted can still be opened; DONE on it brings the warning back as an edit
+  · Always · Add Warning page (SCR-ADDWARNING) ·
+  `refbox/src/app/view_builders/warnings.rs:69`, title `warnings.rs:76`, row text `warnings.rs:94`,
+  colours `warnings.rs:108`, restore rule `refbox/src/penalty_editor.rs:294`
+- **SCR-WARNINGS-02** · Empty row below the last warning · Opens a new warning for that team (player
+  warning, no infraction chosen) · Every empty row among the three visible ones (there is always at
+  least one, after the last warning) · Add Warning page (SCR-ADDWARNING) ·
+  `refbox/src/app/view_builders/warnings.rs:128`, row count `warnings.rs:157`
+- **SCR-WARNINGS-03** · Up and down arrows with a scroll bar (icons, no text) · Scroll a team's list ·
+  Each arrow is greyed when there is nothing further in that direction · — ·
+  `refbox/src/app/view_builders/shared_elements.rs:47`
+- **SCR-WARNINGS-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away all unsaved changes ·
+  Always pressable. Reads CANCEL once anything has been added, edited or deleted, BACK otherwise ·
+  Warnings and fouls summary (SCR-WFSUMMARY) · `refbox/src/app/view_builders/warnings.rs:41`, handler
+  `refbox/src/app/mod.rs:5460`
+- **SCR-WARNINGS-05** · "NEW" `new` (blue) · Opens a new warning for Black (player warning, no
+  infraction chosen) · Always · Add Warning page (SCR-ADDWARNING) ·
+  `refbox/src/app/view_builders/warnings.rs:45`
+- **SCR-WARNINGS-06** · "APPLY" `apply` (green) · Saves all the changes to the game. There is no limit
+  on how many warnings a team may have. If the save fails part-way, the Confirmation page error variant
+  opens instead · Greyed until something has been added, edited or deleted · Warnings and fouls
+  summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
+  `refbox/src/app/view_builders/warnings.rs:55`, handler `refbox/src/app/mod.rs:5463`, no limit
+  `refbox/src/penalty_editor.rs:559`
+
+### Fouls screen (foul list for both teams and equal)
+
+How you reach it: "EDIT FOULS" on the Warnings and fouls summary (SCR-WFSUMMARY-04). Changes made here
+are held until APPLY. No title. Built by `refbox/src/app/view_builders/fouls.rs:11`; handlers
+`refbox/src/app/mod.rs:5360` (open) and `refbox/src/app/mod.rs:5481` (close).
+
+- **SCR-FOULS-01** · Three lists headed "BLACK" `dark-team-name-caps`, "EQUAL" `equal` and "WHITE"
+  `light-team-name-caps` (the EQUAL list on blue, between the two teams) · One scrolling list per
+  column, three rows visible, newest first. A team row reads "#7 - Stick Foul"; an equal row shows the
+  infraction's name only (`foul`; names as under SCR-MAIN-09). Tapping a row opens that foul for
+  editing. Unsaved changes are coloured: new green, edited orange, deleted red. A row marked deleted
+  can still be opened; DONE on it brings the foul back as an edit · Always · Add Foul page
+  (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:91`, titles `fouls.rs:98`, row text
+  `fouls.rs:117`, colours `fouls.rs:131`, restore rule `refbox/src/penalty_editor.rs:294`
+- **SCR-FOULS-02** · Empty row below the last foul · Opens a new foul for that column (Black, White or
+  equal), no infraction chosen · Every empty row among the three visible ones (there is always at least
+  one, after the last foul) · Add Foul page (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:151`,
+  row count `fouls.rs:180`
+- **SCR-FOULS-03** · Up and down arrows with a scroll bar (icons, no text) · Scroll a column's list ·
+  Each arrow is greyed when there is nothing further in that direction. On the blue EQUAL column the
+  arrows have a border · — · `refbox/src/app/view_builders/shared_elements.rs:47`, border
+  `shared_elements.rs:95`
+- **SCR-FOULS-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away all unsaved changes ·
+  Always pressable. Reads CANCEL once anything has been added, edited or deleted, BACK otherwise ·
+  Warnings and fouls summary (SCR-WFSUMMARY) · `refbox/src/app/view_builders/fouls.rs:43`, handler
+  `refbox/src/app/mod.rs:5482`
+- **SCR-FOULS-05** · "NEW" `new` (blue) · Opens a new equal foul (no team, no infraction chosen) ·
+  Always · Add Foul page (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:47`
+- **SCR-FOULS-06** · "APPLY" `apply` (green) · Saves all the changes to the game. There is no limit on
+  how many fouls a list may hold. If the save fails part-way, the Confirmation page error variant
+  opens instead · Greyed until something has been added, edited or deleted · Warnings and fouls
+  summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
+  `refbox/src/app/view_builders/fouls.rs:56`, handler `refbox/src/app/mod.rs:5485`, no limit
+  `refbox/src/penalty_editor.rs:650`
+
+### Add Warning page
+
+How you reach it: "ADD WARNING" on the Main screen (SCR-MAIN-02), which opens a new warning for Black
+with no player and no infraction; or, from the Warnings screen, NEW, an empty row, or a row to edit an
+existing warning (SCR-WARNINGS-01, -02, -05). Opened on a row, it starts with that warning's team,
+player (or TEAM WARNING on) and infraction. Built by
+`refbox/src/app/view_builders/keypad_pages/warning_add.rs:14`; close handler
+`refbox/src/app/mod.rs:5571`, starting number `refbox/src/app/mod.rs:5693`. Left panel: the keypad
+panel (SCR-KEYPAD), titled "PLAYER / NUMBER:" `player-number`; it shows the chosen team's player grid
+or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
+
+- **SCR-ADDWARNING-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose the
+  team; the chosen one is highlighted. Changing team clears the player number (SCR-KEYPAD-04) · Always
+  · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:74`, `warning_add.rs:82`, handler
+  `refbox/src/app/mod.rs:5829`
+- **SCR-ADDWARNING-02** · "TEAM / WARNING" `team-warning-line-1` + `team-warning-line-2` (blue, between
+  the two team buttons) · Makes it a team warning, with no player. Turning it on greys the keypad panel;
+  tap again to turn it off. Highlighted while on. Note: unlike TEAM SCORE (SCR-ADDSCORE-02), turning
+  it on does not clear a number already entered: the number stays in the panel's title row, greyed,
+  and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always ·
+  — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:79`, handler
+  `refbox/src/app/mod.rs:7159`, saved without a number `refbox/src/app/mod.rs:5588`
+- **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
+  reading "Infraction: Make selection" `select-infraction` until one is chosen; then two rows of six
+  picture buttons, one per infraction, in the order Unknown ("?"), Stick Foul, Illegal Advance, Sub
+  Foul, Illegal Stoppage, Out Of Bounds, Grabbing The Wall, Obstruction, Delay Of Game,
+  Unsportsmanlike, Free Arm, False Start (pictures, no text; in High Contrast display mode the "?" is
+  drawn as text) · Choose the infraction; the chosen one is highlighted and named in the bar. Choosing
+  "?" sets it back to none · Always · — ·
+  `refbox/src/app/view_builders/keypad_pages/warning_add.rs:88`, picker
+  `refbox/src/app/view_builders/shared_elements.rs:1885`, bar `shared_elements.rs:2024`, order
+  `uwh-common/src/game_snapshot.rs:423`
+- **SCR-ADDWARNING-04** · "CANCEL" `cancel` (red) · Closes without recording or changing anything ·
+  Always · Main screen when opened from the Main screen; otherwise the Warnings screen, scrolled back to
+  the top · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:34`, handler
+  `refbox/src/app/mod.rs:5618`
+- **SCR-ADDWARNING-05** · "DELETE" `delete` (orange) · Marks the warning for deletion (a new, unsaved
+  warning is simply removed from the list) · Only when editing an existing row from the Warnings screen
+  · Warnings screen (SCR-WARNINGS) · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:45`,
+  rule `refbox/src/penalty_editor.rs:247`
+- **SCR-ADDWARNING-06** · "DONE" `done` (green) · Opened from the Main screen: records the warning in
+  the game at once. Opened from the Warnings screen: adds it to the list, or saves the edit, as an
+  unsaved change until APPLY · Greyed until an infraction other than "?" is chosen and, unless TEAM
+  WARNING is on, a player number is entered · Main screen, or the Warnings screen (SCR-WARNINGS) ·
+  `refbox/src/app/view_builders/keypad_pages/warning_add.rs:58`, rule `warning_add.rs:98`, handler
+  `refbox/src/app/mod.rs:5594`
+
+### Add Foul page
+
+How you reach it: "ADD FOUL" on the Main screen (SCR-MAIN-03), which opens a new equal foul (EQUAL
+chosen, no infraction); or, from the Fouls screen, NEW, an empty row, or a row to edit an existing foul
+(SCR-FOULS-01, -02, -05). Opened on a row, it starts with that foul's column, player and infraction.
+Built by `refbox/src/app/view_builders/keypad_pages/foul_add.rs:15`; close handler
+`refbox/src/app/mod.rs:5626`, starting number `refbox/src/app/mod.rs:5703`. Left panel: the keypad
+panel (SCR-KEYPAD), titled "PLAYER / NUMBER:" `player-number`; for a team foul it shows that team's
+player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul it is greyed.
+
+- **SCR-ADDFOUL-01** · "BLACK" `dark-team-name-caps`, "=" (a fixed symbol, not translated, on blue) and
+  "WHITE" `light-team-name-caps` · Choose who the foul is against: a team, or "=" for an equal foul
+  with no player. The chosen one is highlighted. Any change clears the player number (SCR-KEYPAD-04) ·
+  Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:67`, `foul_add.rs:70`,
+  `foul_add.rs:76`, handler `refbox/src/app/mod.rs:5838`
+- **SCR-ADDFOUL-02** · Infraction picker with its name bar, exactly as SCR-ADDWARNING-03 ("Infraction:
+  { name }" `infraction`, "Make selection" `select-infraction` until one is chosen) · Choose the
+  infraction · Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:82`
+- **SCR-ADDFOUL-03** · "CANCEL" `cancel` (red) · Closes without recording or changing anything ·
+  Always · Main screen when opened from the Main screen; otherwise the Fouls screen, scrolled back to
+  the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:29`, handler
+  `refbox/src/app/mod.rs:5672`
+- **SCR-ADDFOUL-04** · "DELETE" `delete` (orange) · Marks the foul for deletion (a new, unsaved foul is
+  simply removed from the list) · Only when editing an existing row from the Fouls screen · Fouls
+  screen (SCR-FOULS) · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:40`, rule
+  `refbox/src/penalty_editor.rs:247`
+- **SCR-ADDFOUL-05** · "DONE" `done` (green) · Opened from the Main screen: records the foul in the game
+  at once. Opened from the Fouls screen: adds it to the list, or saves the edit, as an unsaved change
+  until APPLY · Greyed until an infraction other than "?" is chosen and, for a Black or White foul, a
+  player number is entered (an equal foul needs no number) · Main screen, or the Fouls screen
+  (SCR-FOULS) · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:53`, rule `foul_add.rs:93`,
+  handler `refbox/src/app/mod.rs:5648`
 
 ## Group (d): Portal
 
@@ -1481,10 +1690,6 @@ reason. Other groups add their entries here.
 - `num-tos-per-half`, `num-tos-per-game`: the title-row labels for the Team Timeouts page
   (`refbox/src/app/message.rs:1105`), but that page is drawn without the keypad panel
   (`refbox/src/app/view_builders/keypad_pages/mod.rs:68`), so neither is ever shown.
-- `infraction`, `select-infraction`: the name bar above the infraction picker
-  (`refbox/src/app/view_builders/shared_elements.rs:2024`). The Penalty edit page draws the picker
-  without the bar (`penalty_edit.rs:137`); the bar is shown on the Add Foul and Add Warning pages
-  (group c), where these keys belong.
 
 ---
 

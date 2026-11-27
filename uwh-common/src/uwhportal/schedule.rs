@@ -2102,9 +2102,10 @@ mod tests {
             forfeited_game_at("1", "Court 1", datetime!(2026-08-05 08:00 UTC)),
             // The anchor game itself: at `after`, so outside the window.
             game_at("2", "Court 1", datetime!(2026-08-05 09:00 UTC)),
-            // In the window, out of number order to prove start-time ordering.
-            not_played_game_at("5", "Court 1", datetime!(2026-08-05 10:00 UTC)),
+            // In the window, inserted later-start first so only a sort by start time
+            // can put "5" ahead of "3".
             forfeited_game_at("3", "Court 1", datetime!(2026-08-05 11:00 UTC)),
+            not_played_game_at("5", "Court 1", datetime!(2026-08-05 10:00 UTC)),
             // In the window but playable.
             game_at("4", "Court 1", datetime!(2026-08-05 11:30 UTC)),
             // In the window but on another court.

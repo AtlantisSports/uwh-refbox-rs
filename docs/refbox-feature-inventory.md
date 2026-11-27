@@ -775,8 +775,9 @@ visibility `refbox/src/app/mod.rs:4520`. Shows the time banner (locked) and no t
 ## Group (b): Settings
 
 These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
-in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (group e) and never shows these
-pages (`refbox/src/app/mod.rs:6796`). Every page in this group shows the time banner (short version,
+in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (group e) and normally never
+shows these pages (`refbox/src/app/mod.rs:6796`); the one exception is after the startup rollback
+notice, whose BACK leaves a Beep Test refbox on the game screens (SCR-UPDATES-06). Every page in this group shows the time banner (short version,
 not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
 ribbon (`refbox/src/app/mod.rs:9632`). None of them has a title unless an item below says so.
 
@@ -1020,7 +1021,10 @@ How you reach it: "?" on the length editor (SCR-LENGTHEDIT-05). Built by
 ### Select list page (event, court or game)
 
 How you reach it: EVENT, COURT or GAME on the Game Options remote layout (SCR-GAMEOPTS-14, -17, -19).
-The game list opens scrolled to the held game; the others open at the top. Built by
+The event and court lists open at the top. The game list's starting position is worked out from the
+schedule in use, not the one held on the page (`refbox/src/app/mod.rs:6881`): it opens scrolled to the
+held game when both schedules list the same games for that court, and otherwise may open at the top
+or at the wrong place (after a new event has been chosen in the same visit, for example). Built by
 `refbox/src/app/view_builders/list_selector.rs:21`; opened at `refbox/src/app/mod.rs:6878`.
 
 - **SCR-PICKLIST-01** · Title: "SELECT EVENT" `select-event`, "SELECT COURT" `select-court` or "SELECT
@@ -1029,15 +1033,19 @@ The game list opens scrolled to the held game; the others open at the top. Built
 - **SCR-PICKLIST-02** · Four rows of choices (unused rows blank and not pressable). Events: the Portal's
   events by name, earliest start date first (then earliest end date). Courts: the event's courts in
   the order the site sent them. Games: the games on the held court, in schedule order, each as "{
-  number } - { Black team } vs { White team }" (fixed format, not translated), each team name cut to
-  15 letters ending "..."; a two-team side shows both names joined by " + ", each cut to half that.
-  A team not yet known shows "W_{ game }" or "L_{ game }" (winner or loser of that game), "Seed { n }
-  of { group }", or "Unknown" (fixed text, not translated) · Tapping a row chooses it and returns.
+  number } - { Black team } vs { White team }" (fixed format, not translated); a team name longer than
+  15 letters is cut to its first 14 letters followed by "..."; a two-team side shows both names joined
+  by " + ", each held to half that limit. A team with an assigned team shows its name from the event's
+  team list, or the team's ID when the list does not have it. Otherwise it shows "W_{ game }" or "L_{
+  game }" (winner or loser of that game), "Seed { n } of { group }", the site's own placeholder text,
+  or "Unknown" (fixed text, not translated); with no team list loaded at all, an assigned team also
+  shows "Unknown" · Tapping a row chooses it and returns.
   Choosing an event clears the held court and game, then fetches the event's teams and schedule and
   checks the access key; an event with one court has that court chosen. Choosing a court clears the
   held game · Event list: Portal events only. Every row pressable · Game Options (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/list_selector.rs:88`, sort `list_selector.rs:9`, names
-  `refbox/src/app/view_builders/shared_elements.rs:1133`, `shared_elements.rs:1159`, handler
+  `refbox/src/app/view_builders/shared_elements.rs:1133`, `shared_elements.rs:1159`, cut
+  `shared_elements.rs:1180`, handler
   `refbox/src/app/mod.rs:7045`
 - **SCR-PICKLIST-03** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Scroll the list ·
   Each arrow greyed when there is nothing further that way · — ·
@@ -1051,6 +1059,12 @@ The game list opens scrolled to the held game; the others open at the top. Built
 How you reach it: "SITE:" on the Game Options remote layout when a custom site is held
 (SCR-GAMEOPTS-15). Built by `refbox/src/app/view_builders/configuration.rs:2550`; opened at
 `refbox/src/app/mod.rs:6193`.
+
+Note: changes held on Game Options and not yet applied stay on screen after a visit to this page,
+but Game Options then counts them as unchanged: its left button reads BACK and its APPLY is greyed,
+so they are not saved unless something else there is changed before APPLY. Cause: opening this page
+replaces the Game Options snapshot, and returning takes a new one that includes the held changes
+(`refbox/src/app/mod.rs:6206`, `refbox/src/app/mod.rs:4485`).
 
 - **SCR-SITEURL-01** · "SITE URL" `custom-site-url-title` · Page title · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2573`
@@ -1122,13 +1136,15 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   game is in progress (any period except between games) · Updates page (SCR-UPDATES) ·
   `refbox/src/app/view_builders/configuration.rs:606`, handler `refbox/src/app/mod.rs:6410`
 - **SCR-APPOPTS-11** · "APPLY" `apply` (green) · Saves the page. Checked in this order: (1) on the Portal
-  source, a change between Hockey and Rugby moves the refbox to the other portal's site, which is
+  source, a change that moves between the UWH and UWR portals (Rugby to or from any other mode; Beep
+  Test uses the UWH portal's address) moves the refbox to the other portal's site, which is
   refused during a game (SCR-CONFIRM-09) and warned about when results are waiting (SCR-CONFIRM-10);
   (2) a change between Hockey and Rugby, or to or from Beep Test, opens SCR-CONFIRM-08 and nothing is
   saved unless RESTART TO APPLY is chosen; (3) otherwise everything is saved at once, a change
   between Hockey 6v6 and Hockey 3v3 included, even during a game · Greyed until something differs ·
   Settings main page, or the confirmation named · `refbox/src/app/view_builders/configuration.rs:593`,
-  handler `refbox/src/app/mod.rs:6237`, `refbox/src/app/mod.rs:6254`, commit
+  handler `refbox/src/app/mod.rs:6237`, `refbox/src/app/mod.rs:6254`, portal addresses
+  `refbox/src/app/mod.rs:1272`, commit
   `refbox/src/app/mod.rs:3472`
 
 ### Countdown page
@@ -1144,10 +1160,11 @@ values held on App Options; its choices go back there and are saved by that page
   half time, pre-overtime break, overtime half time, pre-sudden-death break), the scoreboard data sent
   out in binary form, which the LED panel uses, shows the length of the coming period instead of the
   countdown (0:00 before a sudden death with no maximum). The refbox's own screen and the JSON feed
-  keep counting. UNCONFIRMED: whether the display windows (OPEN NEW DISPLAY) read the binary data and
-  so change too. The chosen button is blue and does nothing when tapped; tapping the grey one switches
+  keep counting. The display windows (OPEN NEW DISPLAY) read the same binary data, so they show the
+  coming period length too. The chosen button is blue and does nothing when tapped; tapping the grey one switches
   · Always · — · `refbox/src/app/view_builders/configuration.rs:2392`, effect
-  `refbox/src/app/update_sender.rs:503`
+  `refbox/src/app/update_sender.rs:503`, display windows `refbox/src/main.rs:473`,
+  `refbox/src/sim_app/mod.rs:278`
 - **SCR-COUNTDOWN-03** · "AUDIBLE COUNTDOWN" `audible-countdown-for-last-10-seconds` with YES / NO · With
   YES, a beep plays at each second from 10 down to 1 in a break before play (same breaks as above),
   when no timeout is running · Always · — · `refbox/src/app/view_builders/configuration.rs:2397`, rule
@@ -1211,13 +1228,16 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   Main screen, or stays · `refbox/src/app/view_builders/configuration.rs:2890`, reduced
   `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6746`. Note: after the startup rollback
   notice, BACK goes to the Main screen even when the app is in Beep Test mode, which otherwise opens on
-  the Beep Test screen (`refbox/src/app/mod.rs:4725`); UNCONFIRMED: what the Main screen shows in Beep
-  Test mode
+  the Beep Test screen (`refbox/src/app/mod.rs:4725`). That Main screen is the ordinary game Main
+  screen (`refbox/src/app/mod.rs:9310`), and the refbox stays on the game screens, settings included,
+  until it is restarted
 - **SCR-UPDATES-07** · "Install" `updates-install` (green) `[hardware]` · Downloads the update, checks
-  it against its checksum, test-starts it, swaps it in and restarts the app. If a game has started
+  it against its checksum, test-starts it (the new program must start and exit cleanly), swaps it in
+  for the running program, keeping the old one as the copy Revert uses, and restarts the app. If a game has started
   since the page opened, it returns to App Options instead and installs nothing · Full form, when an
   update is available · App Options, or the app restarts · `refbox/src/app/view_builders/configuration.rs:2908`,
-  handler `refbox/src/app/mod.rs:6480`, game check `refbox/src/app/mod.rs:6494`
+  handler `refbox/src/app/mod.rs:6480`, game check `refbox/src/app/mod.rs:6494`, test-start and swap
+  `refbox/src/app/mod.rs:6614`, `refbox/src/app/mod.rs:6624`
 - **SCR-UPDATES-08** · "Revert" `updates-do-revert` (green) `[hardware]` · Puts the previous version back
   and restarts the app. Note: unlike Install it does not check whether a game has started since the
   page opened, so it can restart the app mid-game · Full form, while the revert question is shown ·
@@ -1366,9 +1386,11 @@ their ID.
   number }" (fixed text), a yellow "SOUND: { sound }" `sound` button with a sound name (as
   SCR-SOUNDOPTS-02) or "DEFAULT" `default`, and a red "DELETE" `delete` button · SOUND: each tap moves
   to the next sound, DEFAULT → BUZZ → … → TRILL → DEFAULT. DELETE removes the remote from the list.
-  UNCONFIRMED: that DEFAULT means the remote plays the main BUZZER SOUND · A row per paired remote;
+  DEFAULT means the remote plays the saved main BUZZER SOUND. Presses from a remote that is not in
+  the saved list make no sound · A row per paired remote;
   unused rows are blank and greyed · — · `refbox/src/app/view_builders/configuration.rs:1783`, sound
-  order `configuration.rs:222`, handlers `refbox/src/app/mod.rs:7403`, `refbox/src/app/mod.rs:7507`
+  order `configuration.rs:222`, handlers `refbox/src/app/mod.rs:7403`, `refbox/src/app/mod.rs:7507`, sound played
+  `refbox/src/sound_controller/mod.rs:535`, unknown remotes `refbox/src/sound_controller/mod.rs:416`
 - **SCR-REMOTES-02** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Meant to scroll the
   list · Each arrow greyed when there is nothing further that way, so both stay greyed with four
   remotes or fewer. Note: with five or more remotes the down arrow can be pressed, but the app's
@@ -1379,11 +1401,16 @@ their ID.
   waiting · Waits for the next press of a wireless remote's button and adds that remote to the list ·
   Always. The wait works only on Linux with a remote receiver; on Windows and macOS, and on Linux with
   no receiver, it ends at once with nothing added and the button stays at WAITING until the page is
-  left. Note: if the page is left while WAITING and a remote is pressed afterwards, the answer arrives
-  when no Remotes page is open; the handler treats that as impossible, which would stop the app
-  (UNCONFIRMED by running it) · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
+  left. Note: CANCEL stays pressable while WAITING, and leaving does not stop the wait. The wait ends
+  at the next press of ANY wireless remote, including ordinary buzzer presses by referees during a
+  game. If the Remotes page is not open at that moment, the handler treats the answer as impossible
+  and the app stops, so the first remote press after leaving the page while WAITING crashes the app.
+  (If the operator returns to the Remotes page first, that press is added to the list instead.) Read
+  from the code, not reproduced by running it · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
   `refbox/src/app/mod.rs:7471`, `refbox/src/app/mod.rs:7490`, wait
-  `refbox/src/sound_controller/mod.rs:666`
+  `refbox/src/sound_controller/mod.rs:666`, every press signals the wait
+  `refbox/src/sound_controller/button_handler/mod.rs:246`, CANCEL
+  `refbox/src/app/view_builders/configuration.rs:588`
 - **SCR-REMOTES-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away changes to the list ·
   Always pressable. Reads CANCEL once the list differs from when the page opened · Sound Options
   (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:588`
@@ -1458,10 +1485,6 @@ reason. Other groups add their entries here.
   (`refbox/src/app/view_builders/shared_elements.rs:2024`). The Penalty edit page draws the picker
   without the bar (`penalty_edit.rs:137`); the bar is shown on the Add Foul and Add Warning pages
   (group c), where these keys belong.
-- `sd-max`: the "MAX" word over the sudden-death maximum on the SUDDEN DEATH tile
-  (`refbox/src/app/view_builders/shared_elements.rs:1759`, used at
-  `refbox/src/app/view_builders/configuration.rs:1050`). The helper lives in a shared file, but the
-  tile is on the Game Options page (SCR-GAMEOPTS-03), where this key belongs.
 
 ---
 

@@ -46,3 +46,5 @@ Explicitly not doing: other overflow or repaint issues on other pages (the DELAY
 ## Deviations
 
 None. Walk 2026-11-30 (PO, 945x691, English then Indonesian): the line is whole, no stray marks after leaving mid-countdown, the Indonesian line wraps to two left-anchored lines inside the centred block (accepted, as planned). Out-of-scope findings recorded in backlog: `time-edit-note-cropped` (also `confirmation.rs` header, same pattern), `dark-mode-helper-text-contrast`.
+
+**Added after the PR opened (PO, 2026-11-30):** the countdown line now uses `SMALL_TEXT` (19), the size every other "Note:" line in the app uses (TIME EDIT's paused note, both update-screen notes); it was the only note at the default size (29). The PO chose this in #4976 rather than as a separate item. Walk 2026-11-30 (PO, 945x691, English and Indonesian): the line is smaller than the heading and matches TIME EDIT's note, whole, steady while ticking, no stray marks after leaving mid-countdown; in Indonesian it now fits on ONE line (screenshot), so the earlier wrap no longer happens. The project standard for notes did not need to change.

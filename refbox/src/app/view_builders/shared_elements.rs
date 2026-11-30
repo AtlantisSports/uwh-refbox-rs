@@ -814,14 +814,15 @@ pub(super) fn make_game_time_button<'a>(
 
     // When the behind-schedule DELAY figure is showing, the period/clock and the
     // delay are stacked on two reduced-size lines, each laid out as
-    // "label  value" (mirroring `make_time_view_row` so the two lines align into
-    // a tidy column). Giving the clock its own line means a long period name
+    // "label  value", the two values sharing one fixed column (below). Giving the
+    // clock its own line means a long period name
     // (e.g. "Second Half" or an overtime label) plus the delay figure can never
     // crowd the time out of the banner -- the root cause of the clock vanishing
     // in the second half with the delay figure enabled.
     //
     // The value column is a fixed width, sized for the widest time `##:##`, so it
-    // never moves as the clock counts down; the label takes the rest of the line
+    // never moves as the clock counts down (only a time of 100:00 or more, such as
+    // an edited break, would widen it); the label takes the rest of the line
     // (PO ruling 2026-11-30). Two equal halves left a long translated label such
     // as "PERTANDINGAN BERIKUTNYA" too wide for its half even at the smallest size,
     // and it spilled left over the Portal tile while the value half sat empty.

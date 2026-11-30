@@ -256,7 +256,8 @@ pub struct TournamentManager {
     break_owed_after_timeout: bool,
     /// Scheduled start of the game currently in progress (portal printed time when
     /// present, else the Game Block grid slot). Set at `start_game`. `None` before
-    /// the first game. Used by `behind_schedule`.
+    /// the first game. Anchors RESTART's grid slot (`restart_game`); DELAY no longer
+    /// reads it.
     current_scheduled_start: Option<Instant>,
     /// The value `next_scheduled_start` held at this game's kickoff: its Game Block
     /// grid slot, which can differ from its printed start. Kickoff moves the grid on
@@ -1824,9 +1825,13 @@ impl TournamentManager {
         }
     }
 
-    /// The signed time from `now` until the next game's scheduled start: positive while
-    /// it is still ahead, negative once it has passed. `None` when no next scheduled
-    /// start is known.
+    /// The signed time until the next game's scheduled start: positive while it is
+    /// still ahead, negative once it has passed. `None` when no next scheduled start is
+    /// known.
+    ///
+    /// A published start is measured from the present wall-clock time, not from `now`;
+    /// only the Game Block route uses `now`. Callers therefore pass the present instant
+    /// (`behind_schedule` mixes this with a projection taken at `now`).
     ///
     /// A published `start_time` is measured on the wall clock (`OffsetDateTime`), never
     /// by subtracting from an `Instant`: on Windows an `Instant` cannot precede boot, so
@@ -5780,6 +5785,19 @@ mod test {
         assert_eq!(tm.behind_schedule(end), Some(Duration::ZERO));
     }
 
+    /// A published start is set from the wall clock and read back from it a moment
+    /// later, so a test runner that stalls for a second in between reads one second
+    /// later. The wall clock only moves forward: allow exactly `secs` or one more, and
+    /// nothing else -- a fractional figure still fails.
+    fn assert_behind_about(actual: Option<Duration>, secs: u64) {
+        assert!(
+            actual == Some(Duration::from_secs(secs))
+                || actual == Some(Duration::from_secs(secs + 1)),
+            "expected {secs}s (or {}s after a stall), got {actual:?}",
+            secs + 1
+        );
+    }
+
     #[test]
     fn test_behind_schedule_in_game_against_a_portal_published_start() {
         // The portal path, in game, producing a NONZERO figure. The other portal tests
@@ -5799,10 +5817,7 @@ mod test {
             timing: None,
             start_time: Some(OffsetDateTime::now_utc() + time::Duration::seconds(10)),
         });
-        assert_eq!(
-            tm.behind_schedule(start + Duration::from_secs(5)),
-            Some(Duration::from_secs(15))
-        );
+        assert_behind_about(tm.behind_schedule(start + Duration::from_secs(5)), 15);
 
         // Bring the published start five seconds nearer and the figure grows by exactly
         // five. A fixed offset or an inverted sign cannot satisfy both readings.
@@ -5811,10 +5826,7 @@ mod test {
             timing: None,
             start_time: Some(OffsetDateTime::now_utc() + time::Duration::seconds(5)),
         });
-        assert_eq!(
-            tm.behind_schedule(start + Duration::from_secs(5)),
-            Some(Duration::from_secs(20))
-        );
+        assert_behind_about(tm.behind_schedule(start + Duration::from_secs(5)), 20);
     }
 
     #[test]
@@ -5877,7 +5889,7 @@ mod test {
             timing: None,
             start_time: Some(OffsetDateTime::now_utc() - time::Duration::minutes(10)),
         });
-        assert_eq!(tm.behind_schedule(now), Some(Duration::from_secs(13 * 60)));
+        assert_behind_about(tm.behind_schedule(now), 13 * 60);
     }
 
     #[test]
@@ -5897,7 +5909,7 @@ mod test {
             timing: None,
             start_time: Some(OffsetDateTime::now_utc() + time::Duration::seconds(180)),
         });
-        assert_eq!(tm.behind_schedule(now), Some(Duration::ZERO));
+        assert_behind_about(tm.behind_schedule(now), 0);
 
         // Grid: no published start, the Game Block slot is 3:00 away.
         let mut tm = TournamentManager::new(behind_test_config());

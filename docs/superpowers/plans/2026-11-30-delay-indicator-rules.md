@@ -191,3 +191,10 @@ fn delay_memory_resets_when_blank()                     // !delay_visible(true, 
   (as everywhere else in the app), and the label needs a gap before the time. Built: the time is right-aligned
   in its fixed column (all three bundled fonts draw every digit the same width, so the colon is a fixed
   distance from the column's edge), and the label-to-time gap is doubled (16 px).
+- **Close-out code-review (high, 90313536..d33fb797): 0 bugs, 6 nits.** Fixed: two stale engine doc comments,
+  the stale banner-layout comment, and the wall-clock tests now accept the figure or one second more (a stalled
+  runner reads later, never earlier). Kept, disclosed in the PR: (1) the show/hide memory also updates while
+  DELAY is not on screen (another page or a timeout), so on return it can first appear at 0:30-0:59. The figure
+  is still true and the case needs the lateness to cross 1:00 and fall back while the operator is away; the
+  timeout half was already the builder's stated call. (2) a doc paragraph added to the unchanged
+  `next_game_scheduled_start`, because this branch changed what reads it.

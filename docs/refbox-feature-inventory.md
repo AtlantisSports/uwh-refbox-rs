@@ -2632,41 +2632,33 @@ how it ends, and switching one into another. The sounds they make are under SOUN
 
 - **BEH-TIMEOUT-14** · Rugby: switching a referee timeout to a penalty shot (SWITCH TO PEN SHOT),
   offered only in a playing period, starts a shot clock counting down from the full penalty-shot length
-  (45 s), but the game clock stays stopped, unlike a shot started directly (BEH-TIMEOUT-11). When the
+  (45 s) and restarts the game clock from where the referee timeout stopped it, as a shot started
+  directly runs with it (BEH-TIMEOUT-11). Seconds the referee timeout ran are not given back. When the
   referee timeout was itself waiting (clock stopped), the shot waits at 45 s too and starts with the
-  game clock. Note: when a shot switched from a counting referee timeout ends (by itself or by CANCEL
-  PEN SHOT), the game clock restarts from the full length of the current period, not from where it
-  stopped · Rugby · SCR-RIBBON-11 ·
-  `refbox/src/tournament_manager/mod.rs:1140`, `refbox/src/tournament_manager/mod.rs:1296`, waiting
-  `refbox/src/tournament_manager/mod.rs:1302`, restart
-  `refbox/src/tournament_manager/mod.rs:2903`
+  game clock. When a shot is holding a finished period at 0:00, the game clock stays held at 0:00. A
+  shot that ends never resets a game clock stopped part-way through a period · Rugby · SCR-RIBBON-11 ·
+  `refbox/src/tournament_manager/mod.rs:1140`, `refbox/src/tournament_manager/mod.rs:1305`, waiting
+  `refbox/src/tournament_manager/mod.rs:1310`, 0:00 hold `refbox/src/tournament_manager/mod.rs:1319`, no reset
+  `refbox/src/tournament_manager/mod.rs:2848`
 
 - **BEH-TIMEOUT-15** · Switching a penalty shot to a referee timeout (SWITCH TO REF): the shot becomes a
   referee timeout that keeps the shot's running count, and the game clock stays stopped · 6v6 / 3v3 ·
   SCR-RIBBON-08 · `refbox/src/tournament_manager/mod.rs:1108`,
   `refbox/src/tournament_manager/mod.rs:1273`
 
-- **BEH-TIMEOUT-16** · Rugby: switching a penalty shot to a referee timeout (SWITCH TO REF) starts a
-  referee timeout counting up from 0:00 at once, even when the shot was paused. The game clock is not
-  touched: when the shot was running, the game clock keeps running under the referee timeout, unlike
-  one started directly (BEH-TIMEOUT-09); when the shot was paused, the game clock stays stopped and
-  starts when the referee timeout is ended. Note: with the game clock running under it, periods go on
-  changing under the REF TIMEOUT with no operator action (the first half ends, half time runs, the
-  second half starts). When a second half or overtime second half reaches 0:00 this way, the app cannot
-  open the score-confirmation window while the timeout exists, so the clocks on screen, including the
-  referee timeout's count, stop updating until CANCEL REF TIMEOUT, which then opens the window
-  (BEH-TIMEOUT-17) · Rugby · SCR-RIBBON-08, SCR-RIBBON-07 · `refbox/src/tournament_manager/mod.rs:1273`,
-  `refbox/src/tournament_manager/mod.rs:1278`, ending `refbox/src/tournament_manager/mod.rs:1407`,
-  periods `refbox/src/tournament_manager/mod.rs:2495`, refused window
-  `refbox/src/tournament_manager/mod.rs:3422`, no new screen `refbox/src/tournament_manager/mod.rs:3820`,
-  `refbox/src/app/mod.rs:12287`
+- **BEH-TIMEOUT-16** · Rugby: switching a penalty shot to a referee timeout (SWITCH TO REF) stops the
+  game clock, as a referee timeout started directly does (BEH-TIMEOUT-09). When the shot was running,
+  the referee timeout counts up from 0:00 at once and the game clock restarts when it is ended; when
+  the shot was paused, the referee timeout waits at 0:00, as one started with the clock stopped does.
+  When a shot is holding a finished period at 0:00, the game clock stays held at 0:00 and the referee
+  timeout counts up · Rugby · SCR-RIBBON-08, SCR-RIBBON-07 · `refbox/src/tournament_manager/mod.rs:1273`,
+  `refbox/src/tournament_manager/mod.rs:1278`, ending `refbox/src/tournament_manager/mod.rs:1433`
 
 - **BEH-TIMEOUT-17** · Ending a timeout that ends the game. Ending any timeout first checks whether doing
   so ends the game; if it does, the score-confirmation window opens and the Score Confirmation screen
-  shows, whatever CONFIRM SCORE AT GAME END is set to. The cases found: a Rugby penalty shot holding a
-  second half, an overtime second half or a timed sudden death at 0:00 (BEH-TIMEOUT-12), and a game
-  clock left running under a referee timeout (BEH-TIMEOUT-16) that has passed 0:00. A team timeout,
-  referee timeout or Hockey penalty shot otherwise stops the game clock, so ending it cannot end the
+  shows, whatever CONFIRM SCORE AT GAME END is set to. The case found: a Rugby penalty shot holding a
+  second half, an overtime second half or a timed sudden death at 0:00 (BEH-TIMEOUT-12). A team
+  timeout, referee timeout or Hockey penalty shot stops the game clock, so ending it cannot end the
   game · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
   `refbox/src/tournament_manager/mod.rs:1316`, `refbox/src/app/mod.rs:7970`,
   `refbox/src/app/mod.rs:8011`, `refbox/src/tournament_manager/mod.rs:3193`
@@ -2700,8 +2692,7 @@ periods.
   is: during every break (half time, the pre-overtime break, overtime half time, the pre-sudden-death
   break, between games), under a team timeout, referee timeout or Hockey penalty shot, while TIME EDIT
   is open, while Rugby play is paused, and while the score-confirmation window is open. It keeps
-  running when the game clock does under a Rugby penalty shot (BEH-TIMEOUT-11) or a Rugby referee
-  timeout switched from a shot (BEH-TIMEOUT-16). A penalty given while the clock is held, or during a
+  running when the game clock does under a Rugby penalty shot (BEH-TIMEOUT-11). A penalty given while the clock is held, or during a
   break, shows its full length and starts when play next runs. Time left over at the end of a period
   carries into the next playing period of the same game, overtime and sudden death included; for
   example a 2m penalty with 0:40 left when the second half ends serves its last 0:40 in the overtime

@@ -7630,6 +7630,11 @@ impl RefBoxApp {
             Message::DeleteRemote(index) => {
                 if let Some(ref mut settings) = self.edited_settings {
                     settings.sound.remotes.remove(index);
+                    if let AppState::EditGameConfig(ConfigPage::Remotes(ref mut position, _)) =
+                        self.app_state
+                    {
+                        *position = remotes_window_start(*position, settings.sound.remotes.len());
+                    }
                 } else {
                     unreachable!()
                 }
@@ -12458,8 +12463,6 @@ fn login_answer_landing(answer_screen: AppState, settings_open: bool) -> Option<
     settings_open.then_some(answer_screen)
 }
 
-/// The event a login code from the keypad is sent for: the one held in Settings, else the one
-/// the app is linked to. None when there is neither, and then nothing is sent.
 /// Moves the scroll position of whichever scrolling list is on screen. A pure
 /// function of the app state so the rule can be tested: no test can build the app.
 fn apply_scroll(state: &mut AppState, which: ScrollOption, up: bool) {
@@ -12574,6 +12577,15 @@ mod scroll_tests {
     }
 
     #[test]
+    fn remotes_window_start_clamps_to_the_last_full_page() {
+        assert_eq!(remotes_window_start(2, 6), 2);
+        assert_eq!(remotes_window_start(2, 5), 1);
+        assert_eq!(remotes_window_start(2, 4), 0);
+        assert_eq!(remotes_window_start(3, 3), 0);
+        assert_eq!(remotes_window_start(0, 0), 0);
+    }
+
+    #[test]
     fn parameter_list_still_scrolls() {
         let mut state = AppState::ParameterList(ListableParameter::Game, 0);
         apply_scroll(&mut state, ScrollOption::GameParameter, false);
@@ -12584,6 +12596,8 @@ mod scroll_tests {
     }
 }
 
+/// The event a login code from the keypad is sent for: the one held in Settings, else the one
+/// the app is linked to. None when there is neither, and then nothing is sent.
 fn login_event(held: Option<&EventId>, linked: Option<&EventId>) -> Option<EventId> {
     held.or(linked).cloned()
 }

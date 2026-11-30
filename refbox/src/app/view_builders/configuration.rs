@@ -1760,6 +1760,16 @@ fn make_sound_config_page<'a>(
     .into()
 }
 
+/// How many remotes the Manage Remotes page shows at once.
+const REMOTES_LIST_LEN: usize = 4;
+
+/// The first remote row the Manage Remotes page shows. A stored scroll position can outlive
+/// the list when remotes are deleted while scrolled down, so the rows clamp it with the same
+/// rule `make_scroll_list` uses for the arrows, and the delete handler clamps the stored value.
+pub(in super::super) fn remotes_window_start(position: usize, num_remotes: usize) -> usize {
+    position.min(num_remotes.saturating_sub(REMOTES_LIST_LEN))
+}
+
 // Same situation as make_event_config_page — view builder accumulates app-state slices. Context-struct refactor filed as Findings-Backlog.
 #[allow(clippy::too_many_arguments)]
 fn make_remote_config_page<'a>(
@@ -1772,8 +1782,6 @@ fn make_remote_config_page<'a>(
     page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
 ) -> Element<'a, Message> {
-    const REMOTES_LIST_LEN: usize = 4;
-
     let title = text(fl!("remotes"))
         .height(Length::Fill)
         .width(Length::Fill)
@@ -1785,7 +1793,7 @@ fn make_remote_config_page<'a>(
         .remotes
         .iter()
         .enumerate()
-        .skip(index)
+        .skip(remotes_window_start(index, settings.sound.remotes.len()))
         .map(Some)
         .chain([None].into_iter().cycle())
         .take(REMOTES_LIST_LEN)

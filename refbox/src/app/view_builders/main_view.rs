@@ -20,10 +20,12 @@ use uwh_common::{
 const DELAY_DISPLAY_THRESHOLD: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The DELAY label for a projected lateness, or `None` when the indicator should stay
-/// blank. From the threshold up it shows the whole figure, not the part above it.
-fn delay_label(behind_schedule: std::time::Duration) -> Option<String> {
-    if behind_schedule >= DELAY_DISPLAY_THRESHOLD {
-        Some(format!("-{}", time_string(behind_schedule)))
+/// blank: below the threshold, or when there is no figure at all (no next scheduled
+/// start known). From the threshold up it shows the whole figure, not the part above it.
+fn delay_label(behind: Option<std::time::Duration>) -> Option<String> {
+    let behind = behind?;
+    if behind >= DELAY_DISPLAY_THRESHOLD {
+        Some(format!("-{}", time_string(behind)))
     } else {
         None
     }
@@ -40,7 +42,7 @@ pub(in super::super) fn build_main_view<'a>(
     track_fouls_and_warnings: bool,
     manual_alarm_enabled: bool,
     alarm_held: bool,
-    behind_schedule: std::time::Duration,
+    behind_schedule: Option<std::time::Duration>,
     last_game: Option<(GameNumber, BlackWhiteBundle<u8>)>,
 ) -> Element<'a, Message> {
     let ViewData {
@@ -517,21 +519,23 @@ mod tests {
 
     #[test]
     fn delay_label_is_blank_when_not_behind() {
-        assert_eq!(delay_label(Duration::ZERO), None);
+        assert_eq!(delay_label(Some(Duration::ZERO)), None);
+        // No next scheduled start known (last game, nothing scheduled): blank.
+        assert_eq!(delay_label(None), None);
     }
 
     #[test]
     fn delay_label_is_blank_below_one_minute() {
-        assert_eq!(delay_label(Duration::from_secs(59)), None);
+        assert_eq!(delay_label(Some(Duration::from_secs(59))), None);
         // The sub-second case the engine's rounding used to guard against: without a
         // threshold this would light the indicator and print "-0:00".
-        assert_eq!(delay_label(Duration::from_millis(500)), None);
+        assert_eq!(delay_label(Some(Duration::from_millis(500))), None);
     }
 
     #[test]
     fn delay_label_appears_at_exactly_one_minute() {
         assert_eq!(
-            delay_label(Duration::from_secs(60)),
+            delay_label(Some(Duration::from_secs(60))),
             Some("-1:00".to_string())
         );
     }
@@ -539,7 +543,7 @@ mod tests {
     #[test]
     fn delay_label_shows_the_full_figure_not_the_excess_over_the_threshold() {
         assert_eq!(
-            delay_label(Duration::from_secs(90)),
+            delay_label(Some(Duration::from_secs(90))),
             Some("-1:30".to_string())
         );
     }

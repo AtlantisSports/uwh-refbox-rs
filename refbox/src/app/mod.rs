@@ -9482,7 +9482,7 @@ impl RefBoxApp {
                 let behind_schedule = if self.config.show_behind_schedule_time {
                     self.tm.lock().behind_schedule(Instant::now())
                 } else {
-                    std::time::Duration::ZERO
+                    None
                 };
                 build_main_view(
                     data,

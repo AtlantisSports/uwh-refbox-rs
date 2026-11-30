@@ -1801,6 +1801,13 @@ impl TournamentManager {
     /// `Instant`: the portal/CSV printed `start_time` when present, otherwise the
     /// Game Block grid value `next_scheduled_start`. Returns `None` when neither is
     /// known (manual mode before the first game).
+    ///
+    /// It remains only for `start_game`'s anchor, `current_scheduled_start`. DELAY no
+    /// longer reads it: [`Self::behind_schedule`] uses [`Self::next_start_offset`],
+    /// which measures a published start on the wall clock. The past branch here cannot
+    /// be exact on Windows, where an `Instant` counts from boot and cannot precede it:
+    /// for a published start older than the computer's uptime the subtraction fails
+    /// and the result falls back to `now`.
     fn next_game_scheduled_start(&self, now: Instant) -> Option<Instant> {
         if let Some(start_time) = self.next_game.as_ref().and_then(|info| info.start_time) {
             let delta = start_time - OffsetDateTime::now_utc(); // signed time::Duration
@@ -1814,6 +1821,29 @@ impl TournamentManager {
             }
         } else {
             self.next_scheduled_start
+        }
+    }
+
+    /// The signed time from `now` until the next game's scheduled start: positive while
+    /// it is still ahead, negative once it has passed. `None` when no next scheduled
+    /// start is known.
+    ///
+    /// A published `start_time` is measured on the wall clock (`OffsetDateTime`), never
+    /// by subtracting from an `Instant`: on Windows an `Instant` cannot precede boot, so
+    /// a published start older than the computer's uptime could not be represented. The
+    /// Game Block grid slot is already an `Instant`, compared with `now` in whichever
+    /// direction it lies.
+    fn next_start_offset(&self, now: Instant) -> Option<time::Duration> {
+        if let Some(start_time) = self.next_game.as_ref().and_then(|info| info.start_time) {
+            return Some(start_time - OffsetDateTime::now_utc());
+        }
+        let sched = self.next_scheduled_start?;
+        match sched.checked_duration_since(now) {
+            Some(ahead) => time::Duration::try_from(ahead).ok(),
+            None => now
+                .checked_duration_since(sched)
+                .and_then(|past| time::Duration::try_from(past).ok())
+                .map(|past| -past),
         }
     }
 
@@ -2544,12 +2574,11 @@ impl TournamentManager {
                             }
                             // The third of the three sites that park this court, and the
                             // last to forget the Game Block slot the game would have used.
-                            // No symptom is reachable through it today -- the mid-break
-                            // `reset()` clears `current_scheduled_start`, and
-                            // `behind_schedule` short-circuits to zero on that -- but the
-                            // three sites now give one answer rather than two out of three,
-                            // and no stale slot is left for a later caller of
-                            // `next_game_scheduled_start` to inherit.
+                            // Since the 2026-11-30 DELAY rules this clear is load-bearing:
+                            // `behind_schedule` no longer stops at the mid-break reset, so
+                            // a stale slot left here would read as a growing DELAY on a
+                            // parked court. Cleared, no next start is known and DELAY is
+                            // blank (rule 4). The three sites give one answer.
                             self.next_scheduled_start = None;
                         } else {
                             self.start_game(start_time + time_remaining_at_start);
@@ -3747,90 +3776,64 @@ impl TournamentManager {
         }
     }
 
-    /// How late this game is running against its OWN scheduled start: the lateness it
-    /// began with, plus however much longer than its regulation it is projected to take
-    /// (less, when it plays short -- time edited down, or half-time skipped). Used only
-    /// when there is no next game to measure against; see [`Self::behind_schedule`].
-    ///
-    /// Projects with [`Self::remaining_play`], not `remaining_regulation`, so that
-    /// overtime counts here exactly as it does on the next-game path. The game most
-    /// likely to reach overtime is the last one on a court -- often a final -- and that
-    /// is precisely the game this fallback serves.
-    fn own_lateness(&self, now: Instant) -> Duration {
-        let Some(sched_start) = self.current_scheduled_start else {
-            return Duration::ZERO;
-        };
-        let inherited = self.game_start_time.saturating_duration_since(sched_start);
-        let real_elapsed = now.saturating_duration_since(self.game_start_time);
-        let projected_total = real_elapsed + self.remaining_play(now);
-        let reg = self.config.regulation_play();
-        if projected_total >= reg {
-            inherited + (projected_total - reg)
-        } else {
-            inherited.saturating_sub(reg - projected_total)
-        }
-    }
-
     /// How late the NEXT game is projected to start, measured against its scheduled
-    /// start time, as a positive duration. `ZERO` when on time or ahead, and before the
-    /// first game.
+    /// start time, in whole seconds: `Some(ZERO)` when on time or ahead, and `None`
+    /// when no next scheduled start is known.
     ///
-    /// A game must END by `next scheduled start - minimum_break` for the next game to
-    /// begin on time; this reports how far past that deadline the current game is
-    /// projected to run. Lateness is absorbed only by the real gap between scheduled
-    /// start times -- the Game Block plays no part. Where no published start time is
-    /// known -- manual mode, and portal mode whenever the next game has not been
-    /// identified -- `next_game_scheduled_start` falls back to the Game Block grid;
-    /// that is the only route by which the Game Block reaches this figure.
+    /// In a game, a game must END by `next scheduled start - minimum_break` for the next
+    /// game to begin on time; this reports how far past that deadline the current game
+    /// is projected to run. Between games the break clock projects the next start
+    /// directly. Lateness is absorbed only by the real gap between scheduled start
+    /// times -- the Game Block plays no part. Where no published start time is known --
+    /// manual mode, and portal mode whenever the next game has not been identified --
+    /// the Game Block grid slot `next_scheduled_start` stands in; that is the only route
+    /// by which the Game Block reaches this figure.
     ///
-    /// When no next scheduled start is known at all it falls back to
-    /// [`Self::own_lateness`]. That is the last game on a court, and also any point at
-    /// which the operator has cleared the portal's next-game information mid-game.
-    pub fn behind_schedule(&self, now: Instant) -> Duration {
-        // Before the first game has started there is no schedule anchor yet, so the
-        // event cannot be "behind". Without this, the pre-game break countdown
-        // projects ~= the scheduled start and clock granularity leaks a small
-        // positive value, reporting a delay that does not exist.
-        if self.current_period == GamePeriod::BetweenGames && self.current_scheduled_start.is_none()
-        {
-            return Duration::ZERO;
-        }
-        let Some(sched_next) = self.next_game_scheduled_start(now) else {
-            // No next scheduled start known -- the last game on a court, or the operator
-            // having cleared the portal's next-game information mid-game. The session is
-            // still running late either way, so fall back to how late THIS game is
-            // running against its own scheduled start. Once it has ended there is
-            // nothing left to be late for, so the figure stops.
-            if self.current_period == GamePeriod::BetweenGames {
-                return Duration::ZERO;
-            }
-            return Duration::from_secs(self.own_lateness(now).as_secs());
-        };
+    /// The rules it implements (PO rulings 2026-11-30):
+    /// - **Rule 3, the whole break:** between games the figure is measured from the
+    ///   break clock for as long as a next start is known, so it stays up through the
+    ///   mid-break reset that clears this game's own scheduled start.
+    /// - **Rule 4, the last game on a court:** with no next scheduled start known the
+    ///   figure is `None` (blank), in the game and after it. That is also any point at
+    ///   which the operator has cleared the portal's next-game information mid-game;
+    ///   the two cannot be told apart.
+    /// - **Rule 5, before the first game and after a restart:** measured exactly as
+    ///   between any two games. Whole-second flooring keeps a break that projects onto
+    ///   the scheduled start at `ZERO` rather than leaking a sub-second figure.
+    /// - **Rule 9, the wall clock:** a published start is measured as a signed offset
+    ///   from the wall clock (see [`Self::next_start_offset`]), so a start older than
+    ///   the computer's uptime still reads true on Windows.
+    ///
+    /// Whether the figure is shown at all is the app's job, not this function's: see
+    /// `delay_label` in `app/view_builders/main_view.rs`.
+    pub fn behind_schedule(&self, now: Instant) -> Option<Duration> {
+        let next_start = self.next_start_offset(now)?;
 
-        let projected_next_start = if self.current_period == GamePeriod::BetweenGames {
+        // How far from `now` the next game can start at the earliest.
+        let projected = if self.current_period == GamePeriod::BetweenGames {
             // The break clock is already running and is floored at the minimum break,
             // so it projects the next start directly. Pausing it, sitting past zero, or
             // editing it slides the projection -- and the figure -- by exactly that amount.
-            let remaining_break = self.clock_state.clock_time(now).unwrap_or(Duration::ZERO);
-            now.checked_add(remaining_break).unwrap_or(now)
+            self.clock_state.clock_time(now).unwrap_or(Duration::ZERO)
         } else {
             // Project this game's end, then add the break that must follow it. Stoppages
             // and edit-ups push the end out in real time; edit-downs and skipping a half
             // early pull it in.
-            let projected_end = now.checked_add(self.remaining_play(now)).unwrap_or(now);
-            projected_end
-                .checked_add(self.config.minimum_break)
-                .unwrap_or(projected_end)
+            self.remaining_play(now)
+                .saturating_add(self.config.minimum_break)
         };
+        let projected = time::Duration::try_from(projected).unwrap_or(time::Duration::MAX);
 
-        // Report whole seconds, so this figure is exactly the one the operator's
-        // label renders. (A scheduled start taken from the portal carries sub-second
+        // Report whole seconds, so this figure is exactly the one the operator's label
+        // renders. (A scheduled start taken from the portal carries sub-second
         // precision, so the raw value is fractional as a matter of course, not as an
-        // edge case.) Whether it is shown at all is a display decision and lives with
-        // the label -- see `delay_label` in `app/view_builders/main_view.rs`, which
-        // keeps the indicator blank below a minute.
-        let behind = projected_next_start.saturating_duration_since(sched_next);
-        Duration::from_secs(behind.as_secs())
+        // edge case.)
+        let behind = projected.saturating_sub(next_start);
+        if behind.is_positive() {
+            Some(Duration::from_secs(behind.unsigned_abs().as_secs()))
+        } else {
+            Some(Duration::ZERO)
+        }
     }
 
     /// Returns `None` if there is no timeout, if the clock time would be negative, or if `now` is
@@ -5401,10 +5404,10 @@ mod test {
         // Deadline for game 3 = (g1+80) - 2 = g1+78. Projected end = g2 + 23 = g1+69,
         // plus the 2s break = g1+71, comfortably inside the deadline. A late start that
         // the grid can still absorb is not a delay.
-        assert_eq!(tm.behind_schedule(g2), Duration::ZERO);
+        assert_eq!(tm.behind_schedule(g2), Some(Duration::ZERO));
         assert_eq!(
             tm.behind_schedule(g2 + Duration::from_secs(5)),
-            Duration::ZERO
+            Some(Duration::ZERO)
         );
     }
 
@@ -5437,7 +5440,7 @@ mod test {
         assert_eq!(a, b, "figure climbed while the clock was running");
         // A 40s clock in a 10s half projects ~30s of extra play. Projected end at +16 is
         // 16 + (24+3+10) = 53, plus the 2s break = 55, against a g1+38 deadline => 15.
-        assert_eq!(a, Duration::from_secs(15));
+        assert_eq!(a, Some(Duration::from_secs(15)));
     }
 
     #[test]
@@ -5462,13 +5465,13 @@ mod test {
         // Projected end = 60 + 120 = 180, plus the 5s break = 185, against the
         // (180 - 5) = 175 deadline => 5s past it.
         let before = tm.behind_schedule(t);
-        assert_eq!(before, Duration::from_secs(5));
+        assert_eq!(before, Some(Duration::from_secs(5)));
         tm.set_game_clock_time(tm.game_clock_time(t).unwrap() + Duration::from_secs(30))
             .unwrap();
         let after = tm.behind_schedule(t);
         assert_eq!(
             after,
-            before + Duration::from_secs(30),
+            before.map(|b| b + Duration::from_secs(30)),
             "edit up did not raise the figure by the edited amount"
         );
     }
@@ -5493,13 +5496,13 @@ mod test {
         let t = start + Duration::from_secs(100); // 90s stopped
         // Projected end = 100 + 120 = 220, plus the 5s break = 225, against 175 => 45.
         let before = tm.behind_schedule(t);
-        assert_eq!(before, Duration::from_secs(45));
+        assert_eq!(before, Some(Duration::from_secs(45)));
         tm.set_game_clock_time(tm.game_clock_time(t).unwrap() - Duration::from_secs(30))
             .unwrap();
         let after = tm.behind_schedule(t);
         assert_eq!(
             after,
-            before - Duration::from_secs(30),
+            before.map(|b| b - Duration::from_secs(30)),
             "edit down did not lower the figure by the edited amount"
         );
     }
@@ -5526,11 +5529,11 @@ mod test {
         // Deadline = (start+40) - 2 = start+38.
         // After 5s of play the clock holds 5, so remaining regulation is 5+3+10 = 18.
         let t2 = t1 + Duration::from_secs(20); // start+25: end 25+18 = 43, +2 = 45 => 5.
-        assert_eq!(tm.behind_schedule(t2), Duration::from_secs(5));
+        assert_eq!(tm.behind_schedule(t2), Some(Duration::from_secs(5)));
         // 30s after the stop (start+35): projected end 35+18 = 53, +2 = 55 => 15.
         assert_eq!(
             tm.behind_schedule(t1 + Duration::from_secs(30)),
-            Duration::from_secs(15)
+            Some(Duration::from_secs(15))
         );
     }
 
@@ -5557,18 +5560,21 @@ mod test {
         // Next slot starts at start+180. In HalfTime the clock holds 10 and the second
         // half is 60, so projected end = 120 + 70 = 190, +5 break = 195 => 15.
         let before = tm.behind_schedule(t);
-        assert_eq!(before, Duration::from_secs(15));
+        assert_eq!(before, Some(Duration::from_secs(15)));
         tm.start_play_now(t).unwrap(); // skip the remaining 10s of half-time
         // Skipping 10s of half-time pulls the projected end in by 10 => 5.
         let after = tm.behind_schedule(t);
-        assert_eq!(after, Duration::from_secs(5));
+        assert_eq!(after, Some(Duration::from_secs(5)));
     }
 
     #[test]
-    fn test_behind_schedule_zero_before_first_game_and_when_ahead() {
+    fn test_behind_schedule_blank_with_no_schedule_before_first_game() {
+        // Manual mode before the first game: no published start and no Game Block slot
+        // yet. Nothing is known to be late against, so the figure is blank -- never an
+        // invented start time.
         initialize();
         let tm = TournamentManager::new(GameConfig::default());
-        assert_eq!(tm.behind_schedule(Instant::now()), Duration::ZERO);
+        assert_eq!(tm.behind_schedule(Instant::now()), None);
     }
 
     #[test]
@@ -5596,7 +5602,7 @@ mod test {
         tm.end_game(end);
         // earliest next = max(end + min_break(2), now=end) = start+32; sched_next = start+600.
         // 32 is well before 600 => on schedule => ZERO.
-        assert_eq!(tm.behind_schedule(end), Duration::ZERO);
+        assert_eq!(tm.behind_schedule(end), Some(Duration::ZERO));
     }
 
     #[test]
@@ -5629,7 +5635,7 @@ mod test {
         tm.set_game_clock_time(tm.game_clock_time(end).unwrap() + Duration::from_secs(10))
             .unwrap();
         let after = tm.behind_schedule(end);
-        assert_eq!(after, before + Duration::from_secs(10));
+        assert_eq!(after, before.map(|b| b + Duration::from_secs(10)));
     }
 
     /// Builds a manual-mode config with a 40s Game Block slot: regulation 2*10+3 = 23,
@@ -5666,12 +5672,12 @@ mod test {
         // 20s paused (start+25): end 25+18 = 43, +2 = 45 => 5.
         assert_eq!(
             tm.behind_schedule(pause_at + Duration::from_secs(20)),
-            Duration::from_secs(5)
+            Some(Duration::from_secs(5))
         );
         // 25s paused (start+30): end 48, +2 = 50 => 10.
         assert_eq!(
             tm.behind_schedule(pause_at + Duration::from_secs(25)),
-            Duration::from_secs(10)
+            Some(Duration::from_secs(10))
         );
         // Resume; running back on schedule must NOT grow the figure further. At
         // start+33 the clock reads 2, so remaining is 15 and the projected end is
@@ -5680,7 +5686,7 @@ mod test {
         tm.start_clock(resume);
         assert_eq!(
             tm.behind_schedule(resume + Duration::from_secs(3)),
-            Duration::from_secs(10)
+            Some(Duration::from_secs(10))
         );
     }
 
@@ -5699,12 +5705,12 @@ mod test {
         // 20s in (start+25): end 43, +2 break = 45 => 5.
         assert_eq!(
             tm.behind_schedule(to_at + Duration::from_secs(20)),
-            Duration::from_secs(5)
+            Some(Duration::from_secs(5))
         );
         // 30s in (start+35): end 53, +2 = 55 => 15.
         assert_eq!(
             tm.behind_schedule(to_at + Duration::from_secs(30)),
-            Duration::from_secs(15)
+            Some(Duration::from_secs(15))
         );
     }
 
@@ -5730,11 +5736,11 @@ mod test {
         // In-game: projected end = start+50 (nothing left to play), +2s break = start+52,
         // against the start+40 slot => 12.
         let v_in_game = tm.behind_schedule(end); // sampled while still in the game
-        assert_eq!(v_in_game, Duration::from_secs(12));
+        assert_eq!(v_in_game, Some(Duration::from_secs(12)));
         tm.end_game(end);
         // Between games: earliest next = end + min_break(2) = start+52; same slot => 12.
         let v_between = tm.behind_schedule(end); // sampled immediately after, same instant
-        assert_eq!(v_between, Duration::from_secs(12));
+        assert_eq!(v_between, Some(Duration::from_secs(12)));
         assert_eq!(
             v_in_game, v_between,
             "figure jumped at the game-end boundary"
@@ -5763,7 +5769,7 @@ mod test {
         // scheduled start, so nothing is genuinely delayed.
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(100)),
-            Duration::ZERO,
+            Some(Duration::ZERO),
             "a long scheduled gap should absorb the overrun in-game, not just at the break"
         );
         // End the game into the long gap. Because the next game is ~1h out, the
@@ -5771,7 +5777,7 @@ mod test {
         tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::from_secs(0));
         let end = start + Duration::from_secs(100);
         tm.end_game(end);
-        assert_eq!(tm.behind_schedule(end), Duration::ZERO);
+        assert_eq!(tm.behind_schedule(end), Some(Duration::ZERO));
     }
 
     #[test]
@@ -5795,7 +5801,7 @@ mod test {
         });
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(5)),
-            Duration::from_secs(15)
+            Some(Duration::from_secs(15))
         );
 
         // Bring the published start five seconds nearer and the figure grows by exactly
@@ -5807,7 +5813,7 @@ mod test {
         });
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(5)),
-            Duration::from_secs(20)
+            Some(Duration::from_secs(20))
         );
     }
 
@@ -5832,15 +5838,16 @@ mod test {
         let end = start + Duration::from_secs(30);
         tm.end_game(end);
         // No panic, and the absurdly-distant next start reads as on-time.
-        assert_eq!(tm.behind_schedule(end), Duration::ZERO);
+        assert_eq!(tm.behind_schedule(end), Some(Duration::ZERO));
     }
 
     #[test]
-    fn test_behind_schedule_zero_before_first_game() {
-        // Pre-first-game: a portal schedule is loaded and the between-games countdown
-        // is running toward game 1, but NO game has started yet (current_scheduled_start
-        // is None). Even when the projection would compute a positive delta, the figure
-        // must be ZERO -- you cannot be "behind" before the first game (Bug: "DELAY -0:0").
+    fn test_behind_schedule_before_first_game_measures_against_the_grid() {
+        // Pre-first-game: the between-games countdown is running toward game 1 but NO
+        // game has started yet (current_scheduled_start is None). The first game can
+        // still start late -- the refbox opened after its start, or the break is longer
+        // than the time left -- so the figure is measured against its scheduled start
+        // exactly as it is between any two games (rule 5, PO 2026-11-30).
         initialize();
         let mut tm = TournamentManager::new(behind_test_config());
         let now = Instant::now();
@@ -5850,10 +5857,170 @@ mod test {
         );
         // In the between-games countdown to the first game, with 20s left on the break...
         tm.set_period_and_game_clock_time(GamePeriod::BetweenGames, Duration::from_secs(20));
-        // ...and the grid saying the first game is scheduled 5s from now. Without the
-        // guard, projected (now+20) is 15s past the scheduled start (now+5) => 15s behind.
+        // ...and the grid saying the first game is scheduled 5s from now: projected
+        // (now+20) is 15s past the scheduled start (now+5) => 15s behind.
         tm.next_scheduled_start = Some(now + Duration::from_secs(5));
-        assert_eq!(tm.behind_schedule(now), Duration::ZERO);
+        assert_eq!(tm.behind_schedule(now), Some(Duration::from_secs(15)));
+    }
+
+    #[test]
+    fn test_behind_schedule_shown_before_first_game_against_a_past_portal_start() {
+        // Rule 5, the PO's example: the refbox is opened ten minutes after the first
+        // game's published start, with a 3:00 break on the clock (stopped). The first
+        // game can start no sooner than 3:00 from now, 13:00 after its published start.
+        initialize();
+        let mut tm = TournamentManager::new(GameConfig::default());
+        let now = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::BetweenGames, Duration::from_secs(180));
+        tm.set_next_game(NextGameInfo {
+            number: "1".to_string(),
+            timing: None,
+            start_time: Some(OffsetDateTime::now_utc() - time::Duration::minutes(10)),
+        });
+        assert_eq!(tm.behind_schedule(now), Some(Duration::from_secs(13 * 60)));
+    }
+
+    #[test]
+    fn test_behind_schedule_before_first_game_on_time_is_zero_not_a_leak() {
+        // The guard rule 5 removed existed for a "granularity leak": a break that
+        // projects exactly onto the scheduled start reading a sub-second positive value.
+        // Whole-second flooring keeps an on-time first game at ZERO, on both routes.
+        initialize();
+
+        // Portal: the published start is 3:00 away, and so is the break. The wall clock
+        // moves on a little between setting it and reading it; that must not show.
+        let mut tm = TournamentManager::new(behind_test_config());
+        let now = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::BetweenGames, Duration::from_secs(180));
+        tm.set_next_game(NextGameInfo {
+            number: "1".to_string(),
+            timing: None,
+            start_time: Some(OffsetDateTime::now_utc() + time::Duration::seconds(180)),
+        });
+        assert_eq!(tm.behind_schedule(now), Some(Duration::ZERO));
+
+        // Grid: no published start, the Game Block slot is 3:00 away.
+        let mut tm = TournamentManager::new(behind_test_config());
+        let now = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::BetweenGames, Duration::from_secs(180));
+        tm.next_scheduled_start = Some(now + Duration::from_secs(180));
+        assert_eq!(tm.behind_schedule(now), Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn test_behind_schedule_stays_up_through_the_mid_break_reset() {
+        // Rule 3: DELAY stays up for the WHOLE break. The mid-break reset clears this
+        // game's state, `current_scheduled_start` included, `post_game_duration` before
+        // the break ends; the figure must not blank there. A late game ends with a grid
+        // next start (deterministic, no portal time) and the break clock RUNNING, so
+        // `now + break remaining` -- and so the figure -- is constant through the break.
+        // Minimum break 10 s and post-game 5 s, so the reset fires mid-break, 5 s in,
+        // rather than at the break's expiry.
+        initialize();
+        let config = GameConfig {
+            minimum_break: Duration::from_secs(10),
+            post_game_duration: Duration::from_secs(5),
+            ..behind_test_config()
+        };
+        let mut tm = TournamentManager::new(config);
+        let start = Instant::now();
+        tm.start_clock(start);
+        tm.start_play_now(start).unwrap(); // next_scheduled_start = start + 40
+        tm.update(start + Duration::from_secs(10)).unwrap(); // FirstHalf -> HalfTime
+        tm.update(start + Duration::from_secs(13)).unwrap(); // HalfTime -> SecondHalf
+        tm.stop_clock(start + Duration::from_secs(23)).unwrap(); // full regulation played
+        let end = start + Duration::from_secs(50); // ends 10s after the next slot
+        tm.end_game(end); // break = minimum 10s, running; reset armed at 10 - 5 = 5s left
+        assert!(
+            tm.clock_is_running(),
+            "fixture check: the break must be running"
+        );
+        // Projected next start = end + 10 = start+60, against the start+40 slot => 20.
+        let before = tm.behind_schedule(end);
+        assert_eq!(before, Some(Duration::from_secs(20)));
+
+        let t = end + Duration::from_secs(6); // 4s left on the break: past the reset point
+        tm.update(t).unwrap();
+        assert_eq!(tm.current_period(), GamePeriod::BetweenGames);
+        assert!(
+            tm.current_scheduled_start.is_none(),
+            "fixture check: the mid-break reset must have run"
+        );
+        assert!(before > Some(Duration::ZERO));
+        assert_eq!(tm.behind_schedule(t), before);
+    }
+
+    #[test]
+    fn test_behind_schedule_blank_on_last_game() {
+        // Rule 4: on a court's last game there is no next game to be late for, so the
+        // figure is blank, in the game and after it ends.
+        initialize();
+        let mut tm = TournamentManager::new(behind_test_config());
+        let start = Instant::now();
+        tm.start_clock(start);
+        tm.start_play_now(start).unwrap();
+        tm.set_no_next_game(); // this is the last game on the court
+        let t = start + Duration::from_secs(5);
+        assert_eq!(tm.behind_schedule(t), None);
+
+        tm.stop_clock(t).unwrap();
+        tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::ZERO);
+        let t2 = start + Duration::from_secs(60);
+        tm.end_game(t2);
+        assert_eq!(tm.current_period(), GamePeriod::BetweenGames);
+        assert_eq!(tm.behind_schedule(t2), None);
+    }
+
+    #[test]
+    fn test_behind_schedule_returns_when_next_game_arrives_after_last() {
+        // A court parked as finished that then gets a next game (the schedule changed)
+        // measures against it again.
+        initialize();
+        let mut tm = TournamentManager::new(behind_test_config());
+        let start = Instant::now();
+        tm.start_clock(start);
+        tm.start_play_now(start).unwrap();
+        tm.set_no_next_game();
+        tm.stop_clock(start).unwrap();
+        tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::ZERO);
+        let t = start + Duration::from_secs(30);
+        tm.end_game(t);
+        assert_eq!(tm.behind_schedule(t), None);
+
+        tm.set_next_game(NextGameInfo {
+            number: "2".to_string(),
+            timing: None,
+            start_time: Some(OffsetDateTime::now_utc() - time::Duration::seconds(60)),
+        });
+        let back = tm.behind_schedule(t);
+        assert!(back.is_some());
+        assert!(back > Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn test_behind_schedule_portal_start_older_than_uptime() {
+        // Rule 9: a published start older than the computer's uptime. On Windows an
+        // `Instant` cannot precede boot, so subtracting the age from `now` failed and
+        // the figure collapsed to about the break. Measured on the wall clock, it is
+        // the true lateness on every OS.
+        initialize();
+        let mut tm = TournamentManager::new(behind_test_config());
+        let now = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::BetweenGames, Duration::from_secs(180));
+        tm.set_next_game(NextGameInfo {
+            number: "1".to_string(),
+            timing: None,
+            start_time: Some(OffsetDateTime::now_utc() - time::Duration::days(30)),
+        });
+        assert!(tm.behind_schedule(now) >= Some(Duration::from_secs(30 * 24 * 3600)));
+
+        // An absurdly old start (a fat-fingered date) must not panic.
+        tm.set_next_game(NextGameInfo {
+            number: "1".to_string(),
+            timing: None,
+            start_time: Some(OffsetDateTime::now_utc() - time::Duration::days(365 * 1000)),
+        });
+        assert!(tm.behind_schedule(now).is_some());
     }
 
     #[test]
@@ -5880,15 +6047,15 @@ mod test {
         // (now + 2s break) - the start+10 slot, saturating at zero.
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(7)),
-            Duration::ZERO
+            Some(Duration::ZERO)
         );
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(12)),
-            Duration::from_secs(4)
+            Some(Duration::from_secs(4))
         );
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(20)),
-            Duration::from_secs(12)
+            Some(Duration::from_secs(12))
         );
     }
 
@@ -5918,17 +6085,17 @@ mod test {
         // 8s paused (start+13): end 13+15 = 28, +2 = 30 => exactly on time, blank.
         assert_eq!(
             tm.behind_schedule(pause_at + Duration::from_secs(8)),
-            Duration::ZERO
+            Some(Duration::ZERO)
         );
         // 12s paused (start+17): end 32, +2 = 34 => 4.
         assert_eq!(
             tm.behind_schedule(pause_at + Duration::from_secs(12)),
-            Duration::from_secs(4)
+            Some(Duration::from_secs(4))
         );
         // 20s paused (start+25): end 40, +2 = 42 => 12.
         assert_eq!(
             tm.behind_schedule(pause_at + Duration::from_secs(20)),
-            Duration::from_secs(12)
+            Some(Duration::from_secs(12))
         );
     }
 
@@ -5955,7 +6122,7 @@ mod test {
         let a = tm.behind_schedule(start + Duration::from_secs(12));
         let b = tm.behind_schedule(start + Duration::from_secs(14));
         assert_eq!(a, b);
-        assert_eq!(a, Duration::ZERO);
+        assert_eq!(a, Some(Duration::ZERO));
     }
 
     #[test]
@@ -5994,14 +6161,17 @@ mod test {
         // the clock counts down exactly as fast as real time passes.
         let v1 = tm.behind_schedule(in_ot);
         let v2 = tm.behind_schedule(in_ot + Duration::from_secs(3));
-        assert!(v1 > Duration::ZERO, "overtime did not register as a delay");
+        assert!(
+            v1 > Some(Duration::ZERO),
+            "overtime did not register as a delay"
+        );
         assert_eq!(v1, v2, "figure moved while overtime ran on schedule");
         // Stopping the clock in overtime does push the projected end out, second for
         // second, exactly as it does during regulation.
         tm.stop_clock(in_ot).unwrap();
         assert_eq!(
             tm.behind_schedule(in_ot + Duration::from_secs(5)),
-            v1 + Duration::from_secs(5)
+            v1.map(|v| v + Duration::from_secs(5))
         );
     }
 
@@ -6081,7 +6251,7 @@ mod test {
         let a = tm.behind_schedule(start + Duration::from_secs(71));
         let b = tm.behind_schedule(start + Duration::from_secs(73));
         assert_eq!(a, b, "figure moved during a rugby penalty shot");
-        assert_eq!(a, Duration::from_secs(15));
+        assert_eq!(a, Some(Duration::from_secs(15)));
     }
 
     #[test]
@@ -6100,12 +6270,12 @@ mod test {
         // 60s into the timeout (start+65): end 65+125 = 190, +5 break = 195 => 15.
         assert_eq!(
             tm.behind_schedule(to_at + Duration::from_secs(60)),
-            Duration::from_secs(15)
+            Some(Duration::from_secs(15))
         );
         // 70s into the timeout (start+75): end 200, +5 = 205 => 25.
         assert_eq!(
             tm.behind_schedule(to_at + Duration::from_secs(70)),
-            Duration::from_secs(25)
+            Some(Duration::from_secs(25))
         );
     }
 
@@ -6124,70 +6294,13 @@ mod test {
         // At 15.3s that is 300ms, which rounds down to nothing.
         assert_eq!(
             tm.behind_schedule(start + Duration::from_millis(15_300)),
-            Duration::ZERO
+            Some(Duration::ZERO)
         );
         // At 16.4s it is 1.4s, reported as one whole second.
         assert_eq!(
             tm.behind_schedule(start + Duration::from_millis(16_400)),
-            Duration::from_secs(1)
+            Some(Duration::from_secs(1))
         );
-    }
-
-    #[test]
-    fn test_behind_schedule_last_game_shows_its_own_lateness() {
-        // On the last game of a court there is no next game to be late for, but the
-        // session is still running late. Fall back to how late THIS game is running
-        // against its own scheduled start: the lateness it began with, grown by
-        // stoppages and shrunk by playing short.
-        initialize();
-        let mut tm = TournamentManager::new(behind_test_config()); // reg 23
-        let g1 = Instant::now();
-        tm.start_clock(g1);
-        tm.start_play_now(g1).unwrap(); // slot g1..g1+40
-        tm.stop_clock(g1).unwrap();
-        tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::from_secs(0));
-        tm.end_game(g1);
-
-        let g2 = g1 + Duration::from_secs(46); // starts 6s after its g1+40 slot
-        tm.start_play_now(g2).unwrap();
-        tm.set_no_next_game(); // this is the last game on the court
-
-        // It began 6s late and is otherwise on schedule, so it shows that 6s.
-        assert_eq!(tm.behind_schedule(g2), Duration::from_secs(6));
-
-        // A 10s stoppage adds to it: the game will now finish 10s later still.
-        tm.stop_clock(g2).unwrap();
-        assert_eq!(
-            tm.behind_schedule(g2 + Duration::from_secs(10)),
-            Duration::from_secs(16)
-        );
-    }
-
-    #[test]
-    fn test_behind_schedule_last_game_lateness_reduced_by_skipping_half_time() {
-        // The other half of the last-game rule: playing short pulls the delay back down.
-        // Skipping the rest of half-time means the game will finish earlier than its
-        // regulation implies, so the lateness it began with is reduced by that much.
-        initialize();
-        let mut tm = TournamentManager::new(behind_test_config()); // half 10, ht 3, reg 23
-        let g1 = Instant::now();
-        tm.start_clock(g1);
-        tm.start_play_now(g1).unwrap(); // slot g1..g1+40
-        tm.stop_clock(g1).unwrap();
-        tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::from_secs(0));
-        tm.end_game(g1);
-
-        let g2 = g1 + Duration::from_secs(46); // starts 6s late
-        tm.start_play_now(g2).unwrap();
-        tm.set_no_next_game(); // last game on the court
-        let ht = g2 + Duration::from_secs(10);
-        tm.update(ht).unwrap(); // first half runs out -> HalfTime, 3s on the clock
-        // Still exactly 6s late: it has played to schedule since starting late.
-        assert_eq!(tm.behind_schedule(ht), Duration::from_secs(6));
-
-        tm.start_play_now(ht).unwrap(); // skip the remaining 3s of half-time
-        // The game will now take 3s less than its regulation, so 6 - 3 = 3.
-        assert_eq!(tm.behind_schedule(ht), Duration::from_secs(3));
     }
 
     #[test]
@@ -6226,46 +6339,7 @@ mod test {
         assert_eq!(tm.current_period, GamePeriod::OvertimeFirstHalf);
         // Still to play: 4 left of this half + 2 half-time + 10 second half = 16.
         // Projected end start+48, +2s break = start+50, against the start+30 slot => 20.
-        assert_eq!(tm.behind_schedule(in_ot), Duration::from_secs(20));
-    }
-
-    #[test]
-    fn test_behind_schedule_last_game_projects_through_remaining_overtime() {
-        // The last game on a court takes the own-lateness fallback, and that path must
-        // project through overtime exactly as the next-game path does. Otherwise the
-        // game most likely to reach overtime -- the last one on the court, often a
-        // final -- is the one whose delay is under-reported, by the whole of the
-        // remaining overtime.
-        initialize();
-        // regulation = 2*10 + 4 = 24; slot 30, min_break 2.
-        // Overtime: pre-break 2, halves 10 with 2 between.
-        let config = GameConfig {
-            half_play_duration: Duration::from_secs(10),
-            half_time_duration: Duration::from_secs(4),
-            minimum_break: Duration::from_secs(2),
-            game_block: Duration::from_secs(30),
-            overtime_allowed: true,
-            pre_overtime_break: Duration::from_secs(2),
-            ot_half_play_duration: Duration::from_secs(10),
-            ot_half_time_duration: Duration::from_secs(2),
-            sudden_death_allowed: false,
-            ..Default::default()
-        };
-        let mut tm = TournamentManager::new(config);
-        let start = Instant::now();
-        tm.start_clock(start);
-        tm.start_play_now(start).unwrap(); // starts on time => inherited lateness 0
-        tm.set_no_next_game(); // the last game on this court
-        tm.update(start + Duration::from_secs(11)).unwrap();
-        tm.update(start + Duration::from_secs(15)).unwrap();
-        tm.update(start + Duration::from_secs(25)).unwrap();
-        tm.update(start + Duration::from_secs(27)).unwrap();
-        let in_ot = start + Duration::from_secs(32); // 6s into the overtime first half
-        tm.update(in_ot).unwrap();
-        assert_eq!(tm.current_period, GamePeriod::OvertimeFirstHalf);
-        // Still to play: 4 left of this half + 2 half-time + 10 second half = 16.
-        // Projected total 32 + 16 = 48, against a 24s regulation => 24s late.
-        assert_eq!(tm.behind_schedule(in_ot), Duration::from_secs(24));
+        assert_eq!(tm.behind_schedule(in_ot), Some(Duration::from_secs(20)));
     }
 
     #[test]
@@ -6292,13 +6366,13 @@ mod test {
         // part that eats into the minimum break is delay.
         assert_eq!(
             tm.behind_schedule(g2 + Duration::from_secs(15)),
-            Duration::from_secs(6)
+            Some(Duration::from_secs(6))
         );
 
         // Nine seconds earlier the projected end exactly meets the deadline -> blank.
         assert_eq!(
             tm.behind_schedule(g2 + Duration::from_secs(9)),
-            Duration::ZERO
+            Some(Duration::ZERO)
         );
     }
 
@@ -6318,12 +6392,12 @@ mod test {
         // 60s into the shot (start+65): end 190, +5 break = 195 => 15.
         assert_eq!(
             tm.behind_schedule(ps_at + Duration::from_secs(60)),
-            Duration::from_secs(15)
+            Some(Duration::from_secs(15))
         );
         // 70s into the shot (start+75): end 200, +5 = 205 => 25.
         assert_eq!(
             tm.behind_schedule(ps_at + Duration::from_secs(70)),
-            Duration::from_secs(25)
+            Some(Duration::from_secs(25))
         );
     }
 
@@ -6351,8 +6425,8 @@ mod test {
         let b = tm.behind_schedule(start + Duration::from_secs(185));
         // (t + 0.010 + 5s break) - 180s slot: 180 => 5.010s; 185 => 10.010s, each
         // floored to the whole second the DELAY label shows.
-        assert_eq!(a, Duration::from_secs(5));
-        assert_eq!(b, Duration::from_secs(10));
+        assert_eq!(a, Some(Duration::from_secs(5)));
+        assert_eq!(b, Some(Duration::from_secs(10)));
         assert!(b > a, "figure did not climb during the confirm pause");
     }
 
@@ -6377,12 +6451,12 @@ mod test {
         // 180s elapsed: 180 + 5 - 180 = 5.
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(180)),
-            Duration::from_secs(5)
+            Some(Duration::from_secs(5))
         );
         // 195s elapsed: 195 + 5 - 180 = 20.
         assert_eq!(
             tm.behind_schedule(start + Duration::from_secs(195)),
-            Duration::from_secs(20)
+            Some(Duration::from_secs(20))
         );
     }
 
@@ -6404,12 +6478,12 @@ mod test {
         // In-game just before end: projected end g1+230, +5s break = g1+235, against the
         // g1+180 slot => 55.
         let in_game1 = tm.behind_schedule(end1);
-        assert_eq!(in_game1, Duration::from_secs(55));
+        assert_eq!(in_game1, Some(Duration::from_secs(55)));
         tm.end_game(end1);
         // Between games: break = max(min_break 5, sched_next g1+180 - end1) = 5;
         // projected next = end1 + 5 = g1+235; sched_next = g1+180 => residual 55.
         let residual1 = tm.behind_schedule(end1);
-        assert_eq!(residual1, Duration::from_secs(55));
+        assert_eq!(residual1, Some(Duration::from_secs(55)));
         assert_eq!(
             in_game1, residual1,
             "figure jumped at the game-end boundary"
@@ -6422,7 +6496,7 @@ mod test {
         // g1+360 slot => 10. The compressed break has already clawed most of it back.
         assert_eq!(
             tm.behind_schedule(g2 + Duration::from_secs(10)),
-            Duration::from_secs(10)
+            Some(Duration::from_secs(10))
         );
         tm.stop_clock(g2).unwrap();
         tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::from_secs(0));
@@ -6432,8 +6506,11 @@ mod test {
         // break = max(5, (g1+360) - end2) = max(5, -5) = 5; projected = end2+5 = g1+370;
         // sched_next = g1+360 => residual 10. Step-down from 55 is exactly one slack (45).
         let residual2 = tm.behind_schedule(end2);
-        assert_eq!(residual2, Duration::from_secs(10));
-        assert_eq!(residual1 - residual2, Duration::from_secs(45));
+        assert_eq!(residual2, Some(Duration::from_secs(10)));
+        assert_eq!(
+            residual1.zip(residual2).map(|(r1, r2)| r1 - r2),
+            Some(Duration::from_secs(45))
+        );
 
         // --- Game 3: starts at g1+370, plays clean; the run recovers to ZERO. ---
         let g3 = g1 + Duration::from_secs(370);
@@ -6441,7 +6518,7 @@ mod test {
         // Projected end g1+500, +5s break = g1+505 against the g1+540 slot => on time.
         assert_eq!(
             tm.behind_schedule(g3 + Duration::from_secs(10)),
-            Duration::ZERO
+            Some(Duration::ZERO)
         );
         tm.stop_clock(g3).unwrap();
         tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::from_secs(0));
@@ -6451,7 +6528,7 @@ mod test {
         // break = max(5, (g1+540) - end3) = max(5, 40) = 40; projected = end3+40 = g1+540;
         // sched_next = g1+540 => behind 0. Residual 10 (< slack 45) is fully absorbed.
         let residual3 = tm.behind_schedule(end3);
-        assert_eq!(residual3, Duration::ZERO);
+        assert_eq!(residual3, Some(Duration::ZERO));
         // Monotonic decrease across the clean games, ending on time.
         assert!(residual2 < residual1);
         assert!(residual3 < residual2);
@@ -6478,16 +6555,16 @@ mod test {
         tm.stop_clock(end).unwrap();
         // Paused break stays frozen at 2s remaining; sched_next = start+40.
         // projected next = now + 2. At end (start+60): 62 - 40 = 22.
-        assert_eq!(tm.behind_schedule(end), Duration::from_secs(22));
+        assert_eq!(tm.behind_schedule(end), Some(Duration::from_secs(22)));
         // 10s later: (start+70) + 2 - (start+40) = 32.
         assert_eq!(
             tm.behind_schedule(end + Duration::from_secs(10)),
-            Duration::from_secs(32)
+            Some(Duration::from_secs(32))
         );
         // 20s later: (start+80) + 2 - (start+40) = 42.
         assert_eq!(
             tm.behind_schedule(end + Duration::from_secs(20)),
-            Duration::from_secs(42)
+            Some(Duration::from_secs(42))
         );
     }
 
@@ -13928,7 +14005,7 @@ mod test {
         let well_past_the_phantom_slot = start + Duration::from_secs(1800 + 600);
         assert_eq!(
             tm.behind_schedule(well_past_the_phantom_slot),
-            Duration::ZERO,
+            None,
             "a finished court cannot be behind a game that is never coming"
         );
     }
@@ -13941,13 +14018,10 @@ mod test {
         // counts down and expires, and the expiry guard holds it at 0:00 while leaving
         // `next_scheduled_start` pointing at the Game Block slot the game would have used.
         //
-        // Honest scope note: unlike its two siblings this one has NO reproducible symptom.
-        // I tried both routes to the guard -- a full-length break and a break compressed
-        // shorter than `post_game_duration` -- and DELAY read zero in each, because the
-        // mid-break `reset()` clears `current_scheduled_start` and `behind_schedule`
-        // short-circuits to zero on that. So this pins the state rather than a figure on
-        // screen: three parking sites, one answer, and no stale slot left for a future
-        // caller of `next_game_scheduled_start` to inherit.
+        // When written, this had no reproducible symptom: `behind_schedule` short-circuited
+        // to zero after the mid-break reset. The 2026-11-30 DELAY rules removed that
+        // short-circuit, so the cleared slot is now what keeps DELAY blank on this parked
+        // court. This pins the state: three parking sites, one answer, no stale slot.
         initialize();
         let config = GameConfig {
             half_play_duration: Duration::from_secs(900),
@@ -13997,6 +14071,13 @@ mod test {
         assert!(
             tm.next_game_scheduled_start(after_expiry).is_none(),
             "a game that is never coming has no scheduled start to be measured against"
+        );
+        // The visible consequence since the 2026-11-30 DELAY rules: blank, not a figure
+        // that grows against the stale slot while the court sits parked.
+        assert_eq!(
+            tm.behind_schedule(after_expiry + Duration::from_secs(60)),
+            None,
+            "a parked court must show no DELAY"
         );
     }
 

@@ -7636,7 +7636,7 @@ impl RefBoxApp {
                     .edited_settings
                     .as_mut()
                     .map(|settings| &mut settings.sound.remotes);
-                take_remote_id(&mut self.app_state, remotes, id);
+                take_remote_id(&mut self.app_state, &mut self.last_app_state, remotes, id);
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
@@ -12416,12 +12416,22 @@ mod zero_gap_gate_tests {
 /// An ADD wait outlives the page (CANCEL, APPLY or any other route off it) and is
 /// resolved by the next press of ANY remote, the in-game buzzer included, so its
 /// answer can arrive on any screen, or twice when two waits were left running.
+///
+/// TIME EDIT is the one screen opened on top of a page: the clock tap keeps that
+/// page (`last_app_state`) underneath and puts it back on close. A press while
+/// TIME EDIT covers a WAITING Manage Remotes page is answered on that page.
 fn take_remote_id(
     state: &mut AppState,
+    page_under_time_edit: &mut AppState,
     remotes: Option<&mut Vec<RemoteInfo>>,
     id: RemoteId,
 ) -> bool {
-    match state {
+    let page = if matches!(state, AppState::TimeEdit(..)) {
+        page_under_time_edit
+    } else {
+        state
+    };
+    match page {
         AppState::EditGameConfig(ConfigPage::Remotes(_, listening)) if *listening => {
             *listening = false;
             match remotes {
@@ -12454,11 +12464,20 @@ mod remote_id_tests {
         RemoteId::from(0x1234)
     }
 
+    /// A press with TIME EDIT closed (the page under it is irrelevant then).
+    fn take(state: &mut AppState, remotes: Option<&mut Vec<RemoteInfo>>) -> bool {
+        take_remote_id(state, &mut AppState::MainPage, remotes, id())
+    }
+
+    fn time_edit() -> AppState {
+        AppState::TimeEdit(false, Duration::from_secs(300), None)
+    }
+
     #[test]
     fn added_once_and_waiting_cleared_while_add_is_waiting() {
         let mut list = Vec::new();
         let mut state = remotes_page(3, true);
-        assert!(take_remote_id(&mut state, Some(&mut list), id()));
+        assert!(take(&mut state, Some(&mut list)));
         assert_eq!(
             list,
             vec![RemoteInfo {
@@ -12481,8 +12500,8 @@ mod remote_id_tests {
         // resolve on one press, so the same ID arrives twice.
         let mut list = Vec::new();
         let mut state = remotes_page(0, true);
-        assert!(take_remote_id(&mut state, Some(&mut list), id()));
-        assert!(!take_remote_id(&mut state, Some(&mut list), id()));
+        assert!(take(&mut state, Some(&mut list)));
+        assert!(!take(&mut state, Some(&mut list)));
         assert_eq!(list.len(), 1);
     }
 
@@ -12490,7 +12509,7 @@ mod remote_id_tests {
     fn ignored_on_the_remotes_page_when_add_is_not_waiting() {
         let mut list = Vec::new();
         let mut state = remotes_page(0, false);
-        assert!(!take_remote_id(&mut state, Some(&mut list), id()));
+        assert!(!take(&mut state, Some(&mut list)));
         assert!(list.is_empty());
         assert!(
             matches!(
@@ -12513,10 +12532,7 @@ mod remote_id_tests {
             let before = format!("{state:?}");
             let mut state = state;
             let mut list = Vec::new();
-            assert!(
-                !take_remote_id(&mut state, Some(&mut list), id()),
-                "{before}"
-            );
+            assert!(!take(&mut state, Some(&mut list)), "{before}");
             assert!(list.is_empty(), "added on {before}");
             assert_eq!(format!("{state:?}"), before);
         }
@@ -12525,7 +12541,7 @@ mod remote_id_tests {
     #[test]
     fn no_panic_and_waiting_cleared_without_staged_settings() {
         let mut state = remotes_page(0, true);
-        assert!(!take_remote_id(&mut state, None, id()));
+        assert!(!take(&mut state, None));
         assert!(
             matches!(
                 state,
@@ -12533,6 +12549,62 @@ mod remote_id_tests {
             ),
             "{state:?}"
         );
+    }
+
+    #[test]
+    fn added_while_time_edit_is_open_over_a_waiting_remotes_page() {
+        // ADD, then the clock tap opens TIME EDIT, which keeps Manage Remotes
+        // (still WAITING) underneath and puts it back on close.
+        let mut list = Vec::new();
+        let mut state = time_edit();
+        let mut under = remotes_page(2, true);
+        assert!(take_remote_id(
+            &mut state,
+            &mut under,
+            Some(&mut list),
+            id()
+        ));
+        assert_eq!(list.len(), 1);
+        assert!(matches!(state, AppState::TimeEdit(..)), "{state:?}");
+        assert!(
+            matches!(
+                under,
+                AppState::EditGameConfig(ConfigPage::Remotes(2, false))
+            ),
+            "{under:?}"
+        );
+    }
+
+    #[test]
+    fn ignored_while_time_edit_is_open_over_any_other_page() {
+        for under in [AppState::MainPage, remotes_page(0, false)] {
+            let before = format!("{under:?}");
+            let mut under = under;
+            let mut state = time_edit();
+            let mut list = Vec::new();
+            assert!(
+                !take_remote_id(&mut state, &mut under, Some(&mut list), id()),
+                "{before}"
+            );
+            assert!(list.is_empty(), "added over {before}");
+            assert_eq!(format!("{under:?}"), before);
+        }
+    }
+
+    #[test]
+    fn ignored_on_a_waiting_remotes_page_that_time_edit_does_not_cover() {
+        // A stale page left in the TIME EDIT slot must not be answered once
+        // TIME EDIT is closed.
+        let mut list = Vec::new();
+        let mut state = AppState::MainPage;
+        let mut under = remotes_page(0, true);
+        assert!(!take_remote_id(
+            &mut state,
+            &mut under,
+            Some(&mut list),
+            id()
+        ));
+        assert!(list.is_empty());
     }
 }
 

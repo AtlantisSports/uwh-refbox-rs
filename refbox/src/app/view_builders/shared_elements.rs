@@ -816,23 +816,31 @@ pub(super) fn make_game_time_button<'a>(
     // (e.g. "Second Half" or an overtime label) plus the delay figure can never
     // crowd the time out of the banner -- the root cause of the clock vanishing
     // in the second half with the delay figure enabled.
-    let make_delay_line = |label: String, value: String, style: fn(&Theme) -> TextStyle| {
-        let lab = container(
-            text(label)
-                .style(style)
-                .size(SMALL_PLUS_TEXT)
-                .width(Length::Shrink)
-                .align_y(Vertical::Center),
-        )
-        .width(Length::Fill)
-        .align_x(Horizontal::Right)
-        .align_y(Vertical::Center);
-        let val = text(value)
+    //
+    // Both lines shrink to fit, like the one-line readouts above: a long period
+    // name or a translated "DELAY" would otherwise be clipped. The two labels are
+    // fitted together, and so are the two values, so the lines stay the same size.
+    let make_delay_line = |label: String,
+                           value: String,
+                           style: fn(&Theme) -> TextStyle,
+                           labels: &[String],
+                           values: &[String]| {
+        let lab = fit_text(label)
+            .no_wrap()
+            .size(SMALL_PLUS_TEXT)
+            .min_size(BANNER_MIN_TEXT)
+            .shared_with(labels.to_vec())
             .style(style)
+            .align_x(Horizontal::Right)
+            .height(Length::Shrink);
+        let val = fit_text(value)
+            .no_wrap()
             .size(MEDIUM_TEXT)
-            .width(Length::Fill)
-            .align_y(Vertical::Center)
-            .align_x(Horizontal::Left);
+            .min_size(BANNER_MIN_TEXT)
+            .shared_with(values.to_vec())
+            .style(style)
+            .align_x(Horizontal::Left)
+            .height(Length::Shrink);
         row![lab, val]
             .spacing(SPACING)
             .width(Length::Fill)
@@ -882,9 +890,11 @@ pub(super) fn make_game_time_button<'a>(
     // so this two-line layout only appears during normal play, with no third
     // column competing for width.
     if let Some(delay_value) = overrun_label.filter(|_| snapshot.timeout.is_none()) {
+        let labels = [period_text.clone(), fl!("delay")];
+        let values = [time_text.clone(), delay_value.clone()];
         let block = column![
-            make_delay_line(period_text, time_text, period_color),
-            make_delay_line(fl!("delay"), delay_value, red_text),
+            make_delay_line(period_text, time_text, period_color, &labels, &values),
+            make_delay_line(fl!("delay"), delay_value, red_text, &labels, &values),
         ]
         .width(Length::Fill)
         .spacing(SPACING)

@@ -591,20 +591,15 @@ mod tests {
 
     #[tokio::test]
     async fn the_same_problem_is_shown_once_naming_every_variable() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap().to_string();
-        drop(listener);
+        // Every variable is missing, so all four fail with the same reason, with no network timing.
+        let address = fake_companion_missing("sm_court_1_", 4).await;
         let mut last = LastSent::default();
         let wanted = court_pairs("1", &state());
         let error = send_court(&mut last, &address, &wanted).await.unwrap();
-        assert_eq!(
-            error.matches("Couldn't reach Companion").count(),
-            1,
-            "{error}"
-        );
+        assert_eq!(error.matches("no custom variable").count(), 1, "{error}");
         assert!(
             error.starts_with(
-                "sm_court_1_hold, sm_court_1_rosters, sm_court_1_now, sm_court_1_next: Couldn't reach Companion"
+                "sm_court_1_hold, sm_court_1_rosters, sm_court_1_now, sm_court_1_next: Companion has no custom variable"
             ),
             "{error}"
         );

@@ -161,4 +161,14 @@ fn delay_memory_resets_when_blank()                     // !delay_visible(true, 
 
 ## Deviations
 
-(none yet)
+- **Task 1 Step 4 (RESTART finding):** in portal mode RESTART carries the schedule's `start_time`
+  (`app/mod.rs` ~2150-2166), so `current_scheduled_start`'s Windows fallback has no visible effect; the
+  `start_game` anchor was NOT switched over. A restarted game missing from the schedule falls back to
+  `current_grid_slot`, then `current_scheduled_start` (the same exposure as before this branch).
+- **Task 1 rule-3 test** uses minimum break 10 s and post-game 5 s, not `behind_test_config()`: with the plain
+  config the mid-break reset only fires in the same step that starts the next game, so it is never mid-break.
+- **Task 1:** `a_finished_court_does_not_show_a_growing_delay` now expects `None` (rule 4: a parked court is blank).
+- **Rule 5 "after a mid-day restart"** means refbox relaunched mid-day: the same between-games path as before
+  the first game (`current_scheduled_start` None), so the pre-first-game tests cover it. No separate test.
+- **Task 1:** `--all-targets` clippy errors (player_grid.rs:126, game_info_table.rs:1802, app/mod.rs:10124)
+  are outside this diff; confirm red on master at close-out.

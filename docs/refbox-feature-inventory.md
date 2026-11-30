@@ -3835,20 +3835,31 @@ them. There is no setting for updates and the app never checks or installs on it
 
 - **BEH-UPDATE-06** · Going back by hand. "Revert to Previous Version ({ version })" `updates-revert`
   is offered whenever a
-  `refbox-v<version>.bak` file is in the program's folder; confirming it puts that file back in place
+  `refbox-v<version>.bak` file for a version older than the running one is in the program's folder.
+  When there are several, the newest of them by version number is the one offered and used; a file
+  whose name is not exactly `refbox-v<version>.bak` is ignored. Confirming it puts that file back in place
   of the running program and restarts the app, after which that copy is gone. If the file has gone by
   the time Revert is pressed, "The downloaded update wasn’t valid and was not installed."
   `updates-error-bad-download` shows. Note: Revert has
   no game check (Install has one, BEH-UPDATE-03): if a game starts while the Updates page is open,
   confirming Revert restarts the app during that game and the game in progress is lost (code reading
-  only, not run). Note: a backup is replaced only
-  by one with the same version number, so after two or more updates older backups stay in the folder;
-  the one offered and used is whichever the folder listing gives first (UNCONFIRMED: which one that is
-  on the Pi), and it may not be the version installed just before the current one `[hardware]` · 6v6 /
-  3v3 / Rugby · SCR-UPDATES-05, SCR-UPDATES-08 · offered `refbox/src/app/mod.rs:2409`, revert with
-  no game check `refbox/src/app/mod.rs:6800`, error `refbox/src/app/mod.rs:6847`,
-  `refbox/src/updater/swap.rs:74`, only same name replaced
-  `refbox/src/updater/swap.rs:46`
+  only, not run) `[hardware]` · 6v6 /
+  3v3 / Rugby · SCR-UPDATES-05, SCR-UPDATES-08 · offered `refbox/src/app/mod.rs:2415`, newest older
+  backup `refbox/src/updater/swap.rs:127`, exact name `refbox/src/updater/swap.rs:87`, revert with
+  no game check `refbox/src/app/mod.rs:6840`, error `refbox/src/app/mod.rs:6887`,
+  `refbox/src/updater/swap.rs:76`
+
+- **BEH-UPDATE-07** · Clearing out old versions. Each time the app starts, it keeps the two newest
+  backups of versions older than the running one and deletes any older backups, so the Pi's storage
+  does not fill up after many updates. The backup that an update still on trial would go back to
+  (BEH-UPDATE-05) is always kept, even when it is not one of those two. Backups of the running version
+  or a newer one are left alone, as is any file whose name is not exactly `refbox-v<version>.bak`. A
+  half-finished download (`refbox.new`) left behind by a failed update is deleted too. Each deletion is
+  written to the log; a file that cannot be deleted is logged and skipped, and the app starts normally.
+  Only builds that can update themselves (BEH-UPDATE-01) do this; on other builds nothing in the
+  folder is touched `[hardware]` · 6v6 / 3v3 / Rugby / Beep Test · — · two kept
+  `refbox/src/updater/swap.rs:81`, at startup `refbox/src/main.rs:662`, pruning
+  `refbox/src/updater/swap.rs:138`, leftover download `refbox/src/updater/swap.rs:165`
 
 ## MODE
 

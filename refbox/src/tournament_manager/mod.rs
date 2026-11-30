@@ -1276,8 +1276,8 @@ impl TournamentManager {
         if let Some(TimeoutState::PenaltyShot(cs)) = &self.timeout_state {
             self.timeout_state = Some(TimeoutState::Ref(cs.clone()));
         } else if let Some(TimeoutState::RugbyPenaltyShot(cs)) = &self.timeout_state {
-            // A rugby shot runs alongside the game clock, but a ref timeout stops it,
-            // so end up exactly where `start_ref_timeout` would have.
+            // A ref timeout stops the game clock. The ref timer runs if the throw's clock
+            // was running, and sits at 0:00 if the throw was stopped.
             if cs.is_running() {
                 self.stop_game_clock(now)?;
                 self.timeout_state = Some(TimeoutState::Ref(ClockState::CountingUp {
@@ -1310,10 +1310,15 @@ impl TournamentManager {
                 ClockState::Stopped { .. } => ClockState::Stopped {
                     clock_time: self.config.penalty_shot_duration,
                 },
-                ClockState::CountingUp { .. } => ClockState::CountingDown {
-                    start_time: now,
-                    time_remaining_at_start: self.config.penalty_shot_duration,
-                },
+                ClockState::CountingUp { .. } => {
+                    // A rugby throw runs alongside the game clock, which the ref timeout
+                    // stopped: start it again, as `start_rugby_penalty_shot` would find it.
+                    self.start_game_clock(now);
+                    ClockState::CountingDown {
+                        start_time: now,
+                        time_remaining_at_start: self.config.penalty_shot_duration,
+                    }
+                }
                 ClockState::CountingDown { .. } => unreachable!(),
             };
 
@@ -2908,13 +2913,15 @@ impl TournamentManager {
                         return Err(TournamentManagerError::InvalidState);
                     }
                 }
-            }
-            self.clock_state = ClockState::CountingDown {
-                start_time: min(now, start_time + time_remaining_at_start),
-                // Cannot be `BetweenGames` (no duration): every arm above that can end the
-                // game returns before reaching here (second halves and sudden death through
-                // `pause_for_confirm`, a single-half first half directly).
-                time_remaining_at_start: self.current_period.duration(&self.config).unwrap(),
+                // This starts the NEXT period, so it must never run for a half stopped
+                // part-way through: that clock is left exactly as it is (item G).
+                self.clock_state = ClockState::CountingDown {
+                    start_time: min(now, start_time + time_remaining_at_start),
+                    // Cannot be `BetweenGames` (no duration): every arm above that can end the
+                    // game returns before reaching here (second halves and sudden death through
+                    // `pause_for_confirm`, a single-half first half directly).
+                    time_remaining_at_start: self.current_period.duration(&self.config).unwrap(),
+                }
             }
         }
         self.timeout_state = None;
@@ -8470,6 +8477,13 @@ mod test {
 
         let switch_at = t0 + s(6);
         assert_eq!(tm.switch_to_ref_timeout(switch_at), Ok(()));
+        assert_eq!(
+            tm.timeout_state,
+            Some(TimeoutState::Ref(ClockState::CountingUp {
+                start_time: switch_at,
+                time_at_start: Duration::ZERO,
+            }))
+        );
 
         for n in 1..=300u64 {
             let now = switch_at + Duration::from_millis(n * 100);
@@ -8479,6 +8493,164 @@ mod test {
             );
             assert_eq!(tm.game_clock_time(now), Some(Duration::ZERO));
         }
+    }
+
+    #[test]
+    fn rugby_switch_to_pen_shot_restarts_game_clock() {
+        let s = Duration::from_secs;
+        let (mut tm, t0) =
+            rugby_game_running(GameConfig::default(), GamePeriod::FirstHalf, s(5 * 60 + 23));
+        assert_eq!(tm.start_ref_timeout(t0), Ok(()));
+        assert_eq!(
+            tm.clock_state,
+            ClockState::Stopped {
+                clock_time: s(5 * 60 + 23)
+            }
+        );
+
+        let switch_at = t0 + s(10);
+        assert_eq!(tm.switch_to_rugby_penalty_shot(switch_at), Ok(()));
+        assert_eq!(
+            tm.clock_state,
+            ClockState::CountingDown {
+                start_time: switch_at,
+                time_remaining_at_start: s(5 * 60 + 23),
+            }
+        );
+        assert_eq!(
+            tm.timeout_state,
+            Some(TimeoutState::RugbyPenaltyShot(ClockState::CountingDown {
+                start_time: switch_at,
+                time_remaining_at_start: s(45),
+            }))
+        );
+
+        for n in 1..=460u64 {
+            let now = switch_at + Duration::from_millis(n * 100);
+            assert!(tm.updater_tick(now).is_ok(), "tick {n} must not fail");
+        }
+        let end = switch_at + s(46);
+        assert_eq!(tm.timeout_state, None);
+        assert_eq!(tm.current_period(), GamePeriod::FirstHalf);
+        assert_eq!(tm.game_clock_time(end), Some(s(5 * 60 + 23) - s(46)));
+    }
+
+    #[test]
+    fn rugby_shot_end_never_resets_a_stopped_mid_half_clock() {
+        initialize();
+        let s = Duration::from_secs;
+        let config = GameConfig {
+            penalty_shot_duration: s(45),
+            ..Default::default()
+        };
+        let mut tm = TournamentManager::new(config);
+        let t0 = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::FirstHalf, s(5 * 60 + 23));
+        tm.set_timeout_state(Some(TimeoutState::RugbyPenaltyShot(
+            ClockState::CountingDown {
+                start_time: t0,
+                time_remaining_at_start: s(45),
+            },
+        )));
+
+        assert_eq!(tm.update(t0 + s(46)), Ok(()));
+        assert_eq!(
+            tm.clock_state,
+            ClockState::Stopped {
+                clock_time: s(5 * 60 + 23)
+            }
+        );
+        assert_eq!(tm.timeout_state, None);
+    }
+
+    #[test]
+    fn rugby_switch_round_trip_keeps_game_time() {
+        let s = Duration::from_secs;
+        let (mut tm, t0) =
+            rugby_game_running(GameConfig::default(), GamePeriod::FirstHalf, s(5 * 60));
+        assert_eq!(tm.start_rugby_penalty_shot(t0), Ok(()));
+        assert_eq!(tm.switch_to_ref_timeout(t0 + s(10)), Ok(()));
+        assert_eq!(tm.switch_to_rugby_penalty_shot(t0 + s(20)), Ok(()));
+        assert_eq!(tm.switch_to_ref_timeout(t0 + s(25)), Ok(()));
+        assert_eq!(
+            tm.clock_state,
+            ClockState::Stopped {
+                clock_time: s(5 * 60) - s(15)
+            }
+        );
+    }
+
+    #[test]
+    fn rugby_switch_round_trip_in_untimed_sudden_death() {
+        let s = Duration::from_secs;
+        let config = GameConfig {
+            sudden_death_max: None,
+            ..Default::default()
+        };
+        let (mut tm, t0) = rugby_game_running(config, GamePeriod::SuddenDeath, s(60));
+        assert!(!tm.sd_counts_down());
+        assert_eq!(tm.start_rugby_penalty_shot(t0), Ok(()));
+        assert_eq!(tm.switch_to_ref_timeout(t0 + s(10)), Ok(()));
+        assert_eq!(tm.clock_state, ClockState::Stopped { clock_time: s(70) });
+
+        let switch_at = t0 + s(20);
+        assert_eq!(tm.switch_to_rugby_penalty_shot(switch_at), Ok(()));
+        assert_eq!(
+            tm.clock_state,
+            ClockState::CountingUp {
+                start_time: switch_at,
+                time_at_start: s(70),
+            }
+        );
+    }
+
+    #[test]
+    fn rugby_switch_round_trip_during_zero_hold() {
+        let s = Duration::from_secs;
+        let config = GameConfig {
+            overtime_allowed: true,
+            ..Default::default()
+        };
+
+        // Control: the same throw, never switched, run past its end.
+        let (mut control, c0) = rugby_game_running(config.clone(), GamePeriod::SecondHalf, s(3));
+        assert_eq!(control.start_rugby_penalty_shot(c0), Ok(()));
+        for n in 1..=460u64 {
+            let now = c0 + Duration::from_millis(n * 100);
+            assert!(control.updater_tick(now).is_ok(), "control tick {n} failed");
+        }
+        assert_eq!(control.timeout_state, None);
+        let expected_period = control.current_period();
+        let expected_confirm = control.in_score_confirm_pause();
+
+        let (mut tm, t0) = rugby_game_running(config, GamePeriod::SecondHalf, s(3));
+        assert_eq!(tm.start_rugby_penalty_shot(t0), Ok(()));
+        assert!(tm.updater_tick(t0 + s(5)).is_ok());
+        assert_eq!(
+            tm.clock_state,
+            ClockState::Stopped {
+                clock_time: Duration::ZERO
+            },
+            "the half must be held at 0:00 for the shot"
+        );
+        assert_eq!(tm.switch_to_ref_timeout(t0 + s(6)), Ok(()));
+        let switch_at = t0 + s(8);
+        assert_eq!(tm.switch_to_rugby_penalty_shot(switch_at), Ok(()));
+
+        for n in 1..=460u64 {
+            let now = switch_at + Duration::from_millis(n * 100);
+            assert!(tm.updater_tick(now).is_ok(), "tick {n} must not fail");
+            if now < switch_at + s(45) {
+                assert_eq!(
+                    tm.game_clock_time(now),
+                    Some(Duration::ZERO),
+                    "tick {n}: the half stays at 0:00 while the throw runs"
+                );
+            }
+        }
+        assert_eq!(tm.timeout_state, None);
+        assert_eq!(tm.current_period(), expected_period);
+        assert_eq!(tm.in_score_confirm_pause(), expected_confirm);
     }
 
     #[test]

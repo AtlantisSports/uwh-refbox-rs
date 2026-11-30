@@ -3852,12 +3852,14 @@ them. There is no setting for updates and the app never checks or installs on it
   no game check `refbox/src/app/mod.rs:6840`, error `refbox/src/app/mod.rs:6887`,
   `refbox/src/updater/swap.rs:76`
 
-- **BEH-UPDATE-07** · Clearing out old versions. Each time the app starts, it keeps the two newest
+- **BEH-UPDATE-07** · Clearing out old versions. On each normal start (a start that performs an
+  automatic revert, BEH-UPDATE-05, relaunches first and the relaunched copy does it; it is skipped if
+  the program cannot find its own file), it keeps the two newest
   backups of versions older than the running one and deletes any older backups, so the Pi's storage
   does not fill up after many updates. The backup that an update still on trial would go back to
   (BEH-UPDATE-05) is always kept, even when it is not one of those two. Backups of the running version
   or a newer one are left alone, as is any file whose name is not exactly `refbox-v<version>.bak`. A
-  half-finished download (`refbox.new`) left behind by a failed update is deleted too. Each deletion is
+  leftover download (`refbox.new`) from an update that did not finish installing is deleted too. Each deletion is
   written to the log; a file that cannot be deleted is logged and skipped, and the app starts normally.
   Only builds that can update themselves (BEH-UPDATE-01) do this; on other builds nothing in the
   folder is touched `[hardware]` · 6v6 / 3v3 / Rugby / Beep Test · — · two kept

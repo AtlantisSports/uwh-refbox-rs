@@ -5549,59 +5549,7 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::Scroll { which, up } => {
-                match self.app_state {
-                    AppState::PenaltyOverview(ref mut indices)
-                    | AppState::WarningOverview(ref mut indices) => {
-                        let idx = match which {
-                            ScrollOption::Black => &mut indices.black,
-                            ScrollOption::White => &mut indices.white,
-                            ScrollOption::GameParameter
-                            | ScrollOption::Equal
-                            | ScrollOption::PortalDetail => unreachable!(),
-                        };
-                        if up {
-                            *idx = idx.saturating_sub(1);
-                        } else {
-                            *idx = idx.saturating_add(1);
-                        }
-                    }
-                    AppState::FoulOverview(ref mut indices) => {
-                        let idx = match which {
-                            ScrollOption::Black => &mut indices.black,
-                            ScrollOption::Equal => &mut indices.equal,
-                            ScrollOption::White => &mut indices.white,
-                            ScrollOption::GameParameter | ScrollOption::PortalDetail => {
-                                unreachable!()
-                            }
-                        };
-                        if up {
-                            *idx = idx.saturating_sub(1);
-                        } else {
-                            *idx = idx.saturating_add(1);
-                        }
-                    }
-                    AppState::ParameterList(_, ref mut idx) => {
-                        debug_assert_eq!(which, ScrollOption::GameParameter);
-                        if up {
-                            *idx = idx.saturating_sub(1);
-                        } else {
-                            *idx = idx.saturating_add(1);
-                        }
-                    }
-                    AppState::PortalDetailPage {
-                        ref mut scroll_index,
-                    } => {
-                        debug_assert_eq!(which, ScrollOption::PortalDetail);
-                        if up {
-                            *scroll_index = scroll_index.saturating_sub(1);
-                        } else {
-                            *scroll_index = scroll_index.saturating_add(1);
-                        }
-                    }
-                    _ => {
-                        unreachable!();
-                    }
-                };
+                apply_scroll(&mut self.app_state, which, up);
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
@@ -12512,6 +12460,130 @@ fn login_answer_landing(answer_screen: AppState, settings_open: bool) -> Option<
 
 /// The event a login code from the keypad is sent for: the one held in Settings, else the one
 /// the app is linked to. None when there is neither, and then nothing is sent.
+/// Moves the scroll position of whichever scrolling list is on screen. A pure
+/// function of the app state so the rule can be tested: no test can build the app.
+fn apply_scroll(state: &mut AppState, which: ScrollOption, up: bool) {
+    match *state {
+        AppState::PenaltyOverview(ref mut indices) | AppState::WarningOverview(ref mut indices) => {
+            let idx = match which {
+                ScrollOption::Black => &mut indices.black,
+                ScrollOption::White => &mut indices.white,
+                ScrollOption::GameParameter | ScrollOption::Equal | ScrollOption::PortalDetail => {
+                    unreachable!()
+                }
+            };
+            if up {
+                *idx = idx.saturating_sub(1);
+            } else {
+                *idx = idx.saturating_add(1);
+            }
+        }
+        AppState::FoulOverview(ref mut indices) => {
+            let idx = match which {
+                ScrollOption::Black => &mut indices.black,
+                ScrollOption::Equal => &mut indices.equal,
+                ScrollOption::White => &mut indices.white,
+                ScrollOption::GameParameter | ScrollOption::PortalDetail => {
+                    unreachable!()
+                }
+            };
+            if up {
+                *idx = idx.saturating_sub(1);
+            } else {
+                *idx = idx.saturating_add(1);
+            }
+        }
+        AppState::ParameterList(_, ref mut idx)
+        | AppState::EditGameConfig(ConfigPage::Remotes(ref mut idx, _)) => {
+            debug_assert_eq!(which, ScrollOption::GameParameter);
+            if up {
+                *idx = idx.saturating_sub(1);
+            } else {
+                *idx = idx.saturating_add(1);
+            }
+        }
+        AppState::PortalDetailPage {
+            ref mut scroll_index,
+        } => {
+            debug_assert_eq!(which, ScrollOption::PortalDetail);
+            if up {
+                *scroll_index = scroll_index.saturating_sub(1);
+            } else {
+                *scroll_index = scroll_index.saturating_add(1);
+            }
+        }
+        _ => {
+            unreachable!();
+        }
+    };
+}
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+
+    fn remotes_page(index: usize, listening: bool) -> AppState {
+        AppState::EditGameConfig(ConfigPage::Remotes(index, listening))
+    }
+
+    #[test]
+    fn remotes_scroll_down_then_up() {
+        let mut state = remotes_page(0, false);
+        apply_scroll(&mut state, ScrollOption::GameParameter, false);
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(1, false))
+            ),
+            "{state:?}"
+        );
+        apply_scroll(&mut state, ScrollOption::GameParameter, true);
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(0, false))
+            ),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn remotes_scroll_keeps_waiting_flag() {
+        let mut state = remotes_page(1, true);
+        apply_scroll(&mut state, ScrollOption::GameParameter, false);
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(2, true))
+            ),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn remotes_scroll_up_at_top_stays_at_zero() {
+        let mut state = remotes_page(0, false);
+        apply_scroll(&mut state, ScrollOption::GameParameter, true);
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(0, false))
+            ),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn parameter_list_still_scrolls() {
+        let mut state = AppState::ParameterList(ListableParameter::Game, 0);
+        apply_scroll(&mut state, ScrollOption::GameParameter, false);
+        assert!(
+            matches!(state, AppState::ParameterList(ListableParameter::Game, 1)),
+            "{state:?}"
+        );
+    }
+}
+
 fn login_event(held: Option<&EventId>, linked: Option<&EventId>) -> Option<EventId> {
     held.or(linked).cloned()
 }

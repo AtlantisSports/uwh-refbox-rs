@@ -10,6 +10,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     fmt::Display,
     future::pending,
+    panic::{AssertUnwindSafe, catch_unwind},
     pin::Pin,
     sync::Arc,
 };
@@ -27,7 +28,7 @@ use toml::Table;
 use web_audio_api::{
     AudioBuffer,
     context::{AudioContext, AudioContextOptions, BaseAudioContext},
-    media_devices,
+    media_devices::{self, MediaDeviceInfo},
     node::{
         AudioBufferSourceNode, AudioNode, AudioScheduledSourceNode, ChannelInterpretation,
         ChannelMergerNode, GainNode,
@@ -297,16 +298,11 @@ impl SoundController {
             + Fn() -> Result<(), tokio::sync::mpsc::error::TrySendError<ServerMessage>>
             + 'static,
     {
-        let available_devices = media_devices::enumerate_devices_sync();
+        let available_devices = list_devices_or_empty(media_devices::enumerate_devices_sync);
 
         debug!("Available audio devices:\n{:#?}", available_devices);
 
-        let opts = AudioContextOptions {
-            sample_rate: Some(SAMPLE_RATE),
-            ..AudioContextOptions::default()
-        };
-
-        let context = AudioContext::new(opts);
+        let context = open_output_or_silent(default_output_context);
         debug!("Audio context created with sink {:?}", context.sink_id());
 
         let context = Arc::new(context);
@@ -383,11 +379,7 @@ impl SoundController {
                                         }
                                         // A fresh context (default sink) re-resolves
                                         // the device the OS currently has as default.
-                                        let opts = AudioContextOptions {
-                                            sample_rate: Some(SAMPLE_RATE),
-                                            ..AudioContextOptions::default()
-                                        };
-                                        let new_context = AudioContext::new(opts);
+                                        let new_context = open_output_or_silent(default_output_context);
                                         debug!(
                                             "Audio output reloaded with sink {:?}",
                                             new_context.sink_id()
@@ -887,9 +879,81 @@ impl Sound {
     }
 }
 
+/// The sound output refbox normally uses: the system default device.
+fn default_output_context() -> AudioContext {
+    AudioContext::new(AudioContextOptions {
+        sample_rate: Some(SAMPLE_RATE),
+        ..AudioContextOptions::default()
+    })
+}
+
+/// The audio library panics (rather than returning an error) when no output device works.
+/// Catch that and fall back to the library's silent "none" sink, so refbox keeps running
+/// without sound.
+fn open_output_or_silent(open: impl FnOnce() -> AudioContext) -> AudioContext {
+    match catch_unwind(AssertUnwindSafe(open)) {
+        Ok(context) => context,
+        Err(payload) => {
+            warn!(
+                "Could not open a sound output ({}); the panic logged just above was handled. \
+                 refbox continues WITHOUT SOUND. Press UPDATE AUDIO OUTPUT after connecting a \
+                 sound device to retry.",
+                crate::panic_text::panic_reason(&*payload)
+            );
+            AudioContext::new(AudioContextOptions {
+                sample_rate: Some(SAMPLE_RATE),
+                sink_id: "none".into(),
+                ..Default::default()
+            })
+        }
+    }
+}
+
+/// Device listing panics too when the audio backend is unusable; an empty list is fine
+/// because the list is only used for debug logging.
+fn list_devices_or_empty(list: impl FnOnce() -> Vec<MediaDeviceInfo>) -> Vec<MediaDeviceInfo> {
+    match catch_unwind(AssertUnwindSafe(list)) {
+        Ok(devices) => devices,
+        Err(payload) => {
+            warn!(
+                "Could not list audio devices ({}); the panic logged just above was handled.",
+                crate::panic_text::panic_reason(&*payload)
+            );
+            Vec::new()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_output_that_panics_on_open_falls_back_to_the_silent_sink() {
+        let ctx =
+            open_output_or_silent(|| panic!("InvalidStateError - no output device available"));
+        assert_eq!(ctx.sink_id(), "none");
+        assert_eq!(ctx.sample_rate(), SAMPLE_RATE);
+    }
+
+    #[test]
+    fn an_output_that_opens_is_returned_unchanged() {
+        // A marker sample rate (not SAMPLE_RATE) proves the closure's own context came back,
+        // not the fallback.
+        let ctx = open_output_or_silent(|| {
+            AudioContext::new(AudioContextOptions {
+                sample_rate: Some(22_050.),
+                sink_id: "none".into(),
+                ..Default::default()
+            })
+        });
+        assert_eq!(ctx.sample_rate(), 22_050.);
+    }
+
+    #[test]
+    fn a_device_listing_that_panics_gives_an_empty_list() {
+        assert!(list_devices_or_empty(|| panic!("listing failed")).is_empty());
+    }
 
     #[test]
     fn test_ser_sound_settings() {

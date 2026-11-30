@@ -591,7 +591,8 @@ mod tests {
 
     #[tokio::test]
     async fn the_same_problem_is_shown_once_naming_every_variable() {
-        // Every variable is missing, so all four fail with the same reason, with no network timing.
+        // Every variable is missing, so all four fail with the same 404 reason, whatever the
+        // OS's connection timing.
         let address = fake_companion_missing("sm_court_1_", 4).await;
         let mut last = LastSent::default();
         let wanted = court_pairs("1", &state());
@@ -600,6 +601,46 @@ mod tests {
         assert!(
             error.starts_with(
                 "sm_court_1_hold, sm_court_1_rosters, sm_court_1_now, sm_court_1_next: Companion has no custom variable"
+            ),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_connection_problem_is_shown_once_naming_every_variable() {
+        // Companion reads each request, then hangs up without answering: the same connection
+        // error on every OS. The four only group if the reason leaves out the request's URL,
+        // which names the variable.
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(async move {
+            for _ in 0..4 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let mut request = Vec::new();
+                    let mut buffer = [0; 1024];
+                    while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let read = socket.read(&mut buffer).await.unwrap();
+                        if read == 0 {
+                            break;
+                        }
+                        request.extend_from_slice(&buffer[..read]);
+                    }
+                    // The socket is dropped here, closing the connection with no reply.
+                });
+            }
+        });
+        let mut last = LastSent::default();
+        let wanted = court_pairs("1", &state());
+        let error = send_court(&mut last, &address, &wanted).await.unwrap();
+        assert_eq!(
+            error.matches("Couldn't reach Companion").count(),
+            1,
+            "{error}"
+        );
+        assert!(
+            error.starts_with(
+                "sm_court_1_hold, sm_court_1_rosters, sm_court_1_now, sm_court_1_next: Couldn't reach Companion"
             ),
             "{error}"
         );

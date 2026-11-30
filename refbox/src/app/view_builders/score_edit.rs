@@ -115,9 +115,8 @@ pub(in super::super) fn build_score_edit_view<'a>(
         if let Some(time) = confirmation_time {
             let time = time_string(Duration::from_secs(time as u64));
             main_col = main_col.push(
-                text(fl!("confirmation-count-down", countdown = time))
-                    .align_x(Horizontal::Center)
-                    .width(Length::Fill),
+                container(text(fl!("confirmation-count-down", countdown = time)))
+                    .center_x(Length::Fill),
             );
         }
         main_col = main_col.push(vertical_space());

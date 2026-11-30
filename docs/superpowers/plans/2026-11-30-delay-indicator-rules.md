@@ -172,3 +172,9 @@ fn delay_memory_resets_when_blank()                     // !delay_visible(true, 
   the first game (`current_scheduled_start` None), so the pre-first-game tests cover it. No separate test.
 - **Task 1:** `--all-targets` clippy errors (player_grid.rs:126, game_info_table.rs:1802, app/mod.rs:10124)
   are outside this diff; confirm red on master at close-out.
+- **Walkthrough rulings (PO, 2026-11-30):** the figure drops its "-" (reads `5:20`, not `-5:20`; cap `99:59`,
+  still no "+"), overriding the literal `-1:30` above. While the banner flashes red in a break's last seconds,
+  the DELAY line turns yellow (red between flashes), so it is not lost in the red.
+- **Walkthrough finding:** the BEFORE build in Indonesian showed no DELAY line at all: the plain-text label
+  "PERTANDINGAN BERIKUTNYA" wrapped and pushed it out of the banner. Task 3 is the fix (a temporary diagnostic
+  log proved engine and app both had the figure; it was never committed).

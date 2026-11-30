@@ -890,11 +890,14 @@ pub(super) fn make_game_time_button<'a>(
     // so this two-line layout only appears during normal play, with no third
     // column competing for width.
     if let Some(delay_value) = overrun_label.filter(|_| snapshot.timeout.is_none()) {
+        // While the banner flashes red the period line turns black; the DELAY line
+        // turns yellow, so it is not lost in the red (PO ruling 2026-11-30).
+        let delay_color: fn(&Theme) -> TextStyle = if make_red { yellow_text } else { red_text };
         let labels = [period_text.clone(), fl!("delay")];
         let values = [time_text.clone(), delay_value.clone()];
         let block = column![
             make_delay_line(period_text, time_text, period_color, &labels, &values),
-            make_delay_line(fl!("delay"), delay_value, red_text, &labels, &values),
+            make_delay_line(fl!("delay"), delay_value, delay_color, &labels, &values),
         ]
         .width(Length::Fill)
         .spacing(SPACING)

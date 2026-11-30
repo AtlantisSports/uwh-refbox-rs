@@ -24,7 +24,7 @@ const DELAY_SHOW_AT: std::time::Duration = std::time::Duration::from_secs(60);
 /// making the indicator flicker on and off.
 const DELAY_HIDE_BELOW: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// The largest figure the indicator shows: -99:59. Anything later still reads -99:59,
+/// The largest figure the indicator shows: 99:59. Anything later still reads 99:59,
 /// with no "+", so the label never grows wider than the space it is given.
 const DELAY_CAP: std::time::Duration = std::time::Duration::from_secs(5999);
 
@@ -49,7 +49,7 @@ pub(in super::super) fn delay_visible(
 fn delay_label(was_showing: bool, behind: Option<std::time::Duration>) -> Option<String> {
     let behind = behind?;
     if delay_visible(was_showing, Some(behind)) {
-        Some(format!("-{}", time_string(behind.min(DELAY_CAP))))
+        Some(time_string(behind.min(DELAY_CAP)))
     } else {
         None
     }
@@ -555,7 +555,7 @@ mod tests {
     fn delay_hidden_below_one_minute_when_not_showing() {
         assert_eq!(delay_label(false, Some(Duration::from_secs(59))), None);
         // The sub-second case the engine's rounding used to guard against: without a
-        // threshold this would light the indicator and print "-0:00".
+        // threshold this would light the indicator and print "0:00".
         assert_eq!(delay_label(false, Some(Duration::from_millis(500))), None);
     }
 
@@ -563,7 +563,7 @@ mod tests {
     fn delay_appears_at_one_minute() {
         assert_eq!(
             delay_label(false, Some(Duration::from_secs(60))),
-            Some("-1:00".to_string())
+            Some("1:00".to_string())
         );
     }
 
@@ -571,11 +571,11 @@ mod tests {
     fn delay_stays_down_to_thirty_seconds_once_showing() {
         assert_eq!(
             delay_label(true, Some(Duration::from_secs(30))),
-            Some("-0:30".to_string())
+            Some("0:30".to_string())
         );
         assert_eq!(
             delay_label(true, Some(Duration::from_secs(45))),
-            Some("-0:45".to_string())
+            Some("0:45".to_string())
         );
     }
 
@@ -588,7 +588,7 @@ mod tests {
     fn delay_shows_the_whole_figure() {
         assert_eq!(
             delay_label(false, Some(Duration::from_secs(90))),
-            Some("-1:30".to_string())
+            Some("1:30".to_string())
         );
     }
 
@@ -596,11 +596,11 @@ mod tests {
     fn delay_capped_at_99_59() {
         assert_eq!(
             delay_label(true, Some(Duration::from_secs(100 * 60))),
-            Some("-99:59".to_string())
+            Some("99:59".to_string())
         );
         assert_eq!(
             delay_label(true, Some(Duration::from_secs(70 * 24 * 60 * 60))),
-            Some("-99:59".to_string())
+            Some("99:59".to_string())
         );
     }
 

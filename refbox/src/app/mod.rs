@@ -5257,8 +5257,10 @@ impl RefBoxApp {
         match message {
             Message::NewSnapshot(update) => {
                 let task = self.apply_tick(update.snapshot, update.caught_up);
-                // Here rather than inside `apply_tick`, so it runs on every path
-                // through it, the early return for a stale tick included.
+                // Here rather than inside `apply_tick`, so a stale tick's early
+                // return still refreshes it. Other callers of `apply_tick` rely on
+                // the once-a-second `PortalUiTick` refresh, so they lag by at most
+                // a second.
                 self.refresh_delay_state();
                 task
             }

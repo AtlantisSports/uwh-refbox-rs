@@ -1,8 +1,8 @@
 # DELAY indicator: full definition + three fixes (engine lane item D) — design
 
 **Status:** All behaviour RULED (rule 9 added after builder check) by the PO in chat 2026-11-30 (engine lane, uwh-refbox-rs-86), one bullet at a time.
-NOT YET: builder check (brainstorming's builder-check-prompt.md), then the PO's approval of THIS doc, then
-superpowers:writing-plans. Code anchors read on origin/master 564cb40c (2026-11-30) — re-check line numbers.
+Builder check done; the PO approved this doc 2026-11-30; plan written
+(`docs/superpowers/plans/2026-11-30-delay-indicator-rules.md`). Code anchors read on origin/master 564cb40c (2026-11-30) — re-check line numbers.
 
 ## Intent
 

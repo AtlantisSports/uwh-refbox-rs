@@ -8605,12 +8605,14 @@ impl RefBoxApp {
                     }
                 };
                 match login_answer_landing(landing, self.edited_settings.is_some()) {
-                    Some(screen) => self.app_state = screen,
+                    Some(screen) => {
+                        self.app_state = screen;
+                        trace!("AppState changed to {:?}", self.app_state);
+                    }
                     None => info!(
                         "Settings was closed before the login answer arrived; the screen is left as it is"
                     ),
                 }
-                trace!("AppState changed to {:?}", self.app_state);
                 task
             }
             Message::RecvTokenValid(event_id, valid, issued_at) => {

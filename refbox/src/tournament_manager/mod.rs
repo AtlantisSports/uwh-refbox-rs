@@ -1275,11 +1275,20 @@ impl TournamentManager {
         info!("Switching to a ref timeout");
         if let Some(TimeoutState::PenaltyShot(cs)) = &self.timeout_state {
             self.timeout_state = Some(TimeoutState::Ref(cs.clone()));
-        } else if let Some(TimeoutState::RugbyPenaltyShot(_)) = &self.timeout_state {
-            self.timeout_state = Some(TimeoutState::Ref(ClockState::CountingUp {
-                start_time: now,
-                time_at_start: Duration::ZERO,
-            }));
+        } else if let Some(TimeoutState::RugbyPenaltyShot(cs)) = &self.timeout_state {
+            // A rugby shot runs alongside the game clock, but a ref timeout stops it,
+            // so end up exactly where `start_ref_timeout` would have.
+            if cs.is_running() {
+                self.stop_game_clock(now)?;
+                self.timeout_state = Some(TimeoutState::Ref(ClockState::CountingUp {
+                    start_time: now,
+                    time_at_start: Duration::ZERO,
+                }));
+            } else {
+                self.timeout_state = Some(TimeoutState::Ref(ClockState::Stopped {
+                    clock_time: Duration::ZERO,
+                }));
+            }
         }
         Ok(())
     }
@@ -8353,6 +8362,123 @@ mod test {
                 time_at_start: Duration::ZERO,
             }))
         );
+    }
+
+    /// A rugby game in `period` with the game clock running and `remaining` left at the
+    /// returned instant. Penalty shots last 45 s.
+    fn rugby_game_running(
+        config: GameConfig,
+        period: GamePeriod,
+        remaining: Duration,
+    ) -> (TournamentManager, Instant) {
+        initialize();
+        let config = GameConfig {
+            penalty_shot_duration: Duration::from_secs(45),
+            ..config
+        };
+        let mut tm = TournamentManager::new(config);
+        let g = Instant::now();
+        let s = Duration::from_secs;
+        tm.start_play_now(g).unwrap();
+        tm.stop_clock(g + s(1)).unwrap();
+        tm.set_period_and_game_clock_time(period, remaining);
+        let t0 = g + s(2);
+        tm.start_clock(t0);
+        (tm, t0)
+    }
+
+    #[test]
+    fn rugby_switch_to_ref_stops_game_clock() {
+        let s = Duration::from_secs;
+        let (mut tm, t0) = rugby_game_running(GameConfig::default(), GamePeriod::SecondHalf, s(40));
+        tm.start_rugby_penalty_shot(t0).unwrap();
+        assert!(tm.clock_is_running());
+
+        let switch_at = t0 + s(5);
+        assert_eq!(tm.switch_to_ref_timeout(switch_at), Ok(()));
+        assert_eq!(tm.clock_state, ClockState::Stopped { clock_time: s(35) });
+        assert_eq!(
+            tm.timeout_state,
+            Some(TimeoutState::Ref(ClockState::CountingUp {
+                start_time: switch_at,
+                time_at_start: Duration::ZERO,
+            }))
+        );
+
+        for n in 1..=600u64 {
+            let now = switch_at + Duration::from_millis(n * 100);
+            assert!(
+                tm.updater_tick(now).is_ok(),
+                "tick {n} must not fail during the ref timeout"
+            );
+            assert_eq!(tm.game_clock_time(now), Some(s(35)));
+        }
+    }
+
+    #[test]
+    fn rugby_switch_to_ref_from_stopped_shot_is_stopped() {
+        initialize();
+        let config = GameConfig {
+            penalty_shot_duration: Duration::from_secs(45),
+            ..Default::default()
+        };
+        let mut tm = TournamentManager::new(config);
+        let t0 = Instant::now();
+        let five_min = Duration::from_secs(300);
+        tm.set_period_and_game_clock_time(GamePeriod::FirstHalf, five_min);
+        tm.start_rugby_penalty_shot(t0).unwrap();
+        assert!(!tm.clock_is_running());
+
+        assert_eq!(
+            tm.switch_to_ref_timeout(t0 + Duration::from_secs(3)),
+            Ok(())
+        );
+        assert_eq!(
+            tm.timeout_state,
+            Some(TimeoutState::Ref(ClockState::Stopped {
+                clock_time: Duration::ZERO,
+            }))
+        );
+        assert_eq!(
+            tm.clock_state,
+            ClockState::Stopped {
+                clock_time: five_min
+            }
+        );
+        assert!(!tm.clock_is_running());
+    }
+
+    #[test]
+    fn rugby_switch_to_ref_during_zero_hold_does_not_freeze() {
+        let s = Duration::from_secs;
+        let config = GameConfig {
+            overtime_allowed: true,
+            ..Default::default()
+        };
+        let (mut tm, t0) = rugby_game_running(config, GamePeriod::SecondHalf, s(3));
+        tm.start_rugby_penalty_shot(t0).unwrap();
+
+        assert!(tm.updater_tick(t0 + s(5)).is_ok());
+        assert_eq!(tm.current_period(), GamePeriod::SecondHalf);
+        assert_eq!(
+            tm.clock_state,
+            ClockState::Stopped {
+                clock_time: Duration::ZERO
+            },
+            "the half must be held at 0:00 for the shot"
+        );
+
+        let switch_at = t0 + s(6);
+        assert_eq!(tm.switch_to_ref_timeout(switch_at), Ok(()));
+
+        for n in 1..=300u64 {
+            let now = switch_at + Duration::from_millis(n * 100);
+            assert!(
+                tm.updater_tick(now).is_ok(),
+                "tick {n} must not fail during the ref timeout"
+            );
+            assert_eq!(tm.game_clock_time(now), Some(Duration::ZERO));
+        }
     }
 
     #[test]

@@ -183,3 +183,11 @@ fn delay_memory_resets_when_blank()                     // !delay_visible(true, 
   spills left over the Portal tile, while the value half sits mostly empty. PO ruling: the value column is a
   FIXED width sized for the widest time `##:##` (never re-sized as the clock counts down); the label takes the
   rest and may wrap to two lines, only when both lines fit the banner height (otherwise it shrinks).
+- **Layout ruling, as built:** the value column claims the width of `88:88` (a never-drawn sizing string),
+  so it does not move as the clock counts down. "Both lines fit the banner height" is applied per line:
+  each line is boxed to half the banner, so a wrapped label can never push the other line out. The two
+  halves hug the middle, keeping the lines together as before. No unit test (layout); the re-walk is the proof.
+- **Re-walk part B (PO, 2026-11-30):** layout better, but the ":" must stay in place as the time counts down
+  (as everywhere else in the app), and the label needs a gap before the time. Built: the time is right-aligned
+  in its fixed column (all three bundled fonts draw every digit the same width, so the colon is a fixed
+  distance from the column's edge), and the label-to-time gap is doubled (16 px).

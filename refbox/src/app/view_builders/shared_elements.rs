@@ -596,6 +596,9 @@ const BANNER_TWO_TIME_TEXT: f32 = 46.0;
 /// needs no translation: it reads identically in every language. Recorded here so the
 /// question is not re-opened as an oversight.
 const NO_TIME: &str = "--:--";
+/// A time with the widest digits, used only to size the DELAY banner's value
+/// column so it stays put as the clock counts down. Never drawn.
+const WIDEST_TIME: &str = "88:88";
 
 /// Shown wherever a surface has no value to give — the same hyphen the referee rows
 /// already use for an empty slot. Deliberately not a translated string: there is
@@ -817,34 +820,60 @@ pub(super) fn make_game_time_button<'a>(
     // crowd the time out of the banner -- the root cause of the clock vanishing
     // in the second half with the delay figure enabled.
     //
-    // Both lines shrink to fit, like the one-line readouts above: a long period
-    // name or a translated "DELAY" would otherwise be clipped. The two labels are
-    // fitted together, and so are the two values, so the lines stay the same size.
+    // The value column is a fixed width, sized for the widest time `##:##`, so it
+    // never moves as the clock counts down; the label takes the rest of the line
+    // (PO ruling 2026-11-30). Two equal halves left a long translated label such
+    // as "PERTANDINGAN BERIKUTNYA" too wide for its half even at the smallest size,
+    // and it spilled left over the Portal tile while the value half sat empty.
+    //
+    // The label may wrap to two lines, but only when both fit the line's own half
+    // of the banner -- otherwise it shrinks. Each line is boxed to half the height
+    // so a wrapped label can never push the other line out of the banner, which
+    // is how the DELAY line used to vanish. The halves hug the middle (the top one
+    // sits at its bottom, the lower one at its top) so the two lines stay together.
+    //
+    // The two labels are fitted together, and so are the two values, so the lines
+    // stay the same size.
     let make_delay_line = |label: String,
                            value: String,
                            style: fn(&Theme) -> TextStyle,
                            labels: &[String],
-                           values: &[String]| {
+                           values: &[String],
+                           hug: Vertical| {
         let lab = fit_text(label)
-            .no_wrap()
             .size(SMALL_PLUS_TEXT)
             .min_size(BANNER_MIN_TEXT)
             .shared_with(labels.to_vec())
             .style(style)
             .align_x(Horizontal::Right)
             .height(Length::Shrink);
+        // `Shrink` plus the widest time in `shared_with` is what makes the column a
+        // fixed width: the box claims room for that string whatever it is showing.
+        // The time sits at the column's right edge so the ":" never moves as the
+        // clock counts down (PO ruling 2026-11-30): the seconds are always two
+        // digits, and every bundled font draws all ten digits the same width, so
+        // the colon is a fixed distance from that edge. Left-aligned, it jumped a
+        // whole digit when 10:00 became 9:59.
         let val = fit_text(value)
             .no_wrap()
             .size(MEDIUM_TEXT)
             .min_size(BANNER_MIN_TEXT)
             .shared_with(values.to_vec())
             .style(style)
-            .align_x(Horizontal::Left)
+            .align_x(Horizontal::Right)
+            .width(Length::Shrink)
             .height(Length::Shrink);
-        row![lab, val]
-            .spacing(SPACING)
-            .width(Length::Fill)
-            .align_y(Alignment::Center)
+        // A double gap keeps the label clear of the time even when the minutes
+        // take both digits (PO walk 2026-11-30: one gap read as no gap at all).
+        container(
+            row![lab, val]
+                .spacing(2.0 * SPACING)
+                .width(Length::Fill)
+                .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .align_y(hug)
     };
 
     let mut content = row![]
@@ -894,12 +923,33 @@ pub(super) fn make_game_time_button<'a>(
         // turns yellow, so it is not lost in the red (PO ruling 2026-11-30).
         let delay_color: fn(&Theme) -> TextStyle = if make_red { yellow_text } else { red_text };
         let labels = [period_text.clone(), fl!("delay")];
-        let values = [time_text.clone(), delay_value.clone()];
+        // The widest time either line can show, so the value column is sized for
+        // `##:##` and not for whatever the clock reads now.
+        let values = [
+            WIDEST_TIME.to_string(),
+            time_text.clone(),
+            delay_value.clone(),
+        ];
         let block = column![
-            make_delay_line(period_text, time_text, period_color, &labels, &values),
-            make_delay_line(fl!("delay"), delay_value, delay_color, &labels, &values),
+            make_delay_line(
+                period_text,
+                time_text,
+                period_color,
+                &labels,
+                &values,
+                Vertical::Bottom
+            ),
+            make_delay_line(
+                fl!("delay"),
+                delay_value,
+                delay_color,
+                &labels,
+                &values,
+                Vertical::Top
+            ),
         ]
         .width(Length::Fill)
+        .height(Length::Fill)
         .spacing(SPACING)
         .align_x(Alignment::Center);
         content = content.push(block);

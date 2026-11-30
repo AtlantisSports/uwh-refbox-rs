@@ -1446,10 +1446,11 @@ their ID.
   left. Note: CANCEL stays pressable while WAITING, and leaving does not stop the wait. The wait ends
   at the next press of ANY wireless remote, including ordinary buzzer presses by referees during a
   game. The press is added only if the Remotes page is showing WAITING at that moment, or sits under
-  TIME EDIT opened from it by the clock tap (the remote is then in the list when TIME EDIT closes). On
-  any other screen, or on the Remotes page after returning to it without pressing ADD again, the
-  press is logged and ignored, and one press is never added twice. Read from the code and pinned by
-  tests, not reproduced on a Pi · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
+  TIME EDIT opened from it by the clock tap (the remote is then in the list when TIME EDIT closes back
+  to the Remotes page; if TIME EDIT is left some other way, the unsaved addition is lost). On any
+  other screen, or on the Remotes page after returning to it without pressing ADD again, the press is
+  logged and ignored, and one press is never added twice. Read from the code; the add rule is pinned
+  by tests, but not the handler line that feeds it, and nothing was reproduced on a Pi · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
   `refbox/src/app/mod.rs:7615`, `refbox/src/app/mod.rs:7634`, rule `refbox/src/app/mod.rs:12423`, wait
   `refbox/src/sound_controller/mod.rs:666`, every press signals the wait
   `refbox/src/sound_controller/button_handler/mod.rs:246`, CANCEL

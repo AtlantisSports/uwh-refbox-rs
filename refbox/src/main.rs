@@ -657,10 +657,15 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 
     // Keep the Pi's storage from filling up with old versions: prune old
     // update backups and drop a leftover download. The backup an active
-    // update trial would revert to is always kept.
-    if let Some(dir) = install_path.as_ref().and_then(|p| p.parent()) {
-        let protect = updater::marker::trial_versions(&config_dir).map(|(_, backup)| backup);
-        updater::swap::startup_cleanup(dir, protect);
+    // update trial would revert to is always kept. Only builds that can
+    // self-update own these files, so other platforms leave them alone.
+    if updater::release::self_update_supported() {
+        let running = updater::version::Version::parse(env!("CARGO_PKG_VERSION"));
+        let dir = install_path.as_ref().and_then(|p| p.parent());
+        if let (Some(running), Some(dir)) = (running, dir) {
+            let protect = updater::marker::trial_versions(&config_dir).map(|(_, backup)| backup);
+            updater::swap::startup_cleanup(dir, running, protect);
+        }
     }
 
     let mode = config.mode;

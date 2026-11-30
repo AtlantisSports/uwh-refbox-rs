@@ -2413,7 +2413,8 @@ impl RefBoxApp {
 
     /// The newest `refbox-v*.bak` backup next to the binary, if any.
     fn find_update_backup(&self) -> Option<std::path::PathBuf> {
-        crate::updater::swap::newest_backup(&self.updater_install_dir()?)
+        let running = crate::updater::version::Version::parse(env!("CARGO_PKG_VERSION"))?;
+        crate::updater::swap::newest_backup(&self.updater_install_dir()?, running)
     }
 
     fn request_teams_list(&self, event_id: EventId) -> Task<Message> {

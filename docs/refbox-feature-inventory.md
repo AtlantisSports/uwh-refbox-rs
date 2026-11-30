@@ -1445,11 +1445,12 @@ their ID.
   position, it ends at once with nothing added and the button stays at WAITING until the page is
   left. Note: CANCEL stays pressable while WAITING, and leaving does not stop the wait. The wait ends
   at the next press of ANY wireless remote, including ordinary buzzer presses by referees during a
-  game. If the Remotes page is not open at that moment, the handler treats the answer as impossible
-  and the app stops, so the first remote press after leaving the page while WAITING crashes the app.
-  (If the operator returns to the Remotes page first, that press is added to the list instead.) Read
-  from the code, not reproduced by running it · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
-  `refbox/src/app/mod.rs:7575`, `refbox/src/app/mod.rs:7594`, wait
+  game. The press is added only if the Remotes page is showing WAITING at that moment, or sits under
+  TIME EDIT opened from it by the clock tap (the remote is then in the list when TIME EDIT closes). On
+  any other screen, or on the Remotes page after returning to it without pressing ADD again, the
+  press is logged and ignored, and one press is never added twice. Read from the code and pinned by
+  tests, not reproduced on a Pi · — · `refbox/src/app/view_builders/configuration.rs:1839`, handlers
+  `refbox/src/app/mod.rs:7615`, `refbox/src/app/mod.rs:7634`, rule `refbox/src/app/mod.rs:12423`, wait
   `refbox/src/sound_controller/mod.rs:666`, every press signals the wait
   `refbox/src/sound_controller/button_handler/mod.rs:246`, CANCEL
   `refbox/src/app/view_builders/configuration.rs:588`

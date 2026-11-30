@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-30-delay-indicator-design.md` (PO approved 2026-11-30). Rules 1-9 below refer to it.
 
+**Status (2026-11-30):** Tasks 0-4 complete; the walkthrough passed (Indonesian layout and English rules). Only the on-merge memory updates remain. Progress was tracked in the SDD ledger, not these checkboxes.
+
 ## Global Constraints
 
 - MSRV 1.85, edition 2024. **No let-chains** (`if let … && let …`): every gate passes them, and MSRV breaks.
@@ -198,3 +200,5 @@ fn delay_memory_resets_when_blank()                     // !delay_visible(true, 
   is still true and the case needs the lateness to cross 1:00 and fall back while the operator is away; the
   timeout half was already the builder's stated call. (2) a doc paragraph added to the unchanged
   `next_game_scheduled_start`, because this branch changed what reads it.
+- **Windows proof (rule 9), PO 2026-11-30:** not run locally (WSL interop sets off Norton and costs ~5 GB); the PR's
+  required Windows CI job is the evidence, and the PR discloses that the failing-before run was not seen.

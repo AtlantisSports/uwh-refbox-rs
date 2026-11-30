@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Code source: `~/projects/uwh-refbox-rs-docs` only (detached at `origin/master` `7ecf3fad`). Never search or build the main checkout.
+- Code source: `~/projects/uwh-refbox-rs-docs` only (pinned to `origin/master` `7ecf3fad`). The worktree is now a branch on a newer master, so read code with `git show 7ecf3fad:<path>`, never from the worktree's files. Never search or build the main checkout.
 - No refbox code, translation or behaviour change. A bug found while documenting is reported to the lead session, not fixed.
 - Every inventory item has a source (`path:line` on the pinned commit) or the tag `UNCONFIRMED: <what could not be checked>`.
 - On-screen labels are quoted exactly as `refbox/translations/<lang>/refbox.ftl` renders them (`en-US`, `es`, `fr`).
@@ -190,3 +190,4 @@ Recorded 2026-11-27, at the end of Phase 1.
 - **Capture tools** (Tasks 3 and 5) live in the coordination tools folder named in Task 3, not in this
   repository; Task 5's `tools/refbox-capture/` means that folder.
 - **Task 3 starts after Task 2's pull request**, not alongside Phase 1.
+- **Code source changed (pre-PR review):** the Global Constraints line no longer says the worktree is detached at `7ecf3fad`; code is read with `git show 7ecf3fad:<path>`, because the worktree sits on a newer master (54d023cc moved `score_edit.rs` lines after line 115 by one).

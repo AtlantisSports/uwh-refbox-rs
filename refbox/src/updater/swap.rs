@@ -2,6 +2,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use log::{info, warn};
+
 use super::version::Version;
 
 /// Atomically swap a new binary into the install location, preserving the old binary as a
@@ -75,6 +77,74 @@ pub fn revert(install: &Path, backup: &Path) -> io::Result<()> {
     fs::rename(backup, install)
 }
 
+/// How many older versions' backups are kept after a successful update.
+pub const BACKUPS_TO_KEEP: usize = 2;
+
+/// Name of the in-progress download that sits beside the install.
+pub const DOWNLOAD_FILE: &str = "refbox.new";
+
+/// Parse the version out of a `refbox-v<X.Y.Z>.bak` backup filename.
+pub fn backup_version(p: &Path) -> Option<Version> {
+    let name = p.file_name()?.to_str()?;
+    let v = name.strip_prefix("refbox-v")?.strip_suffix(".bak")?;
+    Version::parse(v)
+}
+
+/// List the parseable backups in `dir`, newest version first. Unreadable entries and a
+/// folder that cannot be read are skipped, never fatal.
+fn list_backups(dir: &Path) -> Vec<(Version, PathBuf)> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(Version, PathBuf)> = entries
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| {
+            let path = entry.path();
+            backup_version(&path).map(|v| (v, path))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp_to(&a.0));
+    found
+}
+
+/// The backup with the highest version in `dir`, if any.
+pub fn newest_backup(dir: &Path) -> Option<PathBuf> {
+    list_backups(dir).into_iter().next().map(|(_, path)| path)
+}
+
+/// Delete every backup in `dir` except the `keep` newest and the one whose version equals
+/// `protect`. Best-effort: a failed delete is logged and skipped. Returns the paths removed.
+pub fn prune_backups(dir: &Path, keep: usize, protect: Option<Version>) -> Vec<PathBuf> {
+    let mut removed = Vec::new();
+    for (version, path) in list_backups(dir).into_iter().skip(keep) {
+        if protect == Some(version) {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        match fs::remove_file(&path) {
+            Ok(()) => {
+                info!("Removed old update backup {name}");
+                removed.push(path);
+            }
+            Err(e) => warn!("Could not remove old update backup {name}: {e}"),
+        }
+    }
+    removed
+}
+
+/// Startup housekeeping: prune old backups and remove a leftover partial download.
+pub fn startup_cleanup(dir: &Path, protect: Option<Version>) {
+    prune_backups(dir, BACKUPS_TO_KEEP, protect);
+    match fs::remove_file(dir.join(DOWNLOAD_FILE)) {
+        Ok(()) => info!("Removed leftover download {DOWNLOAD_FILE}"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => warn!("Could not remove leftover download {DOWNLOAD_FILE}: {e}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +213,134 @@ mod tests {
         // After revert the backup is gone (renamed away).
         assert!(!backup.exists());
         assert_eq!(std::fs::read(&install).unwrap(), b"OLD");
+    }
+
+    fn touch(dir: &Path, name: &str) {
+        std::fs::write(dir.join(name), b"x").unwrap();
+    }
+
+    fn touch_versions(dir: &Path, versions: &[&str]) {
+        for v in versions {
+            touch(dir, &format!("refbox-v{v}.bak"));
+        }
+    }
+
+    fn exists(dir: &Path, name: &str) -> bool {
+        dir.join(name).exists()
+    }
+
+    #[test]
+    fn backup_version_parses_name() {
+        assert_eq!(
+            backup_version(Path::new("refbox-v0.5.10.bak")),
+            Version::parse("0.5.10")
+        );
+        assert_eq!(backup_version(Path::new("refbox-vfoo.bak")), None);
+        assert_eq!(backup_version(Path::new("refbox.new")), None);
+        assert_eq!(backup_version(Path::new("refbox-v0.5.1.bak.old")), None);
+    }
+
+    #[test]
+    fn newest_backup_orders_by_number() {
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.9", "0.5.10", "0.4.12"]);
+        let newest = newest_backup(dir.path()).unwrap();
+        assert_eq!(
+            newest.file_name().unwrap().to_str().unwrap(),
+            "refbox-v0.5.10.bak"
+        );
+    }
+
+    #[test]
+    fn newest_backup_none_when_only_junk() {
+        let dir = tempfile::tempdir().unwrap();
+        touch(dir.path(), "refbox-vfoo.bak");
+        touch(dir.path(), "notes.bak");
+        touch(dir.path(), "refbox.new");
+        assert_eq!(newest_backup(dir.path()), None);
+    }
+
+    #[test]
+    fn prune_keeps_two_newest() {
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.1", "0.5.2", "0.5.3", "0.5.4", "0.5.5"]);
+        let removed = prune_backups(dir.path(), 2, None);
+        assert_eq!(removed.len(), 3);
+        assert!(exists(dir.path(), "refbox-v0.5.5.bak"));
+        assert!(exists(dir.path(), "refbox-v0.5.4.bak"));
+        assert!(!exists(dir.path(), "refbox-v0.5.3.bak"));
+        assert!(!exists(dir.path(), "refbox-v0.5.2.bak"));
+        assert!(!exists(dir.path(), "refbox-v0.5.1.bak"));
+    }
+
+    #[test]
+    fn prune_noop_at_or_below_keep() {
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.4", "0.5.3"]);
+        let removed = prune_backups(dir.path(), 2, None);
+        assert!(removed.is_empty());
+        assert!(exists(dir.path(), "refbox-v0.5.4.bak"));
+        assert!(exists(dir.path(), "refbox-v0.5.3.bak"));
+    }
+
+    #[test]
+    fn prune_never_removes_protected() {
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.4", "0.5.3", "0.5.2", "0.5.0"]);
+        prune_backups(dir.path(), 2, Version::parse("0.5.0"));
+        assert!(exists(dir.path(), "refbox-v0.5.4.bak"));
+        assert!(exists(dir.path(), "refbox-v0.5.3.bak"));
+        assert!(exists(dir.path(), "refbox-v0.5.0.bak"));
+        assert!(!exists(dir.path(), "refbox-v0.5.2.bak"));
+    }
+
+    #[test]
+    fn prune_ignores_unrecognised_files() {
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.1", "0.5.2", "0.5.3", "0.5.4"]);
+        for name in ["refbox-vfoo.bak", "notes.bak", "refbox", "refbox.new"] {
+            touch(dir.path(), name);
+        }
+        prune_backups(dir.path(), 2, None);
+        for name in ["refbox-vfoo.bak", "notes.bak", "refbox", "refbox.new"] {
+            assert!(exists(dir.path(), name), "{name} should still exist");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn prune_survives_undeletable_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.1", "0.5.2", "0.5.3", "0.5.4"]);
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+        let removed = prune_backups(dir.path(), 2, None);
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(removed.is_empty());
+        for v in ["0.5.1", "0.5.2", "0.5.3", "0.5.4"] {
+            assert!(exists(dir.path(), &format!("refbox-v{v}.bak")));
+        }
+    }
+
+    #[test]
+    fn missing_dir_is_harmless() {
+        let dir = tempfile::tempdir().unwrap();
+        let nope = dir.path().join("nope");
+        assert_eq!(newest_backup(&nope), None);
+        assert!(prune_backups(&nope, 2, None).is_empty());
+        startup_cleanup(&nope, None);
+    }
+
+    #[test]
+    fn startup_cleanup_prunes_and_removes_download() {
+        let dir = tempfile::tempdir().unwrap();
+        touch_versions(dir.path(), &["0.5.1", "0.5.2", "0.5.3", "0.5.4"]);
+        touch(dir.path(), "refbox.new");
+        startup_cleanup(dir.path(), None);
+        assert!(exists(dir.path(), "refbox-v0.5.4.bak"));
+        assert!(exists(dir.path(), "refbox-v0.5.3.bak"));
+        assert!(!exists(dir.path(), "refbox-v0.5.2.bak"));
+        assert!(!exists(dir.path(), "refbox-v0.5.1.bak"));
+        assert!(!exists(dir.path(), "refbox.new"));
     }
 }

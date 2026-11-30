@@ -1051,7 +1051,7 @@ The event and court lists open at the top. The game list opens with the held gam
 worked out from the schedule held on the page, the same one it lists (`refbox/src/app/mod.rs:6992`,
 `refbox/src/app/view_builders/list_selector.rs:36`). Where that would leave fewer than four rows on
 screen it opens at the last full page instead, so a court with four games or fewer opens at the top;
-with no held game on that court it opens at the top (`list_selector.rs:28`). Built by
+with no held game on that court it opens at the top (`list_selector.rs:41`). Built by
 `refbox/src/app/view_builders/list_selector.rs:45`; opened at `refbox/src/app/mod.rs:6985`.
 
 - **SCR-PICKLIST-01** · Title: "SELECT EVENT" `select-event`, "SELECT COURT" `select-court` or "SELECT
@@ -1882,7 +1882,9 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   `portal-row-recent` (green, cannot be tapped) · A game result that was sent. The minutes are whole
   minutes, rounded down · The last 5 results sent since the app started, one row per game: a game
   sent again (the same event and game number, played again) replaces its earlier row and shows as the
-  newest, and no other game's row is pushed out by it. The list is held in memory only and is empty
+  newest. The replaced row is dropped first, so no other game's row is pushed out while that earlier
+  row is still among the last 5; if it had already fallen off the list, the new row is a sixth and the
+  oldest row is evicted (`refbox/src/portal_manager/mod.rs:1309`, `refbox/src/portal_manager/mod.rs:1315`). The list is held in memory only and is empty
   after a restart · — · `refbox/src/app/view_builders/portal_detail.rs:194`, cap
   `refbox/src/portal_manager/mod.rs:21`, one per game `refbox/src/portal_manager/mod.rs:1309`, minutes
   `refbox/src/portal_manager/mod.rs:1378`
@@ -2890,9 +2892,11 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   NUMBER `track-cap-number` on (default YES) the scorer page opens first and the goal is added only on
   its DONE, which needs a player number from 1 to 99 or TEAM SCORE; CANCEL adds nothing. With it off
   the goal is added at once with no scorer, and a double tap counts once: a tap for a team less than 1
-  second after that team's previous tap is ignored, with a log line only. The second is timed from the
-  team's last tap whether or not it counted, so taps at 0, 0.6 and 1.2 seconds add one goal; a tap for
-  the other team always counts. In sudden death the goal ends the game (BEH-OVERTIME-06); in the
+  second after that team's previous tap is ignored, with a log line only; a tap 1 second or more after
+  it counts as far as this 1-second window goes (`GOAL_REPEAT_WINDOW`, `refbox/src/app/mod.rs:11699`);
+  a tap for the other team is never ignored by the window. The window is not the only filter: the
+  app also drops a message identical to the one before it, and a new goal is on that list
+  (`refbox/src/app/mod.rs:5179`, `refbox/src/app/message.rs:603`). In sudden death the goal ends the game (BEH-OVERTIME-06); in the
   pre-sudden-death break it does not (BEH-SCORE-09) · 6v6 / 3v3 / Rugby · SCR-MAIN-11,
   SCR-ADDSCORE-02, SCR-ADDSCORE-04, SCR-APPOPTS-03, SCR-KEYPAD-03 · `refbox/src/app/mod.rs:5339`,
   `refbox/src/app/mod.rs:5958`, rule `refbox/src/app/view_builders/keypad_pages/score_add.rs:71`, 1 to

@@ -279,6 +279,10 @@ pub struct RefBoxApp {
     force_power_controls: bool,
     mouse_alarm_held: bool,
     spacebar_held: bool,
+    /// Whether the DELAY indicator was up at the last update. Only `update()` writes it
+    /// (see `refresh_delay_state`); the view reads it to decide between the show and
+    /// hide thresholds. A timeout does not touch it.
+    delay_showing: bool,
     alarm_delay_token: u64,
     /// The in-progress timeout-revive long-press, if any (`None` = no hold active).
     timeout_revive: Option<ReviveHold>,
@@ -1926,6 +1930,23 @@ impl RefBoxApp {
     /// a catch-up race -- and it is never the message the catch-up marker travels on.
     fn apply_snapshot(&mut self, new_snapshot: GameSnapshot) -> Task<Message> {
         self.apply_tick(new_snapshot, None)
+    }
+
+    /// The projected lateness the DELAY indicator works from: `None` when the operator
+    /// has turned the indicator off, otherwise the engine's figure for right now. The
+    /// view and `refresh_delay_state` both read it, so they always agree.
+    fn current_behind_schedule(&self) -> Option<Duration> {
+        if self.config.show_behind_schedule_time {
+            self.tm.lock().behind_schedule(Instant::now())
+        } else {
+            None
+        }
+    }
+
+    /// Update the DELAY indicator's show/hide memory from the current figure. Takes the
+    /// `tm` lock briefly, so no caller may hold a `tm` guard across it.
+    fn refresh_delay_state(&mut self) {
+        self.delay_showing = delay_visible(self.delay_showing, self.current_behind_schedule());
     }
 
     /// Apply a snapshot together with the marker that arrived with it.
@@ -4913,6 +4934,7 @@ impl RefBoxApp {
             force_power_controls,
             mouse_alarm_held: false,
             spacebar_held: false,
+            delay_showing: false,
             alarm_delay_token: 0,
             timeout_revive: None,
             timeout_revive_token: 0,
@@ -5233,7 +5255,13 @@ impl RefBoxApp {
         }
 
         match message {
-            Message::NewSnapshot(update) => self.apply_tick(update.snapshot, update.caught_up),
+            Message::NewSnapshot(update) => {
+                let task = self.apply_tick(update.snapshot, update.caught_up);
+                // Here rather than inside `apply_tick`, so it runs on every path
+                // through it, the early return for a stale tick included.
+                self.refresh_delay_state();
+                task
+            }
             Message::EditTime => {
                 let now = Instant::now();
                 let mut tm = self.tm.lock();
@@ -6175,6 +6203,9 @@ impl RefBoxApp {
                 // escalation reach the screen without waiting for an
                 // unrelated re-render.
                 self.portal_manager.ui_tick();
+                // Fires once a second whatever the clock is doing, so the DELAY
+                // indicator's show/hide memory keeps up while the clock is stopped.
+                self.refresh_delay_state();
                 Task::none()
             }
             Message::PortalRowTapped(id) => {
@@ -9479,11 +9510,7 @@ impl RefBoxApp {
         let mut main_view = column![match self.app_state {
             AppState::MainPage => {
                 let (game_config, next_game_block) = self.displayed_timing();
-                let behind_schedule = if self.config.show_behind_schedule_time {
-                    self.tm.lock().behind_schedule(Instant::now())
-                } else {
-                    None
-                };
+                let behind_schedule = self.current_behind_schedule();
                 build_main_view(
                     data,
                     &game_config,
@@ -9494,6 +9521,7 @@ impl RefBoxApp {
                     self.config.sound.sound_enabled && self.config.sound.manual_alarm_enabled,
                     self.mouse_alarm_held || self.spacebar_held,
                     behind_schedule,
+                    self.delay_showing,
                     self.tm
                         .lock()
                         .last_game_info()

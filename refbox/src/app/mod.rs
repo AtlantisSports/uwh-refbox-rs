@@ -7632,18 +7632,20 @@ impl RefBoxApp {
                 task
             }
             Message::GotRemoteId(id) => {
+                let settings = if remote_id_is_wanted(&self.app_state) {
+                    self.edited_settings.as_mut()
+                } else {
+                    None
+                };
+                let Some(settings) = settings else {
+                    warn!("Ignoring remote {id:?}: no ADD is waiting for it");
+                    return Task::none();
+                };
+                settings.sound.remotes.push(RemoteInfo { id, sound: None });
                 if let AppState::EditGameConfig(ConfigPage::Remotes(_, ref mut listening)) =
                     self.app_state
                 {
-                    self.edited_settings
-                        .as_mut()
-                        .unwrap()
-                        .sound
-                        .remotes
-                        .push(RemoteInfo { id, sound: None });
                     *listening = false;
-                } else {
-                    unreachable!()
                 }
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
@@ -12414,6 +12416,57 @@ mod zero_gap_gate_tests {
             revive_at(&mut tm, Color::Black, t0 + Duration::from_secs(10)),
             ReviveResult::Refused
         );
+    }
+}
+
+/// Whether a remote ID heard over the radio should be added as a new remote: only
+/// while Manage Remotes is open and showing WAITING after ADD.
+///
+/// An ADD wait outlives the page (CANCEL, APPLY or any other route off it) and is
+/// resolved by the next press of ANY remote, the in-game buzzer included, so its
+/// answer can arrive on any screen, or twice when two waits were left running.
+fn remote_id_is_wanted(state: &AppState) -> bool {
+    matches!(
+        state,
+        AppState::EditGameConfig(ConfigPage::Remotes(_, true))
+    )
+}
+
+#[cfg(test)]
+mod remote_id_tests {
+    use super::*;
+
+    fn remotes(selected: usize, listening: bool) -> AppState {
+        AppState::EditGameConfig(ConfigPage::Remotes(selected, listening))
+    }
+
+    #[test]
+    fn wanted_only_while_waiting_on_the_remotes_page() {
+        assert!(remote_id_is_wanted(&remotes(0, true)));
+        assert!(remote_id_is_wanted(&remotes(3, true)));
+        assert!(!remote_id_is_wanted(&remotes(0, false)));
+    }
+
+    #[test]
+    fn never_wanted_on_any_other_screen() {
+        for state in [
+            AppState::MainPage,
+            AppState::EditGameConfig(ConfigPage::Main),
+            AppState::EditGameConfig(ConfigPage::Sound),
+            AppState::EditGameConfig(ConfigPage::Buzzer),
+            AppState::ConfirmationPage(ConfirmationKind::UwhPortalKeyUnusable),
+        ] {
+            assert!(!remote_id_is_wanted(&state), "wanted on {state:?}");
+        }
+    }
+
+    #[test]
+    fn a_second_copy_after_adding_is_not_wanted() {
+        // Two ADD waits left running (leave mid-WAITING, come back, ADD again) both
+        // resolve on one press. The first copy is added and clears WAITING, which is
+        // the state the second copy finds.
+        assert!(remote_id_is_wanted(&remotes(0, true)));
+        assert!(!remote_id_is_wanted(&remotes(0, false)));
     }
 }
 

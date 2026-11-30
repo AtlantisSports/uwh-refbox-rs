@@ -655,6 +655,14 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    // Keep the Pi's storage from filling up with old versions: prune old
+    // update backups and drop a leftover download. The backup an active
+    // update trial would revert to is always kept.
+    if let Some(dir) = install_path.as_ref().and_then(|p| p.parent()) {
+        let protect = updater::marker::trial_versions(&config_dir).map(|(_, backup)| backup);
+        updater::swap::startup_cleanup(dir, protect);
+    }
+
     let mode = config.mode;
     let flags = app::RefBoxAppFlags {
         config,

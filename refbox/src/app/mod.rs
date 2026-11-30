@@ -120,13 +120,6 @@ struct ReviveHold {
 /// would otherwise produce.
 pub static RESTART_PENDING: AtomicBool = AtomicBool::new(false);
 
-/// Parse the version out of a `refbox-v<X.Y.Z>.bak` backup filename.
-fn backup_version_from_filename(p: &std::path::Path) -> Option<crate::updater::version::Version> {
-    let name = p.file_name()?.to_str()?;
-    let v = name.strip_prefix("refbox-v")?.strip_suffix(".bak")?;
-    crate::updater::version::Version::parse(v)
-}
-
 /// Map a low-level updater error to the coarse, operator-facing UI error.
 fn updater_err_to_ui(e: crate::updater::UpdateError) -> crate::app::message::UpdateUiError {
     use crate::app::message::UpdateUiError as E;
@@ -2414,22 +2407,13 @@ impl RefBoxApp {
     /// the swap. Lives next to the running binary so the final swap is a rename
     /// within one filesystem.
     fn updater_temp_path(&self) -> Option<std::path::PathBuf> {
-        self.updater_install_dir().map(|d| d.join("refbox.new"))
+        self.updater_install_dir()
+            .map(|d| d.join(crate::updater::swap::DOWNLOAD_FILE))
     }
 
-    /// The single `refbox-v*.bak` backup next to the binary, if present.
+    /// The newest `refbox-v*.bak` backup next to the binary, if any.
     fn find_update_backup(&self) -> Option<std::path::PathBuf> {
-        let dir = self.updater_install_dir()?;
-        std::fs::read_dir(&dir)
-            .ok()?
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| {
-                p.file_name()
-                    .and_then(|n| n.to_str())
-                    .map(|n| n.starts_with("refbox-v") && n.ends_with(".bak"))
-                    .unwrap_or(false)
-            })
+        crate::updater::swap::newest_backup(&self.updater_install_dir()?)
     }
 
     fn request_teams_list(&self, event_id: EventId) -> Task<Message> {
@@ -6573,7 +6557,7 @@ impl RefBoxApp {
                 let backup = self.find_update_backup();
                 self.update_backup_version = backup
                     .as_ref()
-                    .and_then(|p| backup_version_from_filename(p));
+                    .and_then(|p| crate::updater::swap::backup_version(p));
                 self.pending_update = None;
                 self.app_state = AppState::Updates {
                     state: UpdateUiState::Unknown,

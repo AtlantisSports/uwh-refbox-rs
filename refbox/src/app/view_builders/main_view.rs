@@ -14,18 +14,42 @@ use uwh_common::{
     uwhportal::schedule::Schedule,
 };
 
-/// The smallest projected lateness worth putting in front of the operator. Below a
-/// minute the next game is, for practical purposes, starting on time: a slip that
-/// small is within the noise of a single stoppage and there is nothing to act on.
-const DELAY_DISPLAY_THRESHOLD: std::time::Duration = std::time::Duration::from_secs(60);
+/// The projected lateness at which the DELAY indicator appears. Below a minute the
+/// next game is, for practical purposes, starting on time: a slip that small is within
+/// the noise of a single stoppage and there is nothing to act on.
+const DELAY_SHOW_AT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Once showing, the indicator stays up until the lateness falls below this. The gap
+/// between this and [`DELAY_SHOW_AT`] keeps a figure hovering near one minute from
+/// making the indicator flicker on and off.
+const DELAY_HIDE_BELOW: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The largest figure the indicator shows: -99:59. Anything later still reads -99:59,
+/// with no "+", so the label never grows wider than the space it is given.
+const DELAY_CAP: std::time::Duration = std::time::Duration::from_secs(5999);
+
+/// Whether the DELAY indicator should be up, given whether it was up at the last
+/// check. With no figure (no next scheduled start known) it is down, which also clears
+/// the memory. Once up it stays up down to [`DELAY_HIDE_BELOW`]; while down it needs
+/// [`DELAY_SHOW_AT`] to appear.
+pub(in super::super) fn delay_visible(
+    was_showing: bool,
+    behind: Option<std::time::Duration>,
+) -> bool {
+    match behind {
+        None => false,
+        Some(behind) if was_showing => behind >= DELAY_HIDE_BELOW,
+        Some(behind) => behind >= DELAY_SHOW_AT,
+    }
+}
 
 /// The DELAY label for a projected lateness, or `None` when the indicator should stay
-/// blank: below the threshold, or when there is no figure at all (no next scheduled
-/// start known). From the threshold up it shows the whole figure, not the part above it.
-fn delay_label(behind: Option<std::time::Duration>) -> Option<String> {
+/// blank (see [`delay_visible`]). When shown it is the whole figure, not the part above
+/// a threshold, capped at [`DELAY_CAP`].
+fn delay_label(was_showing: bool, behind: Option<std::time::Duration>) -> Option<String> {
     let behind = behind?;
-    if behind >= DELAY_DISPLAY_THRESHOLD {
-        Some(format!("-{}", time_string(behind)))
+    if delay_visible(was_showing, Some(behind)) {
+        Some(format!("-{}", time_string(behind.min(DELAY_CAP))))
     } else {
         None
     }
@@ -43,6 +67,7 @@ pub(in super::super) fn build_main_view<'a>(
     manual_alarm_enabled: bool,
     alarm_held: bool,
     behind_schedule: Option<std::time::Duration>,
+    delay_was_showing: bool,
     last_game: Option<(GameNumber, BlackWhiteBundle<u8>)>,
 ) -> Element<'a, Message> {
     let ViewData {
@@ -54,7 +79,7 @@ pub(in super::super) fn build_main_view<'a>(
         ..
     } = data;
 
-    let behind_label = delay_label(behind_schedule);
+    let behind_label = delay_label(delay_was_showing, behind_schedule);
     let time_button = make_game_time_button(
         snapshot,
         true,
@@ -519,32 +544,71 @@ mod tests {
 
     #[test]
     fn delay_label_is_blank_when_not_behind() {
-        assert_eq!(delay_label(Some(Duration::ZERO)), None);
+        assert_eq!(delay_label(false, Some(Duration::ZERO)), None);
+        assert_eq!(delay_label(true, Some(Duration::ZERO)), None);
         // No next scheduled start known (last game, nothing scheduled): blank.
-        assert_eq!(delay_label(None), None);
+        assert_eq!(delay_label(false, None), None);
+        assert_eq!(delay_label(true, None), None);
     }
 
     #[test]
-    fn delay_label_is_blank_below_one_minute() {
-        assert_eq!(delay_label(Some(Duration::from_secs(59))), None);
+    fn delay_hidden_below_one_minute_when_not_showing() {
+        assert_eq!(delay_label(false, Some(Duration::from_secs(59))), None);
         // The sub-second case the engine's rounding used to guard against: without a
         // threshold this would light the indicator and print "-0:00".
-        assert_eq!(delay_label(Some(Duration::from_millis(500))), None);
+        assert_eq!(delay_label(false, Some(Duration::from_millis(500))), None);
     }
 
     #[test]
-    fn delay_label_appears_at_exactly_one_minute() {
+    fn delay_appears_at_one_minute() {
         assert_eq!(
-            delay_label(Some(Duration::from_secs(60))),
+            delay_label(false, Some(Duration::from_secs(60))),
             Some("-1:00".to_string())
         );
     }
 
     #[test]
-    fn delay_label_shows_the_full_figure_not_the_excess_over_the_threshold() {
+    fn delay_stays_down_to_thirty_seconds_once_showing() {
         assert_eq!(
-            delay_label(Some(Duration::from_secs(90))),
+            delay_label(true, Some(Duration::from_secs(30))),
+            Some("-0:30".to_string())
+        );
+        assert_eq!(
+            delay_label(true, Some(Duration::from_secs(45))),
+            Some("-0:45".to_string())
+        );
+    }
+
+    #[test]
+    fn delay_hides_at_twenty_nine_seconds() {
+        assert_eq!(delay_label(true, Some(Duration::from_secs(29))), None);
+    }
+
+    #[test]
+    fn delay_shows_the_whole_figure() {
+        assert_eq!(
+            delay_label(false, Some(Duration::from_secs(90))),
             Some("-1:30".to_string())
         );
+    }
+
+    #[test]
+    fn delay_capped_at_99_59() {
+        assert_eq!(
+            delay_label(true, Some(Duration::from_secs(100 * 60))),
+            Some("-99:59".to_string())
+        );
+        assert_eq!(
+            delay_label(true, Some(Duration::from_secs(70 * 24 * 60 * 60))),
+            Some("-99:59".to_string())
+        );
+    }
+
+    #[test]
+    fn delay_memory_resets_when_blank() {
+        // A blank figure clears the memory, so the next figure must reach a full
+        // minute again before the indicator reappears.
+        assert!(!delay_visible(true, None));
+        assert!(!delay_visible(false, Some(Duration::from_secs(45))));
     }
 }

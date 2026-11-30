@@ -2623,7 +2623,7 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   differently · Rugby · SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
   `refbox/src/tournament_manager/mod.rs:2535`, `refbox/src/tournament_manager/mod.rs:2809`, natural end
   `refbox/src/tournament_manager/mod.rs:2390`, `refbox/src/tournament_manager/mod.rs:3401`, early end
-  `refbox/src/tournament_manager/mod.rs:1319`
+  `refbox/src/tournament_manager/mod.rs:1342`
 
 - **BEH-TIMEOUT-13** · Switching a referee timeout to a penalty shot (SWITCH TO PEN SHOT), offered only
   in a playing period: the timeout becomes a penalty shot that keeps the referee timeout's running
@@ -2639,7 +2639,7 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   shot that ends never resets a game clock stopped part-way through a period · Rugby · SCR-RIBBON-11 ·
   `refbox/src/tournament_manager/mod.rs:1140`, `refbox/src/tournament_manager/mod.rs:1305`, waiting
   `refbox/src/tournament_manager/mod.rs:1310`, 0:00 hold `refbox/src/tournament_manager/mod.rs:1319`, no reset
-  `refbox/src/tournament_manager/mod.rs:2848`
+  `refbox/src/tournament_manager/mod.rs:2934`
 
 - **BEH-TIMEOUT-15** · Switching a penalty shot to a referee timeout (SWITCH TO REF): the shot becomes a
   referee timeout that keeps the shot's running count, and the game clock stays stopped · 6v6 / 3v3 ·
@@ -2651,17 +2651,22 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   the referee timeout counts up from 0:00 at once and the game clock restarts when it is ended; when
   the shot was paused, the referee timeout waits at 0:00, as one started with the clock stopped does.
   When a shot is holding a finished period at 0:00, the game clock stays held at 0:00 and the referee
-  timeout counts up · Rugby · SCR-RIBBON-08, SCR-RIBBON-07 · `refbox/src/tournament_manager/mod.rs:1273`,
-  `refbox/src/tournament_manager/mod.rs:1278`, ending `refbox/src/tournament_manager/mod.rs:1433`
+  timeout counts up; ending the referee timeout restarts the game clock at 0:00, so the period ends
+  at once, through the ordinary end of a period, as it would have had the referee timeout been
+  started instead of the shot · Rugby · SCR-RIBBON-08, SCR-RIBBON-07 ·
+  `refbox/src/tournament_manager/mod.rs:1273`, `refbox/src/tournament_manager/mod.rs:1278`, ending
+  `refbox/src/tournament_manager/mod.rs:1433`
 
 - **BEH-TIMEOUT-17** · Ending a timeout that ends the game. Ending any timeout first checks whether doing
   so ends the game; if it does, the score-confirmation window opens and the Score Confirmation screen
   shows, whatever CONFIRM SCORE AT GAME END is set to. The case found: a Rugby penalty shot holding a
   second half, an overtime second half or a timed sudden death at 0:00 (BEH-TIMEOUT-12). A team
   timeout, referee timeout or Hockey penalty shot stops the game clock, so ending it cannot end the
-  game · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
-  `refbox/src/tournament_manager/mod.rs:1316`, `refbox/src/app/mod.rs:7970`,
-  `refbox/src/app/mod.rs:8011`, `refbox/src/tournament_manager/mod.rs:3193`
+  game directly; the one exception is a Rugby referee timeout switched from a shot that was holding a
+  period at 0:00, whose ending lets that period end at once through the ordinary end of a period
+  (BEH-TIMEOUT-16) · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
+  `refbox/src/tournament_manager/mod.rs:1342`, `refbox/src/app/mod.rs:7970`,
+  `refbox/src/app/mod.rs:8011`, `refbox/src/tournament_manager/mod.rs:3232`
 
 ## PENALTY
 
@@ -2692,7 +2697,8 @@ periods.
   is: during every break (half time, the pre-overtime break, overtime half time, the pre-sudden-death
   break, between games), under a team timeout, referee timeout or Hockey penalty shot, while TIME EDIT
   is open, while Rugby play is paused, and while the score-confirmation window is open. It keeps
-  running when the game clock does under a Rugby penalty shot (BEH-TIMEOUT-11). A penalty given while the clock is held, or during a
+  running when the game clock does under a Rugby penalty shot (BEH-TIMEOUT-11). A penalty given
+  while the clock is held, or during a
   break, shows its full length and starts when play next runs. Time left over at the end of a period
   carries into the next playing period of the same game, overtime and sudden death included; for
   example a 2m penalty with 0:40 left when the second half ends serves its last 0:40 in the overtime
@@ -3453,7 +3459,7 @@ heard on a running app.
   (BEH-SOUND-04); the timeout buzzer is not switched by AUTO SOUND START PLAY or STOP PLAY. A timeout
   cancelled or ended early makes no sound. A referee timeout and a penalty shot (Hockey or Rugby) make
   no sound at all, at their start or end. Note: in Rugby, the game clock can run under a penalty shot
-  or a referee timeout switched from one (BEH-TIMEOUT-11, -16); no automatic sound plays while it does,
+  (BEH-TIMEOUT-11); no automatic sound plays while it does,
   so a period that ends under it, or a half held at 0:00 by a shot (BEH-TIMEOUT-12), ends without its
   buzzer (code reading only, not run) · 6v6 / 3v3 / Rugby · SCR-SOUNDOPTS-04, SCR-RIBBON-01 ·
   `refbox/src/app/mod.rs:2220`, no sound `refbox/src/app/mod.rs:2231`, Rugby shot shown as a penalty

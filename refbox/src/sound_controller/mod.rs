@@ -379,13 +379,25 @@ impl SoundController {
                                         }
                                         // A fresh context (default sink) re-resolves
                                         // the device the OS currently has as default.
-                                        let new_context = open_output_or_silent(default_output_context);
-                                        debug!(
-                                            "Audio output reloaded with sink {:?}",
-                                            new_context.sink_id()
-                                        );
-                                        context = Arc::new(new_context);
-                                        library = SoundLibrary::new(&context);
+                                        // If that fails, keep the output we already have:
+                                        // it may still work, and swapping in the silent
+                                        // sink would only lose sound.
+                                        if let Some(new_context) =
+                                            try_open_output(default_output_context)
+                                        {
+                                            debug!(
+                                                "Audio output reloaded with sink {:?}",
+                                                new_context.sink_id()
+                                            );
+                                            context = Arc::new(new_context);
+                                            library = SoundLibrary::new(&context);
+                                        } else {
+                                            warn!(
+                                                "REFRESH OUTPUT could not open a sound output; \
+                                                 keeping the current one (sink {:?}).",
+                                                context.sink_id()
+                                            );
+                                        }
                                         // sound_queue holds only SoundId values; they are
                                         // realized into Sound objects later by start_sound,
                                         // which uses the new context — so the queue is
@@ -888,25 +900,34 @@ fn default_output_context() -> AudioContext {
 }
 
 /// The audio library panics (rather than returning an error) when no output device works.
-/// Catch that and fall back to the library's silent "none" sink, so refbox keeps running
-/// without sound.
-fn open_output_or_silent(open: impl FnOnce() -> AudioContext) -> AudioContext {
+/// Catch that and return `None`, logging why.
+fn try_open_output(open: impl FnOnce() -> AudioContext) -> Option<AudioContext> {
     match catch_unwind(AssertUnwindSafe(open)) {
-        Ok(context) => context,
+        Ok(context) => Some(context),
         Err(payload) => {
             warn!(
-                "Could not open a sound output ({}); the panic logged just above was handled. \
-                 refbox continues WITHOUT SOUND. Press UPDATE AUDIO OUTPUT after connecting a \
-                 sound device to retry.",
+                "Could not open a sound output ({}); the panic logged just above was handled.",
                 crate::panic_text::panic_reason(&*payload)
             );
-            AudioContext::new(AudioContextOptions {
-                sample_rate: Some(SAMPLE_RATE),
-                sink_id: "none".into(),
-                ..Default::default()
-            })
+            None
         }
     }
+}
+
+/// At startup there is no earlier output to keep, so fall back to the library's silent
+/// "none" sink and refbox keeps running without sound.
+fn open_output_or_silent(open: impl FnOnce() -> AudioContext) -> AudioContext {
+    try_open_output(open).unwrap_or_else(|| {
+        warn!(
+            "refbox continues WITHOUT SOUND. Press REFRESH OUTPUT after connecting a sound \
+             device to retry."
+        );
+        AudioContext::new(AudioContextOptions {
+            sample_rate: Some(SAMPLE_RATE),
+            sink_id: "none".into(),
+            ..Default::default()
+        })
+    })
 }
 
 /// Device listing panics too when the audio backend is unusable; an empty list is fine
@@ -948,6 +969,25 @@ mod tests {
             })
         });
         assert_eq!(ctx.sample_rate(), 22_050.);
+    }
+
+    // REFRESH OUTPUT keeps its current output when this returns None, so these two pin
+    // the choice the reload makes.
+    #[test]
+    fn a_refresh_whose_open_panics_gives_nothing_to_swap_in() {
+        assert!(try_open_output(|| panic!("no output device available")).is_none());
+    }
+
+    #[test]
+    fn a_refresh_whose_open_succeeds_gives_the_new_output() {
+        let ctx = try_open_output(|| {
+            AudioContext::new(AudioContextOptions {
+                sample_rate: Some(22_050.),
+                sink_id: "none".into(),
+                ..Default::default()
+            })
+        });
+        assert_eq!(ctx.map(|c| c.sample_rate()), Some(22_050.));
     }
 
     #[test]

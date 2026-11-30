@@ -178,3 +178,8 @@ fn delay_memory_resets_when_blank()                     // !delay_visible(true, 
 - **Walkthrough finding:** the BEFORE build in Indonesian showed no DELAY line at all: the plain-text label
   "PERTANDINGAN BERIKUTNYA" wrapped and pushed it out of the banner. Task 3 is the fix (a temporary diagnostic
   log proved engine and app both had the figure; it was never committed).
+- **Walkthrough part B (PO, 2026-11-30):** the yellow flash is approved. The banner layout is NOT: with two
+  equal halves, the Indonesian "PERTANDINGAN BERIKUTNYA" overflows the label half even at the minimum size and
+  spills left over the Portal tile, while the value half sits mostly empty. PO ruling: the value column is a
+  FIXED width sized for the widest time `##:##` (never re-sized as the clock counts down); the label takes the
+  rest and may wrap to two lines, only when both lines fit the banner height (otherwise it shrinks).

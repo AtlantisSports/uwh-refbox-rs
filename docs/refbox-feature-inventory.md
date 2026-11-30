@@ -101,12 +101,17 @@ Score Confirmation, the Confirmation page and the Power page.
   Shows which timeout is running and how long is left · While a timeout is running. The team-timeout
   labels use the short form on the Main screen and the full form everywhere else · — ·
   `refbox/src/app/view_builders/shared_elements.rs:848`
-- **SCR-BANNER-05** · "DELAY" `delay` and a time such as "-1:30" · Shows how far behind schedule the
-  next game is projected to start. The banner then stacks the period/clock and the delay on two lines ·
-  Main screen only, when SHOW BEHIND TIME/DELAY `show-behind-schedule-time` is on, no timeout is
-  running, and the projected lateness is 1 minute or more (below 1 minute it stays blank) · — ·
-  `refbox/src/app/view_builders/main_view.rs:20`, `refbox/src/app/view_builders/shared_elements.rs:884`,
-  setting read at `refbox/src/app/mod.rs:9428`
+- **SCR-BANNER-05** · "DELAY" `delay` and a time such as "1:30" (no sign) · Shows how far behind schedule the
+  next game is projected to start. The banner then stacks the period/clock and the delay on two lines; the
+  times sit in a fixed-width column with the ":" held still, and a long label may wrap to two lines only
+  if they fit its line, otherwise it shrinks. Red, turning yellow while the banner flashes red
+  (SCR-BANNER-06). Capped at 99:59 · Main screen only, when SHOW BEHIND TIME/DELAY
+  `show-behind-schedule-time` is on, no timeout is running, and a next scheduled start is known (blank
+  in a court's last game). Appears at 1:00 or more; once up it stays down to 0:30 and hides below that
+  (BEH-GAME-FLOW-24) · — ·
+  `refbox/src/app/view_builders/main_view.rs:35`, `refbox/src/app/view_builders/main_view.rs:49`,
+  `refbox/src/app/view_builders/shared_elements.rs:837`, `refbox/src/app/view_builders/shared_elements.rs:921`,
+  setting read at `refbox/src/app/mod.rs:1938`
 - **SCR-BANNER-06** · Red flash (the whole banner turns red, text black) · Warns the operator the clock
   is about to run out · Not on the locked screens. During a team timeout: on the even seconds of its
   last 10 seconds, and at 15 seconds left. During a referee timeout or penalty shot: never. With no
@@ -2493,14 +2498,16 @@ is covered under BEEP (`refbox/src/app/mod.rs:4637`, `refbox/src/app/mod.rs:4806
 
 - **BEH-GAME-FLOW-24** · How DELAY is worked out. During a game: the projected start of the next game
   (now, plus the play still to come, plus the minimum break) less its scheduled start
-  (BEH-GAME-FLOW-12). Between games: the end of the break clock less the scheduled start. Overtime is
-  counted only once the pre-overtime break has begun, and sudden death adds nothing. With no next
-  start known (the last game on a court), it is how late the game in play is running against its own
-  scheduled start, and nothing once it has ended. It is never negative: 0 when on time or ahead, and
-  0 before the first game. Whole seconds; the
-  banner hides anything under 1 minute · 6v6 / 3v3 / Rugby · SCR-BANNER-05 ·
-  `refbox/src/tournament_manager/mod.rs:3750`, play to come `refbox/src/tournament_manager/mod.rs:3689`,
-  never negative `refbox/src/tournament_manager/mod.rs:3793`
+  (BEH-GAME-FLOW-12). Between games, including before the first game and after a restart: the end of
+  the break clock less the scheduled start, for the whole break. Overtime is counted only once the
+  pre-overtime break has begun, and sudden death adds nothing. With no next start known (the last game
+  on a court, or next-game information cleared) there is no figure and the banner is blank. It is
+  never negative: 0 when on time or ahead. Whole seconds. The banner shows it from 1:00; once shown it
+  stays until the figure drops below 0:30, and any blank (no figure, setting off) resets that ·
+  6v6 / 3v3 / Rugby · SCR-BANNER-05 ·
+  `refbox/src/tournament_manager/mod.rs:3809`, play to come `refbox/src/tournament_manager/mod.rs:3757`,
+  never negative `refbox/src/tournament_manager/mod.rs:3831`, show/hide
+  `refbox/src/app/view_builders/main_view.rs:35`
 
 - **BEH-GAME-FLOW-25** · Catching up after a sleep. When the computer loses more than 5 minutes (300 s)
   of clock time (it slept, or its clock was corrected) while the game clock is running, with no timeout

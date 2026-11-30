@@ -25,6 +25,10 @@ reviewed and the affected entries updated.
 
 IDs are never reused or renumbered. A removed item keeps its ID with a note saying it was removed.
 
+**Short file names.** A source that gives only a file name (for example `mod.rs:2140` or
+`configuration.rs:204`) means the file of that name in the nearest full path given earlier in the same
+source list.
+
 **How to read an entry.** Each item is one bullet with six parts, separated by ` · `:
 
 1. **ID**
@@ -182,16 +186,20 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9732`.
   `refbox/src/tournament_manager/mod.rs:1108`
 - **SCR-RIBBON-09** · "PENALTY / SHOT" `penalty-shot-line-1` + `penalty-shot-line-2` (red) · Starts a
   penalty shot · No timeout running: enabled in the first half, second half, both overtime halves and
-  sudden death; greyed in breaks. During a team timeout it is greyed; during a referee timeout it
-  changes to SCR-RIBBON-11 · — · `refbox/src/app/view_builders/shared_elements.rs:399`, rule
+  sudden death; greyed in breaks. During a team timeout it is greyed; during a referee timeout in a
+  playing period it changes to SCR-RIBBON-11 · — · `refbox/src/app/view_builders/shared_elements.rs:399`, rule
   `refbox/src/tournament_manager/mod.rs:1043`
 - **SCR-RIBBON-10** · "CANCEL / PEN SHOT" `cancel-pen-shot-line-1` + `cancel-pen-shot-line-2` (orange)
   · Ends the penalty shot · While a penalty shot is running · Score Confirmation if ending it ends the
   game; otherwise stays · `refbox/src/app/view_builders/shared_elements.rs:407`
 - **SCR-RIBBON-11** · "SWITCH TO / PEN SHOT" `switch-to` + `pen-shot` · Turns the running referee
   timeout into a penalty shot · While a referee timeout is
-  running in the first half, second half, an overtime half or sudden death; greyed in a break · — ·
-  `refbox/src/app/view_builders/shared_elements.rs:412`, rules
+  running in the first half, second half, an overtime half or sudden death. In a break the button
+  is not drawn with this label: it keeps the label "PENALTY / SHOT" (`penalty-shot-line-1` +
+  `penalty-shot-line-2`) and is greyed, because the fallback when the switch is not allowed is the
+  greyed penalty-shot button · — ·
+  `refbox/src/app/view_builders/shared_elements.rs:412`, fallback
+  `refbox/src/app/view_builders/shared_elements.rs:424`, rules
   `refbox/src/tournament_manager/mod.rs:1119`, `refbox/src/tournament_manager/mod.rs:1140`
 
 ### Main screen
@@ -1193,7 +1201,7 @@ values held on App Options; its choices go back there and are saved by that page
   keep counting. The display windows (OPEN NEW DISPLAY) read the same binary data, so they show the
   coming period length too. The chosen button is blue and does nothing when tapped; tapping the grey one switches
   · Always · — · `refbox/src/app/view_builders/configuration.rs:2392`, effect
-  `refbox/src/app/update_sender.rs:503`, display windows `refbox/src/main.rs:473`,
+  `refbox/src/app/update_sender.rs:504`, display windows `refbox/src/main.rs:473`,
   `refbox/src/sim_app/mod.rs:278`
 - **SCR-COUNTDOWN-03** · "AUDIBLE COUNTDOWN" `audible-countdown-for-last-10-seconds` with YES / NO · With
   YES, a beep plays at each second from 10 down to 1 in a break before play (same breaks as above),
@@ -1427,7 +1435,7 @@ their ID.
   list · Each arrow greyed when there is nothing further that way, so both stay greyed with four
   remotes or fewer. Note: with five or more remotes the down arrow can be pressed, but the app's
   scroll handler has no case for this page and treats the press as impossible, which would stop the
-  app (UNCONFIRMED by running it) · — · `refbox/src/app/view_builders/configuration.rs:1849`, handler
+  app (UNCONFIRMED: not run; whether the down arrow with five or more remotes actually stops the app) · — · `refbox/src/app/view_builders/configuration.rs:1849`, handler
   `refbox/src/app/mod.rs:5481`, no case `refbox/src/app/mod.rs:5531`
 - **SCR-REMOTES-03** · "ADD" `add` (orange), which reads "WAITING" `waiting` and cannot be pressed while
   waiting · Waits for the next press of a wireless remote's button and adds that remote to the list ·
@@ -1819,7 +1827,7 @@ on the Portal attention page (SCR-PORTALATTN); and, rarely, CANCEL or DONE on th
 when no settings are being edited (SCR-PORTALLOGIN-06, -07). It always opens scrolled to the top.
 Built by `refbox/src/app/view_builders/portal_detail.rs:32`; drawn at `refbox/src/app/mod.rs:9579`.
 Shows the short time banner (not locked: tapping it opens Time Edit) and the timeout ribbon
-(`refbox/src/app/mod.rs:9731`).
+(`refbox/src/app/mod.rs:9732`).
 
 - **SCR-PORTALDETAIL-01** · "CONNECTION STATUS" `portal-summary-title` · Page title, above the list ·
   Always · — · `refbox/src/app/view_builders/portal_detail.rs:46`
@@ -1918,7 +1926,7 @@ How you reach it: tapping a red "Score send error" row (SCR-PORTALDETAIL-05) or 
 sent" row (SCR-PORTALDETAIL-07) on the Portal detail page. It opens with the discard not yet armed.
 Built by `refbox/src/app/view_builders/portal_attention_action.rs:33`; drawn at
 `refbox/src/app/mod.rs:9586`; opened `refbox/src/app/mod.rs:6159`. Shows the short time banner (not
-locked) and the timeout ribbon (`refbox/src/app/mod.rs:9731`). Tapping the status tile in the banner,
+locked) and the timeout ribbon (`refbox/src/app/mod.rs:9732`). Tapping the status tile in the banner,
 when the tile is shown (SCR-BANNER-08), goes to the Portal detail page.
 
 - **SCR-PORTALATTN-01** · "Game { game number } submission error" `portal-page-title-attention` ·
@@ -2972,7 +2980,7 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   (BEH-GAME-FLOW-13), it lands on the next game instead · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02,
   SCR-SCOREEDIT-05, SCR-ADDSCORE-04 · `refbox/src/app/mod.rs:7826`, `refbox/src/app/mod.rs:7857`,
   ordinary tick leaves the page `refbox/src/app/mod.rs:1931`, game end with no window
-  `refbox/src/tournament_manager/mod.rs:2741`, saves `refbox/src/app/mod.rs:5978`,
+  `refbox/src/tournament_manager/mod.rs:2742`, saves `refbox/src/app/mod.rs:5978`,
   `refbox/src/app/mod.rs:5430`, result kept `refbox/src/tournament_manager/mod.rs:2268`
 
 - **BEH-SCORE-09** · A score change during the pre-overtime break, overtime half time or the
@@ -2984,7 +2992,7 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   the window as soon as it starts, so the game ends when it closes; a sudden death with a maximum is
   played until a goal, a score edit or its maximum opens the window (BEH-OVERTIME-06, -07, -09) · 6v6 /
   3v3 / Rugby · SCR-MAIN-10, SCR-MAIN-11 · decided `refbox/src/tournament_manager/mod.rs:3493`,
-  `refbox/src/tournament_manager/mod.rs:2741`, breaks end by the clock
+  `refbox/src/tournament_manager/mod.rs:2742`, breaks end by the clock
   `refbox/src/tournament_manager/mod.rs:2561`, `refbox/src/tournament_manager/mod.rs:2576`,
   `refbox/src/tournament_manager/mod.rs:2591`, START NOW `refbox/src/tournament_manager/mod.rs:3248`,
   no maximum `refbox/src/tournament_manager/mod.rs:2404`, with a maximum
@@ -4107,7 +4115,7 @@ below give the rules behind them. Every rule here was read from the code; none w
   translation files against the bundled typefaces, so the app's own translated text is covered; text
   that comes from elsewhere, such as team names from a site, is not checked and can show blank
   characters (code reading only, not run) · all · — · fallback `refbox/i18n.toml:1`, release check
-  `refbox/build.rs:67`, tests `refbox/src/translation_consistency.rs:1`, one typeface
+  `refbox/build.rs:68`, tests `refbox/src/translation_consistency.rs:1`, one typeface
   `refbox/src/main.rs:91`, typeface check `refbox/build.rs:91`
 
 - **BEH-LANGUAGE-05** · What is never translated. Fixed English whatever the language: everything on

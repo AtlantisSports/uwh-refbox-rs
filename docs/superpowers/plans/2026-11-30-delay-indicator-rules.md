@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust 2024, iced 0.13, `time` 0.3 (already a refbox dependency).
 
-**Spec:** `/home/estraily/.claude/projects/-home-estraily-projects-uwh-refbox-rs/coordination/engine-design-2026-11-30-delay.md` (PO approved 2026-11-30). Rules 1-9 below refer to it.
+**Spec:** `docs/superpowers/specs/2026-11-30-delay-indicator-design.md` (PO approved 2026-11-30). Rules 1-9 below refer to it.
 
 ## Global Constraints
 

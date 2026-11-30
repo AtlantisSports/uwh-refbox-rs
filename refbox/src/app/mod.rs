@@ -7632,21 +7632,11 @@ impl RefBoxApp {
                 task
             }
             Message::GotRemoteId(id) => {
-                let settings = if remote_id_is_wanted(&self.app_state) {
-                    self.edited_settings.as_mut()
-                } else {
-                    None
-                };
-                let Some(settings) = settings else {
-                    warn!("Ignoring remote {id:?}: no ADD is waiting for it");
-                    return Task::none();
-                };
-                settings.sound.remotes.push(RemoteInfo { id, sound: None });
-                if let AppState::EditGameConfig(ConfigPage::Remotes(_, ref mut listening)) =
-                    self.app_state
-                {
-                    *listening = false;
-                }
+                let remotes = self
+                    .edited_settings
+                    .as_mut()
+                    .map(|settings| &mut settings.sound.remotes);
+                take_remote_id(&mut self.app_state, remotes, id);
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
@@ -12419,36 +12409,100 @@ mod zero_gap_gate_tests {
     }
 }
 
-/// Whether a remote ID heard over the radio should be added as a new remote: only
-/// while Manage Remotes is open and showing WAITING after ADD.
+/// Add a remote ID heard over the radio as a new remote, but only while Manage
+/// Remotes is open and showing WAITING after ADD, and clear WAITING once answered.
+/// Returns whether the remote was added.
 ///
 /// An ADD wait outlives the page (CANCEL, APPLY or any other route off it) and is
 /// resolved by the next press of ANY remote, the in-game buzzer included, so its
 /// answer can arrive on any screen, or twice when two waits were left running.
-fn remote_id_is_wanted(state: &AppState) -> bool {
-    matches!(
-        state,
-        AppState::EditGameConfig(ConfigPage::Remotes(_, true))
-    )
+fn take_remote_id(
+    state: &mut AppState,
+    remotes: Option<&mut Vec<RemoteInfo>>,
+    id: RemoteId,
+) -> bool {
+    match state {
+        AppState::EditGameConfig(ConfigPage::Remotes(_, listening)) if *listening => {
+            *listening = false;
+            match remotes {
+                Some(remotes) => {
+                    remotes.push(RemoteInfo { id, sound: None });
+                    true
+                }
+                None => {
+                    warn!("Ignoring remote {id:?}: no settings are being edited");
+                    false
+                }
+            }
+        }
+        _ => {
+            warn!("Ignoring remote {id:?}: no ADD is waiting for it");
+            false
+        }
+    }
 }
 
 #[cfg(test)]
 mod remote_id_tests {
     use super::*;
 
-    fn remotes(selected: usize, listening: bool) -> AppState {
+    fn remotes_page(selected: usize, listening: bool) -> AppState {
         AppState::EditGameConfig(ConfigPage::Remotes(selected, listening))
     }
 
-    #[test]
-    fn wanted_only_while_waiting_on_the_remotes_page() {
-        assert!(remote_id_is_wanted(&remotes(0, true)));
-        assert!(remote_id_is_wanted(&remotes(3, true)));
-        assert!(!remote_id_is_wanted(&remotes(0, false)));
+    fn id() -> RemoteId {
+        RemoteId::from(0x1234)
     }
 
     #[test]
-    fn never_wanted_on_any_other_screen() {
+    fn added_once_and_waiting_cleared_while_add_is_waiting() {
+        let mut list = Vec::new();
+        let mut state = remotes_page(3, true);
+        assert!(take_remote_id(&mut state, Some(&mut list), id()));
+        assert_eq!(
+            list,
+            vec![RemoteInfo {
+                id: id(),
+                sound: None
+            }]
+        );
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(3, false))
+            ),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn a_second_copy_of_one_press_is_not_added() {
+        // Two ADD waits left running (leave mid-WAITING, come back, ADD again) both
+        // resolve on one press, so the same ID arrives twice.
+        let mut list = Vec::new();
+        let mut state = remotes_page(0, true);
+        assert!(take_remote_id(&mut state, Some(&mut list), id()));
+        assert!(!take_remote_id(&mut state, Some(&mut list), id()));
+        assert_eq!(list.len(), 1);
+    }
+
+    #[test]
+    fn ignored_on_the_remotes_page_when_add_is_not_waiting() {
+        let mut list = Vec::new();
+        let mut state = remotes_page(0, false);
+        assert!(!take_remote_id(&mut state, Some(&mut list), id()));
+        assert!(list.is_empty());
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(0, false))
+            ),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn ignored_on_every_other_screen() {
         for state in [
             AppState::MainPage,
             AppState::EditGameConfig(ConfigPage::Main),
@@ -12456,17 +12510,29 @@ mod remote_id_tests {
             AppState::EditGameConfig(ConfigPage::Buzzer),
             AppState::ConfirmationPage(ConfirmationKind::UwhPortalKeyUnusable),
         ] {
-            assert!(!remote_id_is_wanted(&state), "wanted on {state:?}");
+            let before = format!("{state:?}");
+            let mut state = state;
+            let mut list = Vec::new();
+            assert!(
+                !take_remote_id(&mut state, Some(&mut list), id()),
+                "{before}"
+            );
+            assert!(list.is_empty(), "added on {before}");
+            assert_eq!(format!("{state:?}"), before);
         }
     }
 
     #[test]
-    fn a_second_copy_after_adding_is_not_wanted() {
-        // Two ADD waits left running (leave mid-WAITING, come back, ADD again) both
-        // resolve on one press. The first copy is added and clears WAITING, which is
-        // the state the second copy finds.
-        assert!(remote_id_is_wanted(&remotes(0, true)));
-        assert!(!remote_id_is_wanted(&remotes(0, false)));
+    fn no_panic_and_waiting_cleared_without_staged_settings() {
+        let mut state = remotes_page(0, true);
+        assert!(!take_remote_id(&mut state, None, id()));
+        assert!(
+            matches!(
+                state,
+                AppState::EditGameConfig(ConfigPage::Remotes(0, false))
+            ),
+            "{state:?}"
+        );
     }
 }
 

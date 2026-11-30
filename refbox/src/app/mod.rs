@@ -7094,26 +7094,32 @@ impl RefBoxApp {
                             KeypadPage::PortalLogin(_, ref mut requested),
                             code,
                         ) => {
-                            // Reachable two ways: the legacy edit-config flow
-                            // (edited_settings is Some, with the just-picked
-                            // event held there) and the portal-detail GO TO
-                            // LOGIN flow (edited_settings is None, the
-                            // previously-linked event lives on the running
-                            // app). Update the form state if it exists; read
-                            // the event id from edited settings first and
-                            // fall back to the running app — mirrors the
-                            // RecvPortalToken path below.
-                            *requested = true;
-                            if let Some(ref mut settings) = self.edited_settings {
-                                settings.uwhportal_token_valid = None;
+                            // Normally reached from Game Options, with the
+                            // just-picked event held in edited_settings. With
+                            // edited_settings None it could only be reached if
+                            // the app has a linked event, which is then used;
+                            // a login answer no longer changes the screen once
+                            // Settings is closed, so that route is not reached
+                            // in normal use. With no event at all, nothing is
+                            // sent (and nothing panics), and the page is left
+                            // as CANCEL leaves it.
+                            match login_event(
+                                self.edited_settings
+                                    .as_ref()
+                                    .and_then(|s| s.current_event_id.as_ref()),
+                                self.current_event_id.as_ref(),
+                            ) {
+                                Some(event_id) => {
+                                    *requested = true;
+                                    if let Some(ref mut settings) = self.edited_settings {
+                                        settings.uwhportal_token_valid = None;
+                                    }
+                                    task = self.request_uwhportal_token(&event_id, code);
+                                }
+                                None => {
+                                    warn!("Login code not sent: no event is selected or linked")
+                                }
                             }
-                            let event_id = self
-                                .edited_settings
-                                .as_ref()
-                                .and_then(|s| s.current_event_id.clone())
-                                .or_else(|| self.current_event_id.clone())
-                                .expect("PortalLogin keypad reachable only with a linked event");
-                            task = self.request_uwhportal_token(&event_id, code);
                         }
                         AppState::CountdownEditor {
                             show_countdown,
@@ -8486,7 +8492,10 @@ impl RefBoxApp {
                     return Task::none();
                 }
                 let mut task = Task::none();
-                self.app_state = match token_response {
+                // The screen this answer asks for. It is shown only if Settings is still
+                // open (see `login_answer_landing` below); the work done to reach it (a good
+                // key filed, saved and handed to the uploader) happens either way.
+                let landing = match token_response {
                     PortalTokenResponse::Success(token) => {
                         // The site's reply is not trusted text. A custom site is
                         // somebody else's server, and a key carrying a character a
@@ -8584,7 +8593,8 @@ impl RefBoxApp {
                             }
 
                             // A successful re-login lands on the edit-config
-                            // Game page (the portal parameters page).
+                            // Game page (the portal parameters page), if
+                            // Settings is still open when it arrives.
                             AppState::EditGameConfig(ConfigPage::Game)
                         }
                     }
@@ -8594,6 +8604,12 @@ impl RefBoxApp {
                         AppState::ConfirmationPage(ConfirmationKind::UwhPortalLinkFailed(r))
                     }
                 };
+                match login_answer_landing(landing, self.edited_settings.is_some()) {
+                    Some(screen) => self.app_state = screen,
+                    None => info!(
+                        "Settings was closed before the login answer arrived; the screen is left as it is"
+                    ),
+                }
                 trace!("AppState changed to {:?}", self.app_state);
                 task
             }
@@ -12452,6 +12468,22 @@ fn take_remote_id(
     }
 }
 
+/// Where a Portal login answer lands. The answer comes back up to ten seconds after DONE, and
+/// the operator may have left Settings by then. Its screen (Game Options, the failure page or
+/// the unusable-key page) is shown only while Settings is still open. Otherwise nothing on
+/// screen changes: Game Options with no settings behind it would crash the app, and a failure
+/// page would cover whatever the operator is now on, the game screen included. The answer's
+/// own work (a good key filed, saved and handed to the uploader) is done either way.
+fn login_answer_landing(answer_screen: AppState, settings_open: bool) -> Option<AppState> {
+    settings_open.then_some(answer_screen)
+}
+
+/// The event a login code from the keypad is sent for: the one held in Settings, else the one
+/// the app is linked to. None when there is neither, and then nothing is sent.
+fn login_event(held: Option<&EventId>, linked: Option<&EventId>) -> Option<EventId> {
+    held.or(linked).cloned()
+}
+
 #[cfg(test)]
 mod remote_id_tests {
     use super::*;
@@ -12605,6 +12637,64 @@ mod remote_id_tests {
             id()
         ));
         assert!(list.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod portal_login_late_tests {
+    use super::*;
+
+    fn ev(id: &str) -> EventId {
+        EventId::from_full(format!("events/{id}")).unwrap()
+    }
+
+    /// Every screen a login answer can ask for: success, the two failure pages, and the
+    /// unusable-key page.
+    fn answer_screens() -> Vec<AppState> {
+        vec![
+            AppState::EditGameConfig(ConfigPage::Game),
+            AppState::ConfirmationPage(ConfirmationKind::UwhPortalLinkFailed(
+                PortalTokenResponse::InvalidCode,
+            )),
+            AppState::ConfirmationPage(ConfirmationKind::UwhPortalLinkFailed(
+                PortalTokenResponse::NoPendingLink,
+            )),
+            AppState::ConfirmationPage(ConfirmationKind::UwhPortalKeyUnusable),
+        ]
+    }
+
+    #[test]
+    fn an_answer_with_settings_open_shows_its_screen() {
+        for s in answer_screens() {
+            let shown = login_answer_landing(s.clone(), true);
+            assert_eq!(
+                format!("{shown:?}"),
+                format!("{:?}", Some(s)),
+                "with Settings open the answer's own screen is shown"
+            );
+        }
+    }
+
+    #[test]
+    fn an_answer_after_settings_closed_changes_nothing() {
+        for s in answer_screens() {
+            let shown = login_answer_landing(s.clone(), false);
+            assert!(
+                shown.is_none(),
+                "with Settings closed the screen must be left alone, got {shown:?} for {s:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn login_event_prefers_the_held_event() {
+        assert!(login_event(Some(&ev("aaa")), Some(&ev("bbb"))) == Some(ev("aaa")));
+        assert!(login_event(None, Some(&ev("bbb"))) == Some(ev("bbb")));
+    }
+
+    #[test]
+    fn login_event_with_no_event_sends_nothing() {
+        assert!(login_event(None, None).is_none());
     }
 }
 

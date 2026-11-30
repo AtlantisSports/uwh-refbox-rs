@@ -732,12 +732,16 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
 - **SCR-CONFIRM-05** · "Invalid code entered. / Please try again." `uwhportal-token-invalid-code`, or
   "The connection is not expecting communication. / Please try again."
   `uwhportal-token-no-pending-link` · Button: OK · Raised when linking to the game site fails with that
-  reply · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:33`, raised
-  `refbox/src/app/mod.rs:8558`, OK `refbox/src/app/mod.rs:7764`
+  reply, only if Settings is still open when the reply arrives (otherwise nothing is shown and a log line
+  records it) · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:33`,
+  raised `refbox/src/app/mod.rs:8604`, Settings check `refbox/src/app/mod.rs:8607`, OK
+  `refbox/src/app/mod.rs:7802`
 - **SCR-CONFIRM-06** · "The site sent an access key this refbox cannot use. / Ask the site for the key
   again." `uwhportal-token-unusable-key` · Button: OK · Raised when the site's access key cannot be
-  used · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:40`, raised
-  `refbox/src/app/mod.rs:8483`
+  used, only if Settings is still open when the reply arrives (otherwise nothing is shown and a log line
+  records it) · OK: Portal login page (SCR-PORTALLOGIN) · `refbox/src/app/view_builders/confirmation.rs:40`,
+  raised `refbox/src/app/mod.rs:8528`, Settings check `refbox/src/app/mod.rs:8607`, OK
+  `refbox/src/app/mod.rs:7802`
 - **SCR-CONFIRM-07** · "Switching to manual will clear the loaded schedule and reset the time before the
   next game. A game is in progress." `apply-switch-to-manual` · Buttons: GO BACK TO EDITOR, DISCARD
   CHANGES, KEEP CURRENT GAME AND APPLY CHANGE, END CURRENT GAME AND APPLY CHANGE · Raised by the Game Options
@@ -1735,10 +1739,12 @@ How you reach it: ACCESS TOKEN on the Game Options page (SCR-GAMEOPTS-16), which
 the game source is the Portal or a custom site (MANUAL never reaches this page) and is pressable only
 when an event is held. Opening it from there is refused while a game is in progress (anything but
 between games), with SCR-CONFIRM-11 instead. It is also reopened by OK on SCR-CONFIRM-05 and
-SCR-CONFIRM-06 after a failed login; that route does not repeat the game-in-progress check. Built by
+SCR-CONFIRM-06 after a failed login; that route does not repeat the game-in-progress check. Those two
+pages appear only while Settings is still open (a login answer that arrives after Settings was left
+changes nothing on screen), so this route always returns to the open settings. Built by
 `refbox/src/app/view_builders/keypad_pages/portal_login.rs:8` inside the keypad page
 (`refbox/src/app/view_builders/keypad_pages/mod.rs:165`); opened at `refbox/src/app/mod.rs:5832`, game
-check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7764`. It uses the Keypad panel
+check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7802`. It uses the Keypad panel
 (SCR-KEYPAD) on the left, and shows the time banner and the timeout ribbon like every keypad page.
 
 - **SCR-PORTALLOGIN-01** · "CODE" `portal-login-code` with the code typed so far · The title row of
@@ -1772,10 +1778,10 @@ check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7764`. It us
   `uwh-common/src/uwhportal/mod.rs:214`, rebuilt `refbox/src/app/mod.rs:2838`
 - **SCR-PORTALLOGIN-06** · "CANCEL" `cancel` (red) · Leaves without sending the code · Always ·
   Game Options page (SCR-GAMEOPTS) when the settings being edited are still open, which is the
-  normal case; the Portal detail page (SCR-PORTALDETAIL) when they are not (only reachable through
-  SCR-CONFIRM-05 / -06 after the operator has left Settings) ·
-  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:32`, landing
-  `refbox/src/app/mod.rs:7129`
+  only case in normal use; the Portal detail page (SCR-PORTALDETAIL) when they are not (no route
+  reaches the login page without settings any more: SCR-CONFIRM-05 / -06 now appear only inside
+  Settings) · `refbox/src/app/view_builders/keypad_pages/portal_login.rs:32`, landing
+  `refbox/src/app/mod.rs:7175`
 - **SCR-PORTALLOGIN-07** · "DONE" `done` (green), or "Loading..." `loading` · Sends the code and the
   Refbox ID to the site for the held event (or, if no settings are being edited, the linked event).
   The ACCESS TOKEN box on Game Options is set to "Checking..." `access-token-checking` while the
@@ -1796,24 +1802,24 @@ check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7764`. It us
   afresh, or shows "Tap to Connect" with no check if there is none. Switching to another Settings
   page and back to Game Options does not re-check. (e) An
   answer from a site the refbox has since switched away from is thrown away silently and the screen
-  does not change. Note: on (a) the app always opens the Game Options page, which needs settings
-  being edited; if there are none when the answer arrives, the page's builder stops the app. Two
-  routes lead there: the operator leaves Settings during the up-to-10-second wait; or, once on the
-  no-settings route (OK on SCR-CONFIRM-05 / -06 after leaving Settings, then DONE, which lands on the
-  Portal detail page), any later successful login (code reading only, not run). Note: on that same
-  no-settings route, DONE stops the app at once if no event has been linked yet (an event held only
-  in the discarded settings is not used), for example on a first-ever login where the wrong code was
-  typed and the operator left Settings before the failure came back (code reading only, not run) ·
+  does not change. (f) If the operator has left Settings before the answer arrives (during the
+  up-to-10-second wait), nothing on screen changes, whatever the answer, and one log line says so:
+  the game screen or wherever the operator is stays as it is. An accepted key is still saved against
+  that site and event, results are still retried, and the schedule is still fetched again, exactly
+  as in (a); reopening Settings then shows the saved key's state. Note: DONE with no event to send
+  for (none held in the settings and none linked) sends nothing, logs one line, and leaves as CANCEL
+  does; no normal route reaches that case ·
   `refbox/src/app/view_builders/keypad_pages/portal_login.rs:36`, sent
-  `refbox/src/app/mod.rs:7066`, event `refbox/src/app/mod.rs:7070`, no-event stop
-  `refbox/src/app/mod.rs:7075`, Checking `refbox/src/app/mod.rs:7068`, request
+  `refbox/src/app/mod.rs:7113`, event `refbox/src/app/mod.rs:7106`, no event
+  `refbox/src/app/mod.rs:7120`, Checking `refbox/src/app/mod.rs:7115`, request
   `refbox/src/app/mod.rs:2538`, every error silent `refbox/src/app/mod.rs:2560`,
   `uwh-common/src/uwhportal/mod.rs:249`, timeout
-  `refbox/src/app/mod.rs:92`, answer `refbox/src/app/mod.rs:8422`, stale answer
-  `refbox/src/app/mod.rs:8423`, unusable key `refbox/src/app/mod.rs:8483`, saved
-  `refbox/src/app/mod.rs:8515`, retried `refbox/src/app/mod.rs:8536`, schedule
-  `refbox/src/app/mod.rs:8547`, Game Options `refbox/src/app/mod.rs:8552`, wrong code
-  `refbox/src/app/mod.rs:8558`, re-check on entering Settings
+  `refbox/src/app/mod.rs:92`, answer `refbox/src/app/mod.rs:8464`, stale answer
+  `refbox/src/app/mod.rs:8465`, unusable key `refbox/src/app/mod.rs:8528`, saved
+  `refbox/src/app/mod.rs:8537`, retried `refbox/src/app/mod.rs:8581`, schedule
+  `refbox/src/app/mod.rs:8592`, Game Options `refbox/src/app/mod.rs:8598`, wrong code
+  `refbox/src/app/mod.rs:8604`, screen left alone after Settings `refbox/src/app/mod.rs:8607`,
+  re-check on entering Settings
   `refbox/src/app/mod.rs:4493`, `refbox/src/app/mod.rs:4510`, tab switch `refbox/src/app/mod.rs:6300`,
   retry rules `refbox/src/portal_manager/mod.rs:1201`, `refbox/src/portal_manager/health.rs:32`, builder
   `refbox/src/app/mod.rs:9521`

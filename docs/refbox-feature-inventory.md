@@ -1743,8 +1743,8 @@ SCR-CONFIRM-06 after a failed login; that route does not repeat the game-in-prog
 pages appear only while Settings is still open (a login answer that arrives after Settings was left
 changes nothing on screen), so this route always returns to the open settings. Built by
 `refbox/src/app/view_builders/keypad_pages/portal_login.rs:8` inside the keypad page
-(`refbox/src/app/view_builders/keypad_pages/mod.rs:165`); opened at `refbox/src/app/mod.rs:5832`, game
-check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7802`. It uses the Keypad panel
+(`refbox/src/app/view_builders/keypad_pages/mod.rs:165`); opened at `refbox/src/app/mod.rs:5872`, game
+check `refbox/src/app/mod.rs:5880`, reopened `refbox/src/app/mod.rs:7802`. It uses the Keypad panel
 (SCR-KEYPAD) on the left, and shows the time banner and the timeout ribbon like every keypad page.
 
 - **SCR-PORTALLOGIN-01** · "CODE" `portal-login-code` with the code typed so far · The title row of
@@ -1820,9 +1820,8 @@ check `refbox/src/app/mod.rs:5840`, reopened `refbox/src/app/mod.rs:7802`. It us
   `refbox/src/app/mod.rs:8592`, Game Options `refbox/src/app/mod.rs:8598`, wrong code
   `refbox/src/app/mod.rs:8604`, screen left alone after Settings `refbox/src/app/mod.rs:8607`,
   re-check on entering Settings
-  `refbox/src/app/mod.rs:4493`, `refbox/src/app/mod.rs:4510`, tab switch `refbox/src/app/mod.rs:6300`,
-  retry rules `refbox/src/portal_manager/mod.rs:1201`, `refbox/src/portal_manager/health.rs:32`, builder
-  `refbox/src/app/mod.rs:9521`
+  `refbox/src/app/mod.rs:4539`, `refbox/src/app/mod.rs:4549`, tab switch `refbox/src/app/mod.rs:6340`,
+  retry rules `refbox/src/portal_manager/mod.rs:1201`, `refbox/src/portal_manager/health.rs:32`
 
 ### Portal detail page
 

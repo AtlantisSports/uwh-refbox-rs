@@ -1025,6 +1025,7 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
   (red) or "Tight — team timeouts could push games past their slot" `game-block-tight` (yellow) ·
   Explains the game block colour · Game block editor only, when the value is red or yellow · — ·
   `refbox/src/app/view_builders/configuration.rs:2165`
+- **SCR-LENGTHEDIT-05** · Removed 2026-12-01 (was the blue "?" that opened the Length help page).
 - **SCR-LENGTHEDIT-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the value ·
   Always pressable. Reads CANCEL once the value differs in whole seconds from when the page opened, or
   (half-length editor) the 2 HALVES / 1 PERIOD choice changed · Game Options (SCR-GAMEOPTS) ·
@@ -1035,6 +1036,13 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
   red (SCR-LENGTHEDIT-03) · Game Options (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/configuration.rs:2293`, rule `configuration.rs:1988`, handler
   `refbox/src/app/mod.rs:7008`
+
+### Length help page
+
+Removed 2026-12-01, with the "?" that opened it (SCR-LENGTHEDIT-05).
+
+- **SCR-LENGTHHELP-01** · Removed 2026-12-01 (was the length's title and a one-sentence explanation).
+- **SCR-LENGTHHELP-02** · Removed 2026-12-01 (was BACK, returning to the length editor).
 
 ### Select list page (event, court or game)
 

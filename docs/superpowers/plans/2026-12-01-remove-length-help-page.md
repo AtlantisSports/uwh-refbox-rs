@@ -73,4 +73,9 @@
 
 ## Deviations
 
-(none yet)
+- Step 3 said to delete the inventory entries; the inventory's own rule is that a removed item keeps its ID
+  with a "removed" note, so SCR-LENGTHEDIT-05 and SCR-LENGTHHELP-01/-02 were restored as removed notes
+  (code-review finding, 2026-12-01).
+- ADR 007 is marked `deprecated` (a status the ADR README allows) rather than given a new "Superseded"
+  field, and the README index row matches (code-review finding).
+- `.align_y(Vertical::Top)` dropped from the editor row: it only pinned the removed "?" (code-review finding).

@@ -2245,8 +2245,7 @@ pub(in super::super) fn build_game_parameter_editor<'a>(
         make_time_editor(title, length, false, value_color, true),
         horizontal_space(),
     ]
-    .spacing(SPACING)
-    .align_y(Vertical::Top);
+    .spacing(SPACING);
 
     col = col.push(editor_row);
 

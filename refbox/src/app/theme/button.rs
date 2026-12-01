@@ -105,6 +105,13 @@ pub fn light_gray_button(theme: &Theme, status: Status) -> Style {
     outline_in_high_contrast(style, white(), black(), status)
 }
 
+/// Like `light_gray_button`, but always renders in the disabled look even when
+/// the button can still be pressed. Marks a control whose action is refused
+/// while a game is in progress: it stays tappable so the tap can explain why.
+pub fn light_gray_button_dimmed(theme: &Theme, _status: Status) -> Style {
+    light_gray_button(theme, Status::Disabled)
+}
+
 pub fn light_gray_selected_button(theme: &Theme, status: Status) -> Style {
     let mut style = light_gray_button(theme, status);
     style.border.width = BORDER_WIDTH;
@@ -283,6 +290,13 @@ pub fn blue_button(theme: &Theme, status: Status) -> Style {
     outline_in_high_contrast(style, white(), black(), status)
 }
 
+/// Like `blue_button`, but always renders in the disabled look even when the
+/// button can still be pressed. Marks a control whose action is refused while a
+/// game is in progress: it stays tappable so the tap can explain why.
+pub fn blue_button_dimmed(theme: &Theme, _status: Status) -> Style {
+    blue_button(theme, Status::Disabled)
+}
+
 pub fn blue_selected_button(theme: &Theme, status: Status) -> Style {
     let mut style = blue_button(theme, status);
     style.border.width = BORDER_WIDTH;
@@ -305,6 +319,23 @@ mod high_contrast_tests {
     };
     use iced::widget::button::Status;
     use iced::{Background, Theme};
+
+    #[test]
+    fn dimmed_styles_draw_the_disabled_look_whatever_the_status() {
+        let _guard = crate::app::theme::DISPLAY_MODE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        for s in [Status::Active, Status::Hovered, Status::Pressed] {
+            assert_eq!(
+                light_gray_button_dimmed(&Theme::default(), s),
+                light_gray_button(&Theme::default(), Status::Disabled)
+            );
+            assert_eq!(
+                blue_button_dimmed(&Theme::default(), s),
+                blue_button(&Theme::default(), Status::Disabled)
+            );
+        }
+    }
 
     #[test]
     fn high_contrast_red_button_is_outlined() {

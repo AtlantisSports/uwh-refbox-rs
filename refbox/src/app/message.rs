@@ -1240,6 +1240,7 @@ pub enum ConfirmationKindTag {
     LinkLockedByGame,
     SourceSwitchClearsSelection,
     RestartGame,
+    RestartLockedByGame,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

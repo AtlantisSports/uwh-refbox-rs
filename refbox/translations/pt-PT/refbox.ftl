@@ -199,6 +199,7 @@ mode-switch-custom-site = Alterar o modo da aplicação exige reiniciar. O seu s
 source-locked-game = A origem dos jogos não pode ser alterada enquanto um jogo está em curso.
 source-switch-clears-selection = Mudar para { $source } irá limpar o evento, o campo e o jogo que selecionou.
 link-locked-game = Não é possível ligar à origem dos jogos enquanto um jogo está em curso.
+restart-locked-game = Não é possível fazer isto enquanto um jogo está em curso.
 results-waiting-switch = Ainda há resultados de jogos à espera de serem enviados. Se mudar agora, serão eliminados e perdidos.
 see-queued-results = VER RESULTADOS EM FILA
 switch-anyway = MUDAR MESMO ASSIM

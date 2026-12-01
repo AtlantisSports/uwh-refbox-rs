@@ -196,6 +196,7 @@ mode-switch-custom-site = Menukar mod aplikasi memerlukan mula semula. Laman ter
 source-locked-game = Sumber perlawanan tidak boleh diubah semasa perlawanan sedang berlangsung.
 source-switch-clears-selection = Bertukar ke { $source } akan memadam acara, gelanggang dan perlawanan yang anda pilih.
 link-locked-game = Tidak boleh menyambung ke sumber perlawanan semasa perlawanan sedang berlangsung.
+restart-locked-game = Ini tidak boleh dilakukan semasa perlawanan sedang berlangsung.
 results-waiting-switch = Masih ada keputusan perlawanan yang menunggu untuk dihantar. Jika anda menukar sekarang, ia akan dibuang dan hilang.
 see-queued-results = LIHAT KEPUTUSAN DALAM BARISAN
 switch-anyway = TUKAR JUGA

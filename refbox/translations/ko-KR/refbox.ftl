@@ -198,6 +198,7 @@ mode-switch-custom-site = 앱 모드를 변경하려면 재시작이 필요합�
 source-locked-game = 경기 진행 중에는 경기 출처를 변경할 수 없습니다.
 source-switch-clears-selection = { $source }(으)로 전환하면 선택한 대회, 코트, 경기가 지워집니다.
 link-locked-game = 경기 진행 중에는 경기 출처에 연결할 수 없습니다.
+restart-locked-game = 경기 진행 중에는 이 작업을 할 수 없습니다.
 results-waiting-switch = 아직 전송되지 않은 경기 결과가 있습니다. 지금 전환하면 결과가 삭제되어 사라집니다.
 see-queued-results = 대기 중인 결과 보기
 switch-anyway = 무시하고 전환

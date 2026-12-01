@@ -65,7 +65,7 @@ What constraints does this create for future work?
 | [004](004-xlsx-user-templates.md) | User-provided XLSX scoresheet templates | 2026-04-12 | accepted |
 | [005](005-v040-feature-audit.md) | v0.4.0 feature audit and scope decisions | 2026-04-17 | accepted |
 | [006](006-multi-remote-alarm-buttons.md) | Multi-remote alarm buttons | 2026-04-18 | proposed |
-| [007](007-help-text-layout.md) | Help text layout and overflow | 2026-04-18 | proposed |
+| [007](007-help-text-layout.md) | Help text layout and overflow | 2026-04-18 | deprecated |
 | [008](008-game-block.md) | Game Block | 2026-04-18 | proposed |
 | [009](009-settings-navigation-layout.md) | Settings navigation and layout | 2026-04-19 | proposed |
 | [010](010-display-modes.md) | Display modes: dark and high-contrast | 2026-04-19 | proposed |

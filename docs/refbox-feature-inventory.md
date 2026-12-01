@@ -1025,8 +1025,7 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
   (red) or "Tight — team timeouts could push games past their slot" `game-block-tight` (yellow) ·
   Explains the game block colour · Game block editor only, when the value is red or yellow · — ·
   `refbox/src/app/view_builders/configuration.rs:2165`
-- **SCR-LENGTHEDIT-05** · "?" (blue, a fixed symbol) · Opens a short explanation of this length ·
-  Always · Length help page (SCR-LENGTHHELP) · `refbox/src/app/view_builders/configuration.rs:2242`
+- **SCR-LENGTHEDIT-05** · Removed 2026-12-01 (was the blue "?" that opened the Length help page).
 - **SCR-LENGTHEDIT-06** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the value ·
   Always pressable. Reads CANCEL once the value differs in whole seconds from when the page opened, or
   (half-length editor) the 2 HALVES / 1 PERIOD choice changed · Game Options (SCR-GAMEOPTS) ·
@@ -1040,26 +1039,10 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
 
 ### Length help page
 
-How you reach it: "?" on the length editor (SCR-LENGTHEDIT-05). Built by
-`refbox/src/app/view_builders/configuration.rs:2424`; opened at `refbox/src/app/mod.rs:6934`.
+Removed 2026-12-01, with the "?" that opened it (SCR-LENGTHEDIT-05).
 
-- **SCR-LENGTHHELP-01** · Title (the editor's title, SCR-LENGTHEDIT-02) and an explanation, one of:
-  "The length of a half during regular play" `length-of-half-during-regular-play` (or "The length of
-  the game during regular play" `length-of-game-during-regular-play` with 1 PERIOD); "The length of
-  the Half Time period" `length-of-half-time-period`; "Time from the start of one game to the start of
-  the next" `game-block-help`; for MIN BREAK, "If a game runs longer than scheduled, this is the
-  minimum time between games that the system will allot. If the games fall behind, the system will
-  automatically try to catch up after subsequent games, always respecting this minimum time between
-  games." `min-time-btwn-games`; for PRE OT BREAK, "If overtime is enabled and needed, this is the
-  length of the break between Second Half and Overtime First Half" `pre-sd-brk`; "The length of a half
-  during overtime" `time-during-ot`; "The length of Overtime Half Time" `len-of-overtime-halftime`;
-  for PRE SD BREAK, "The length of the break between the preceeding play period and Sudden Death"
-  `pre-sd-len`. Note: "preceeding" is misspelt in the en-US text, and the PRE OT BREAK text sits
-  under a key named for sudden death; the text itself is correct · Explains the length · Always · — ·
-  `refbox/src/app/view_builders/configuration.rs:2440`
-- **SCR-LENGTHHELP-02** · "BACK" `back` (red) · Returns to the editor with the value as it was being
-  edited · Always · Length editor (SCR-LENGTHEDIT) · `refbox/src/app/view_builders/configuration.rs:2471`,
-  handler `refbox/src/app/mod.rs:6941`
+- **SCR-LENGTHHELP-01** · Removed 2026-12-01 (was the length's title and a one-sentence explanation).
+- **SCR-LENGTHHELP-02** · Removed 2026-12-01 (was BACK, returning to the length editor).
 
 ### Select list page (event, court or game)
 

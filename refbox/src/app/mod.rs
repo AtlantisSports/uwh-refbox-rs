@@ -374,7 +374,6 @@ enum AppState {
     // LengthParameter::Half (the 2 Halves / 1 Period selector). Carried here so
     // it commits on Done and is discarded on Cancel, like the edited Duration.
     ParameterEditor(LengthParameter, Duration, bool),
-    ParameterEditorHelp(LengthParameter, Duration, bool),
     /// The LAST 10 SECONDS COUNTDOWN page, reached from App Options. Holds the
     /// two switches it stages: they reach the App page's edit on APPLY and are
     /// dropped on CANCEL, like a length editor's Duration.
@@ -533,7 +532,6 @@ fn screen_kind(state: &AppState) -> ScreenKind {
             ConfigPage::CustomSite(_) => ConfigPageKind::CustomSite,
         }),
         AppState::ParameterEditor(param, ..) => ScreenKind::ParameterEditor(*param),
-        AppState::ParameterEditorHelp(param, ..) => ScreenKind::ParameterEditorHelp(*param),
         AppState::CountdownEditor { .. } => ScreenKind::CountdownEditor,
         AppState::SuddenDeathEditor(_) => ScreenKind::SuddenDeathEditor,
         AppState::ParameterList(param, _) => ScreenKind::ParameterList(*param),
@@ -6952,20 +6950,6 @@ impl RefBoxApp {
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
-            Message::ShowParameterHelp => {
-                if let AppState::ParameterEditor(param, dur, single_half) = self.app_state {
-                    self.app_state = AppState::ParameterEditorHelp(param, dur, single_half);
-                    trace!("AppState changed to {:?}", self.app_state);
-                }
-                Task::none()
-            }
-            Message::CloseParameterHelp => {
-                if let AppState::ParameterEditorHelp(param, dur, single_half) = self.app_state {
-                    self.app_state = AppState::ParameterEditor(param, dur, single_half);
-                    trace!("AppState changed to {:?}", self.app_state);
-                }
-                Task::none()
-            }
             Message::EditCountdown => {
                 // why this cannot panic: EditCountdown is sent only by a tile on
                 // App Options, which is drawn from `edited_settings`.
@@ -9574,9 +9558,6 @@ impl RefBoxApp {
                     .as_ref()
                     .map_or(&self.config.game, |s| &s.config),
             ),
-            AppState::ParameterEditorHelp(param, dur, single_half) => {
-                build_parameter_help_page(data, param, dur, single_half)
-            }
             AppState::SuddenDeathEditor(edit) => build_sudden_death_editor(
                 data,
                 edit,
@@ -15113,10 +15094,6 @@ mod screen_kind_tests {
         same_kind(
             AppState::ParameterEditor(LengthParameter::Half, Duration::from_secs(600), false),
             AppState::ParameterEditor(LengthParameter::Half, Duration::from_secs(900), true),
-        );
-        same_kind(
-            AppState::ParameterEditorHelp(LengthParameter::Half, Duration::from_secs(600), false),
-            AppState::ParameterEditorHelp(LengthParameter::Half, Duration::from_secs(900), true),
         );
         // ParameterList: the scroll index.
         same_kind(

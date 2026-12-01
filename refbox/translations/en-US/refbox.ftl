@@ -162,28 +162,16 @@ brightness = { $brightness ->
 waiting = WAITING
 add = ADD
 half-length = HALF LEN
-length-of-half-during-regular-play = The length of a half during regular play
 half-time-lenght = HALF TIME LEN
-length-of-half-time-period = The length of the Half Time period
 game-block = GAME BLOCK
 game-block-full = GAME BLOCK:
-game-block-help = Time from the start of one game to the start of the next
 game-block-too-short = Too short to fit the game plus the minimum break
 game-block-tight = Tight — team timeouts could push games past their slot
 min-break = MIN BREAK
-min-time-btwn-games = If a game runs longer than scheduled, this is the minimum time between
-            games that the system will allot. If the games fall behind, the system will
-            automatically try to catch up after subsequent games, always respecting
-            this minimum time between games.
 pre-ot-break-abreviated = PRE OT BREAK
-pre-sd-brk = If overtime is enabled and needed, this is the length of the break between
-            Second Half and Overtime First Half
 ot-half-len = OT HALF LEN
-time-during-ot = The length of a half during overtime
 ot-half-tm-len = OT HLF TM LEN
-len-of-overtime-halftime = The length of Overtime Half Time
 pre-sd-break = PRE SD BREAK
-pre-sd-len = The length of the break between the preceeding play period and Sudden Death
 language = LANGUAGE
 portal-login-code = CODE
 portal-login-instructions = Please go to the { $portal } Portal >> Event Management >> Referee Management, click on the + button to add a new Refbox, and enter this Refbox ID:
@@ -479,7 +467,6 @@ portal-advisory-at-game-end = Connection issue detected. Score will still be que
 two-halves = 2 HALVES
 one-period = 1 PERIOD
 game-len = GAME LEN
-length-of-game-during-regular-play = The length of the game during regular play
 
 # Self-update / Updates page
 check-version = Check Version

@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-18
 **Revised:** 2026-04-19 (see Context)
-**Status:** proposed
+**Status:** deprecated — on 2026-12-01 the help page was removed (PO: "it doesn't do much"); the three useful explanations now live in the user manual's Game Options items. See docs/superpowers/specs/2026-12-01-remove-length-help-page-design.md.
 
 ## Context
 

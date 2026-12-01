@@ -163,24 +163,16 @@ brightness = { $brightness ->
 waiting = EN ATTENTE
 add = AJOUTER
 half-length = DURÉE PÉRIODE
-length-of-half-during-regular-play = La durée d'une période pendant le match régulier
 half-time-lenght = DURÉE MI-TEMPS
-length-of-half-time-period = La durée de la mi-temps
 game-block = BLOC DE JEU
 game-block-full = BLOC DE JEU:
-game-block-help = Temps entre le début d'un match et le début du suivant
 game-block-too-short = Trop court pour contenir le match et la pause minimale
 game-block-tight = Serré — les temps morts pourraient faire déborder les matchs de leur créneau
 min-break = PAUSE MINIMUM
-min-time-btwn-games = Si un match dure plus longtemps que prévu, ceci est le temps minimum entre les matchs que le système allouera. Si les matchs prennent du retard, le système essaiera automatiquement de rattraper après les matchs suivants, en respectant toujours ce temps minimum entre les matchs.
 pre-ot-break-abreviated = P. PRÉ PROL.
-pre-sd-brk = Si les prolongations sont autorisées et nécessaires, ceci est la durée de la pause entre la deuxième mi-temps et la première mi-temps des prolongations
 ot-half-len = PÉRIODE PROLONGATION
-time-during-ot = La durée d'une période pendant les prolongations
 ot-half-tm-len = DURÉE DE LA PAUSE A LA PROLONGATION
-len-of-overtime-halftime = La durée de la mi-temps des prolongations
 pre-sd-break = PAUSE PRÉ M/S
-pre-sd-len = La durée de la pause entre la période de match précédente et la mort subite
 language = LANGUE
 ### Check
 portal-login-code = CODE
@@ -451,7 +443,6 @@ portal-advisory-at-game-end = Problème de connexion détecté. Le résultat ser
 two-halves = 2 PÉRIODES
 one-period = 1 PÉRIODE
 game-len = DURÉE DU MATCH
-length-of-game-during-regular-play = La durée du jeu pendant le match régulier
 
 # Self-update / Updates page
 check-version = Vérifier la version

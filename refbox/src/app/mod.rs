@@ -4054,6 +4054,18 @@ impl RefBoxApp {
             return self.apply_switch_to_manual_confirmation(selection);
         }
 
+        // Re-check at the moment of restart: the break clock can start a game
+        // while this confirmation is up, and the restart would lose it. Refused
+        // before anything is committed, so App Options still shows the staged edits.
+        if selection == ConfirmationOption::RestartAndApply
+            && restart_locked_by_game(self.tm.lock().current_period())
+        {
+            self.app_state =
+                AppState::ConfirmationPage(ConfirmationKind::RestartLockedByGame(ConfigPage::App));
+            trace!("AppState changed to {:?}", self.app_state);
+            return Task::none();
+        }
+
         // Any selection that is not an abandonment commits the Game slice.
         if !matches!(
             selection,
@@ -4227,15 +4239,6 @@ impl RefBoxApp {
                 // note naming a game that does not exist on the court beside it.
                 self.persist_link_session();
                 AppState::EditGameConfig(ConfigPage::Main)
-            }
-            // Re-check at the moment of restart: the break clock can start a game
-            // while this confirmation is up, and a restart would lose that game.
-            // Nothing is committed, so App Options still shows the staged edits.
-            ConfirmationOption::RestartAndApply
-                if restart_locked_by_game(self.tm.lock().current_period()) =>
-            {
-                trace!("Refusing RestartAndApply: a game is in progress");
-                AppState::ConfirmationPage(ConfirmationKind::RestartLockedByGame(ConfigPage::App))
             }
             ConfirmationOption::RestartAndApply => {
                 // Extract the proposed mode and source from the in-flight
@@ -6339,8 +6342,9 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::ChangeConfigPage(new_page) => {
-                // A font-family language change restarts the app, which would
-                // lose a game in progress, so the page is refused mid-game.
+                // Mid-game the whole Language page is refused (PO decision
+                // 2026-12-01): a font-family change restarts the app and would
+                // lose the game, and one rule for the whole page is simpler.
                 if new_page == ConfigPage::Language
                     && restart_locked_by_game(self.tm.lock().current_period())
                 {
@@ -7579,9 +7583,11 @@ impl RefBoxApp {
                 }
             }
             Message::CycleParameter(param) => {
-                // A mode change restarts the app, which would lose a game in
-                // progress. Only on App Options: Beep Test cycles its mode too,
-                // and that must behave as before.
+                // Mid-game the whole APP MODE button is refused (PO decision
+                // 2026-12-01): a Hockey<->Rugby change restarts the app and would
+                // lose the game, and one rule for the whole button is simpler than
+                // refusing only some modes. Beep Test cycles its mode too, and
+                // that must behave as before.
                 if param == CyclingParameter::Mode
                     && matches!(self.app_state, AppState::EditGameConfig(_))
                     && restart_locked_by_game(self.tm.lock().current_period())
@@ -7730,11 +7736,17 @@ impl RefBoxApp {
 
                 // The restart refusal works the same way: one OK button, which
                 // returns the operator to the page it was raised from. Nothing
-                // was changed, so there is nothing to undo.
+                // was changed, so there is nothing to undo. The Updates page can
+                // be reached at startup without opening settings, so with no
+                // staged settings there is no page to return to: go to MainPage.
                 if let AppState::ConfirmationPage(ConfirmationKind::RestartLockedByGame(page)) =
                     self.app_state
                 {
-                    self.app_state = AppState::EditGameConfig(page);
+                    self.app_state = if self.edited_settings.is_none() {
+                        AppState::MainPage
+                    } else {
+                        AppState::EditGameConfig(page)
+                    };
                     trace!("AppState changed to {:?}", self.app_state);
                     return Task::none();
                 }

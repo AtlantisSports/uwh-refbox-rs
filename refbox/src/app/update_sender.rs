@@ -968,6 +968,18 @@ enum AcceptFailureLog {
     Quiet,
 }
 
+/// An accept error that belongs to one caller (it hung up before it was let in)
+/// says nothing about refbox's health, so it neither pauses the listeners nor
+/// counts towards an [`AcceptBackoff`] run.
+fn is_per_connection_accept_error(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::ConnectionRefused
+    )
+}
+
 /// Decides how long the listener pauses after a failed accept, and when to log it.
 /// A persistent error (such as running out of file handles) would otherwise spin a
 /// core and roll the whole log.
@@ -976,6 +988,7 @@ struct AcceptBackoff {
     unlogged_failures: u32,
     pause: Duration,
     last_line: Option<Instant>,
+    last_failure: Option<Instant>,
 }
 
 impl AcceptBackoff {
@@ -985,11 +998,23 @@ impl AcceptBackoff {
             unlogged_failures: 0,
             pause: ACCEPT_RETRY_INITIAL,
             last_line: None,
+            last_failure: None,
         }
     }
 
     /// Record a failure at `now`; returns how long to pause and what to log.
     fn on_failure(&mut self, now: Instant) -> (Duration, AcceptFailureLog) {
+        // A persistent fault fails again within one pause (at most
+        // `ACCEPT_RETRY_MAX`), so failures this far apart are separate one-off
+        // incidents: start a new run rather than escalate an old one.
+        let gap_ends_run = self
+            .last_failure
+            .is_some_and(|prev| now.saturating_duration_since(prev) >= ACCEPT_FAILURE_LOG_INTERVAL);
+        if gap_ends_run {
+            *self = Self::new();
+        }
+        self.last_failure = Some(now);
+
         self.consecutive_failures = self.consecutive_failures.saturating_add(1);
 
         let pause = if self.consecutive_failures == 1 {
@@ -1111,12 +1136,17 @@ async fn listener_loop(tx: mpsc::Sender<ServerMessage>, binary_port: u16, json_p
                     .unwrap();
             }
             Err(e) => {
+                let log_in_full = |e: &io::Error| match send_type {
+                    SendType::Binary => error!("Failed to accept a binary connection: {e}"),
+                    SendType::Json => error!("Failed to accept a JSON connection: {e}"),
+                };
+                if is_per_connection_accept_error(&e) {
+                    log_in_full(&e);
+                    continue;
+                }
                 let (pause, log) = backoff.on_failure(Instant::now());
                 match log {
-                    AcceptFailureLog::First => match send_type {
-                        SendType::Binary => error!("Failed to accept a binary connection: {e}"),
-                        SendType::Json => error!("Failed to accept a JSON connection: {e}"),
-                    },
+                    AcceptFailureLog::First => log_in_full(&e),
                     AcceptFailureLog::StillFailing {
                         failed_since_last_line,
                     } => {
@@ -1987,5 +2017,57 @@ mod test {
             backoff.on_failure(t0 + Duration::from_secs(5)),
             (ACCEPT_RETRY_INITIAL, AcceptFailureLog::First)
         );
+    }
+
+    #[test]
+    fn a_failure_long_after_the_last_starts_a_new_run() {
+        let t0 = Instant::now();
+        let mut backoff = AcceptBackoff::new();
+        backoff.on_failure(t0);
+        backoff.on_failure(t0 + Duration::from_secs(1));
+        // Just under the interval since the last failure: still the same run.
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(60)),
+            (
+                Duration::from_millis(400),
+                AcceptFailureLog::StillFailing {
+                    failed_since_last_line: 2
+                }
+            )
+        );
+        // A full interval of quiet since the last failure: a new incident.
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(120)),
+            (ACCEPT_RETRY_INITIAL, AcceptFailureLog::First)
+        );
+        // Hours later, still a one-off: no escalated pause, logged in full.
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(4 * 3600)),
+            (ACCEPT_RETRY_INITIAL, AcceptFailureLog::First)
+        );
+        assert_eq!(backoff.on_success(), Some(1));
+    }
+
+    #[test]
+    fn only_caller_side_accept_errors_skip_the_backoff() {
+        use std::io::{Error, ErrorKind};
+        for kind in [
+            ErrorKind::ConnectionAborted,
+            ErrorKind::ConnectionReset,
+            ErrorKind::ConnectionRefused,
+        ] {
+            assert!(is_per_connection_accept_error(&Error::from(kind)));
+        }
+        for kind in [
+            ErrorKind::OutOfMemory,
+            ErrorKind::PermissionDenied,
+            ErrorKind::Other,
+        ] {
+            assert!(!is_per_connection_accept_error(&Error::from(kind)));
+        }
+        // EMFILE, the realistic persistent fault, must back off.
+        assert!(!is_per_connection_accept_error(&Error::from_raw_os_error(
+            24
+        )));
     }
 }

@@ -30,14 +30,14 @@ everything else that would explain the failure.
 
 ## Design
 - **Pause:** 100 ms after the first failure, doubling per consecutive failure, capped at 5 s.
-  Any successful accept resets it.
-  So does 60 s with no failure (added after code review): a persistent fault fails again within
-  one pause, so failures that far apart are separate one-off incidents.
+  Any successful accept resets it. So does 60 s with no failure (added after code review): a
+  persistent fault fails again within one pause, so failures that far apart are separate
+  one-off incidents. The pause is awaited in the error arm, so all four listeners
+  (binary/JSON x v4/v6) pause together — *my call*: the realistic cause is process-wide, and
+  one shared state is simpler than four.
 - **Caller-side errors** (added after code review): `ConnectionAborted`, `ConnectionReset`,
   `ConnectionRefused` belong to one caller that hung up before being let in. They are logged as
-  before but neither pause the listeners nor count towards a run. The pause is awaited in the error arm, so all four
-  listeners (binary/JSON x v4/v6) pause together — *my call*: the realistic cause is
-  process-wide, and one shared state is simpler than four.
+  before but neither pause the listeners nor count towards a run.
 - **Log:**
   - first failure of a run: `error!` with the listener type and the system's message (as today);
   - later failures in the run: silent, except at most one `error!` per 60 s saying it is still

@@ -88,7 +88,7 @@
 - [x] **Step 1:** create `let mut backoff = AcceptBackoff::new();` before the `loop`.
 - [x] **Step 2:** on `Ok`: if `backoff.on_success()` is `Some(n)` → `info!("Accepting connections again after {n} failed attempt(s)")`; then the existing log + send, unchanged.
 - [x] **Step 3:** on `Err(e)`: `let (pause, log) = backoff.on_failure(Instant::now());` — `First` → the existing per-type line unchanged (`Failed to accept a binary/JSON connection: {e}`); `StillFailing { failed_since_last_line: n }` → `error!("Still failing to accept connections: {n} failed attempt(s) since the last report; latest ({kind}): {e}")`; `Quiet` → nothing. Then `sleep(pause).await`.
-- [x] **Step 4:** `touch` the file; `just check` (sandbox off, coordinator GO) → green.
+- [x] **Step 4:** `touch` the file; `just check` → green.
 - [x] **Step 5:** commit Task 1+2 with the spec and this plan: `fix(refbox): pause and quiet the log when accepting a connection keeps failing`.
 
 ## Deviations
@@ -101,6 +101,11 @@
   - Errors that belong to one caller (`ConnectionAborted`, `ConnectionReset`, `ConnectionRefused`:
     it hung up before being let in) are logged as before but neither pause the listeners nor count
     towards a run. Test: `only_caller_side_accept_errors_skip_the_backoff`.
+- Scoped re-review of the fix commit (2026-12-01): both fixes confirmed correct. Declined: rate-
+  limiting caller-side errors (logged one per occurrence, exactly as on master; reaching one needs
+  a caller to hang up in the instant before accept, and each successful connect is already logged
+  once); reporting quiet failures dropped when a 60 s gap starts a new run (at most < 60 s of them).
+  Fixed: comment wording, the EMFILE test line gated to Unix, and two doc slips.
 - Task 2 was done by the lead, not a helper (two small edits).
 - Not covered by a unit test: that `listener_loop` actually sleeps on failure (no test seam;
   verified by reading the diff, optionally by a low-`ulimit -n` run).

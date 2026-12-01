@@ -1004,7 +1004,8 @@ impl AcceptBackoff {
 
     /// Record a failure at `now`; returns how long to pause and what to log.
     fn on_failure(&mut self, now: Instant) -> (Duration, AcceptFailureLog) {
-        // A persistent fault fails again within one pause (at most
+        // When the waiting caller stays queued (as when file handles run out), a
+        // persistent fault fails again within one pause (at most
         // `ACCEPT_RETRY_MAX`), so failures this far apart are separate one-off
         // incidents: start a new run rather than escalate an old one.
         let gap_ends_run = self
@@ -2065,7 +2066,8 @@ mod test {
         ] {
             assert!(!is_per_connection_accept_error(&Error::from(kind)));
         }
-        // EMFILE, the realistic persistent fault, must back off.
+        // EMFILE (24 on Unix only), the realistic persistent fault, must back off.
+        #[cfg(unix)]
         assert!(!is_per_connection_accept_error(&Error::from_raw_os_error(
             24
         )));

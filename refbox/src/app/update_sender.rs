@@ -953,6 +953,85 @@ async fn bind_port(label: &'static str, port: u16) -> BoundPort {
     }
 }
 
+const ACCEPT_RETRY_INITIAL: Duration = Duration::from_millis(100);
+const ACCEPT_RETRY_MAX: Duration = Duration::from_secs(5);
+const ACCEPT_FAILURE_LOG_INTERVAL: Duration = Duration::from_secs(60);
+
+#[derive(Debug, PartialEq, Eq)]
+enum AcceptFailureLog {
+    /// First failure of a run: log it in full.
+    First,
+    /// At least `ACCEPT_FAILURE_LOG_INTERVAL` since the last line. The count is the
+    /// failures since the last logged line, including this one.
+    StillFailing { failed_since_last_line: u32 },
+    /// Say nothing.
+    Quiet,
+}
+
+/// Decides how long the listener pauses after a failed accept, and when to log it.
+/// A persistent error (such as running out of file handles) would otherwise spin a
+/// core and roll the whole log.
+struct AcceptBackoff {
+    consecutive_failures: u32,
+    unlogged_failures: u32,
+    pause: Duration,
+    last_line: Option<Instant>,
+}
+
+impl AcceptBackoff {
+    fn new() -> Self {
+        Self {
+            consecutive_failures: 0,
+            unlogged_failures: 0,
+            pause: ACCEPT_RETRY_INITIAL,
+            last_line: None,
+        }
+    }
+
+    /// Record a failure at `now`; returns how long to pause and what to log.
+    fn on_failure(&mut self, now: Instant) -> (Duration, AcceptFailureLog) {
+        self.consecutive_failures = self.consecutive_failures.saturating_add(1);
+
+        let pause = if self.consecutive_failures == 1 {
+            ACCEPT_RETRY_INITIAL
+        } else {
+            (self.pause * 2).min(ACCEPT_RETRY_MAX)
+        };
+        self.pause = pause;
+
+        let log = match self.last_line {
+            None => {
+                self.unlogged_failures = 0;
+                self.last_line = Some(now);
+                AcceptFailureLog::First
+            }
+            Some(last) => {
+                self.unlogged_failures = self.unlogged_failures.saturating_add(1);
+                if now.saturating_duration_since(last) >= ACCEPT_FAILURE_LOG_INTERVAL {
+                    let failed_since_last_line = self.unlogged_failures;
+                    self.unlogged_failures = 0;
+                    self.last_line = Some(now);
+                    AcceptFailureLog::StillFailing {
+                        failed_since_last_line,
+                    }
+                } else {
+                    AcceptFailureLog::Quiet
+                }
+            }
+        };
+
+        (pause, log)
+    }
+
+    /// Record a success; `Some(total failures in the run)` if this ends a run, else
+    /// `None`. Resets the rule.
+    fn on_success(&mut self) -> Option<u32> {
+        let total = self.consecutive_failures;
+        *self = Self::new();
+        if total > 0 { Some(total) } else { None }
+    }
+}
+
 async fn listener_loop(tx: mpsc::Sender<ServerMessage>, binary_port: u16, json_port: u16) {
     info!("Starting Listeners for JSON (port {json_port}) and binary (port {binary_port})");
 
@@ -992,6 +1071,7 @@ async fn listener_loop(tx: mpsc::Sender<ServerMessage>, binary_port: u16, json_p
         info!("{started}");
     }
 
+    let mut backoff = AcceptBackoff::new();
     loop {
         type ListenResult = std::io::Result<(TcpStream, SocketAddr)>;
 
@@ -1010,8 +1090,18 @@ async fn listener_loop(tx: mpsc::Sender<ServerMessage>, binary_port: u16, json_p
         let binary_v4_future = create_future(binary_listener_v4.as_ref());
         let json_v4_future = create_future(json_listener_v4.as_ref());
 
-        let handle_connection = async |conn, send_type| match conn {
+        let (conn, send_type) = select! {
+            conn = binary_v4_future => (conn, SendType::Binary),
+            conn = json_v4_future => (conn, SendType::Json),
+            conn = binary_v6_future => (conn, SendType::Binary),
+            conn = json_v6_future => (conn, SendType::Json),
+        };
+
+        match conn {
             Ok((stream, addr)) => {
+                if let Some(failed) = backoff.on_success() {
+                    info!("Accepting connections again after {failed} failed attempt(s)");
+                }
                 match send_type {
                     SendType::Binary => info!("New Binary connection from {addr:?}"),
                     SendType::Json => info!("New JSON connection from {addr:?}"),
@@ -1020,19 +1110,30 @@ async fn listener_loop(tx: mpsc::Sender<ServerMessage>, binary_port: u16, json_p
                     .await
                     .unwrap();
             }
-            Err(e) => match send_type {
-                SendType::Binary => error!("Failed to accept a binary connection: {e}"),
-                SendType::Json => error!("Failed to accept a JSON connection: {e}"),
-            },
-        };
-
-        select! {
-            conn = binary_v4_future => handle_connection(conn, SendType::Binary),
-            conn = json_v4_future => handle_connection(conn, SendType::Json),
-            conn = binary_v6_future => handle_connection(conn, SendType::Binary),
-            conn = json_v6_future => handle_connection(conn, SendType::Json),
+            Err(e) => {
+                let (pause, log) = backoff.on_failure(Instant::now());
+                match log {
+                    AcceptFailureLog::First => match send_type {
+                        SendType::Binary => error!("Failed to accept a binary connection: {e}"),
+                        SendType::Json => error!("Failed to accept a JSON connection: {e}"),
+                    },
+                    AcceptFailureLog::StillFailing {
+                        failed_since_last_line,
+                    } => {
+                        let kind = match send_type {
+                            SendType::Binary => "binary",
+                            SendType::Json => "JSON",
+                        };
+                        error!(
+                            "Still failing to accept connections: {failed_since_last_line} \
+                             failed attempt(s) since the last report; latest ({kind}): {e}"
+                        );
+                    }
+                    AcceptFailureLog::Quiet => {}
+                }
+                sleep(pause).await;
+            }
         }
-        .await;
     }
 }
 
@@ -1793,6 +1894,98 @@ mod test {
             !report.errors[0].contains("probably"),
             "must not guess at a cause: {}",
             report.errors[0]
+        );
+    }
+
+    #[test]
+    fn pause_doubles_and_caps_at_five_seconds() {
+        let t0 = Instant::now();
+        let mut backoff = AcceptBackoff::new();
+        for ms in [100, 200, 400, 800, 1600, 3200, 5000] {
+            assert_eq!(backoff.on_failure(t0).0, Duration::from_millis(ms));
+        }
+        for _ in 0..100 {
+            assert_eq!(backoff.on_failure(t0).0, Duration::from_secs(5));
+        }
+    }
+
+    #[test]
+    fn first_failure_logs_then_quiet() {
+        let t0 = Instant::now();
+        let mut backoff = AcceptBackoff::new();
+        assert_eq!(backoff.on_failure(t0).1, AcceptFailureLog::First);
+        for s in 1..60 {
+            assert_eq!(
+                backoff.on_failure(t0 + Duration::from_secs(s)).1,
+                AcceptFailureLog::Quiet
+            );
+        }
+    }
+
+    #[test]
+    fn reminder_at_sixty_seconds_counts_quiet_failures() {
+        let t0 = Instant::now();
+        let mut backoff = AcceptBackoff::new();
+        assert_eq!(backoff.on_failure(t0).1, AcceptFailureLog::First);
+        for s in [10, 20, 30] {
+            assert_eq!(
+                backoff.on_failure(t0 + Duration::from_secs(s)).1,
+                AcceptFailureLog::Quiet
+            );
+        }
+        assert_eq!(
+            backoff
+                .on_failure(t0 + Duration::from_secs(60) - Duration::from_millis(1))
+                .1,
+            AcceptFailureLog::Quiet
+        );
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(60)).1,
+            AcceptFailureLog::StillFailing {
+                failed_since_last_line: 5
+            }
+        );
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(61)).1,
+            AcceptFailureLog::Quiet
+        );
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(120)).1,
+            AcceptFailureLog::StillFailing {
+                failed_since_last_line: 2
+            }
+        );
+    }
+
+    #[test]
+    fn success_without_failures_reports_nothing() {
+        let mut backoff = AcceptBackoff::new();
+        assert_eq!(backoff.on_success(), None);
+        assert_eq!(backoff.on_success(), None);
+    }
+
+    #[test]
+    fn success_ends_run_with_total() {
+        let t0 = Instant::now();
+        let mut backoff = AcceptBackoff::new();
+        for _ in 0..4 {
+            backoff.on_failure(t0);
+        }
+        assert_eq!(backoff.on_success(), Some(4));
+        assert_eq!(backoff.on_success(), None);
+    }
+
+    #[test]
+    fn new_run_after_recovery_starts_over() {
+        let t0 = Instant::now();
+        let mut backoff = AcceptBackoff::new();
+        for _ in 0..3 {
+            backoff.on_failure(t0);
+        }
+        backoff.on_success();
+        assert_eq!(
+            backoff.on_failure(t0 + Duration::from_secs(5)),
+            (ACCEPT_RETRY_INITIAL, AcceptFailureLog::First)
         );
     }
 }

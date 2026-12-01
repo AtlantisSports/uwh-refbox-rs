@@ -147,8 +147,6 @@ pub enum Message {
     /// `retry_all` refuses as well).
     PortalRetryAll,
     ShowWarnings,
-    ShowParameterHelp,
-    CloseParameterHelp,
     EditGameConfig,
     /// Navigate directly to a specific `ConfigPage` inside the Game Options
     /// editor, bypassing the default `ConfigPage::Main` landing. Used by
@@ -486,8 +484,6 @@ impl Message {
             | Self::RequestGameRestart
             | Self::PortalRetryAll
             | Self::ShowWarnings
-            | Self::ShowParameterHelp
-            | Self::CloseParameterHelp
             | Self::EditGameConfig
             | Self::EditGameConfigPage(_)
             | Self::ChangeConfigPage(_)
@@ -627,8 +623,6 @@ impl Message {
             | Self::RequestGameRestart
             | Self::PortalRetryAll
             | Self::ShowWarnings
-            | Self::ShowParameterHelp
-            | Self::CloseParameterHelp
             | Self::EditGameConfig
             | Self::EditGameConfigPage(_)
             | Self::ChangeConfigPage(_)
@@ -741,10 +735,8 @@ impl PartialEq for Message {
             | (Self::PortalRefreshFinished, Self::PortalRefreshFinished)
             | (Self::PortalRetryAll, Self::PortalRetryAll)
             | (Self::ShowWarnings, Self::ShowWarnings)
-            | (Self::ShowParameterHelp, Self::ShowParameterHelp)
             | (Self::EditCountdown, Self::EditCountdown)
             | (Self::EditSuddenDeath, Self::EditSuddenDeath)
-            | (Self::CloseParameterHelp, Self::CloseParameterHelp)
             | (Self::EditGameConfig, Self::EditGameConfig)
             | (Self::ConfigEditComplete, Self::ConfigEditComplete)
             | (Self::RequestRemoteId, Self::RequestRemoteId)
@@ -1004,8 +996,6 @@ impl PartialEq for Message {
             | (Self::PortalRefreshFinished, _)
             | (Self::PortalRetryAll, _)
             | (Self::ShowWarnings, _)
-            | (Self::ShowParameterHelp, _)
-            | (Self::CloseParameterHelp, _)
             | (Self::EditGameConfig, _)
             | (Self::EditGameConfigPage(_), _)
             | (Self::ChangeConfigPage(_), _)
@@ -1192,7 +1182,6 @@ pub enum ScreenKind {
     PowerPage,
     EditGameConfig(ConfigPageKind),
     ParameterEditor(LengthParameter),
-    ParameterEditorHelp(LengthParameter),
     CountdownEditor,
     SuddenDeathEditor,
     ParameterList(ListableParameter),

@@ -6762,6 +6762,17 @@ impl RefBoxApp {
                 }
                 match result {
                     Ok(()) => {
+                        // Re-check before the swap: the download can take minutes,
+                        // the break clock can start a game meanwhile, and the
+                        // restart that follows would lose it. Only the temp
+                        // download exists yet, so refusing here changes nothing.
+                        if restart_locked_by_game(self.tm.lock().current_period()) {
+                            self.app_state = AppState::ConfirmationPage(
+                                ConfirmationKind::RestartLockedByGame(ConfigPage::App),
+                            );
+                            trace!("AppState changed to {:?}", self.app_state);
+                            return Task::none();
+                        }
                         let temp = self.updater_temp_path();
                         let install = self.install_path.clone();
                         let trying = self.pending_update.as_ref().map(|r| r.version);

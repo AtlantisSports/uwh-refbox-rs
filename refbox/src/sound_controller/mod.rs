@@ -919,8 +919,8 @@ fn try_open_output(open: impl FnOnce() -> AudioContext) -> Option<AudioContext> 
 fn open_output_or_silent(open: impl FnOnce() -> AudioContext) -> AudioContext {
     try_open_output(open).unwrap_or_else(|| {
         warn!(
-            "refbox continues WITHOUT SOUND. Press REFRESH OUTPUT after connecting a sound \
-             device to retry."
+            "refbox continues WITHOUT SOUND. Connect a sound device, then press REFRESH OUTPUT \
+             (Windows and Mac) or restart refbox (Linux)."
         );
         AudioContext::new(AudioContextOptions {
             sample_rate: Some(SAMPLE_RATE),

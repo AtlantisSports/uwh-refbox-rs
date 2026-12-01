@@ -4228,6 +4228,15 @@ impl RefBoxApp {
                 self.persist_link_session();
                 AppState::EditGameConfig(ConfigPage::Main)
             }
+            // Re-check at the moment of restart: the break clock can start a game
+            // while this confirmation is up, and a restart would lose that game.
+            // Nothing is committed, so App Options still shows the staged edits.
+            ConfirmationOption::RestartAndApply
+                if restart_locked_by_game(self.tm.lock().current_period()) =>
+            {
+                trace!("Refusing RestartAndApply: a game is in progress");
+                AppState::ConfirmationPage(ConfirmationKind::RestartLockedByGame(ConfigPage::App))
+            }
             ConfirmationOption::RestartAndApply => {
                 // Extract the proposed mode and source from the in-flight
                 // PortalTenantSwitch state. This arm is only reachable when the
@@ -6330,6 +6339,17 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::ChangeConfigPage(new_page) => {
+                // A font-family language change restarts the app, which would
+                // lose a game in progress, so the page is refused mid-game.
+                if new_page == ConfigPage::Language
+                    && restart_locked_by_game(self.tm.lock().current_period())
+                {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::Main),
+                    );
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
+                }
                 if let AppState::EditGameConfig(ref mut page) = self.app_state {
                     if new_page == ConfigPage::Language {
                         let current =
@@ -6547,6 +6567,15 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::OpenUpdatesPage => {
+                // Installing or reverting an update restarts the app, which would
+                // lose a game in progress, so the page is refused mid-game.
+                if restart_locked_by_game(self.tm.lock().current_period()) {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::App),
+                    );
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
+                }
                 let backup = self.find_update_backup();
                 self.update_backup_version = backup
                     .as_ref()
@@ -6628,10 +6657,13 @@ impl RefBoxApp {
                     return Task::none();
                 }
                 // Triggered by the Install button in the bottom-right of the
-                // footer when an update is available. Defensive re-check: never
-                // start an update if a game began.
-                if self.snapshot.current_period != GamePeriod::BetweenGames {
-                    self.app_state = AppState::EditGameConfig(ConfigPage::App);
+                // footer when an update is available. Re-check at the moment of
+                // install: the break clock can start a game while the operator is
+                // on this page, and the restart that follows would lose it.
+                if restart_locked_by_game(self.tm.lock().current_period()) {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::App),
+                    );
                     trace!("AppState changed to {:?}", self.app_state);
                     return Task::none();
                 }
@@ -6830,6 +6862,16 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::UpdatesConfirmRevert => {
+                // Re-check at the moment of revert: the break clock can start a
+                // game while the operator is on this page, and the restart that
+                // follows would lose it. Before `clear_trial`, so nothing changes.
+                if restart_locked_by_game(self.tm.lock().current_period()) {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::App),
+                    );
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
+                }
                 let backup = self.find_update_backup();
                 let install = self.install_path.clone();
                 match (backup, install) {
@@ -7526,6 +7568,19 @@ impl RefBoxApp {
                 }
             }
             Message::CycleParameter(param) => {
+                // A mode change restarts the app, which would lose a game in
+                // progress. Only on App Options: Beep Test cycles its mode too,
+                // and that must behave as before.
+                if param == CyclingParameter::Mode
+                    && matches!(self.app_state, AppState::EditGameConfig(_))
+                    && restart_locked_by_game(self.tm.lock().current_period())
+                {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::App),
+                    );
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
+                }
                 let settings = &mut self.edited_settings.as_mut().unwrap();
                 match param {
                     CyclingParameter::RemoteBuzzerSound(idx) => {
@@ -7550,6 +7605,18 @@ impl RefBoxApp {
                     if let Some(lang) = settings.pending_language {
                         let original = settings.original_language.unwrap_or(Language::English);
                         let needs_restart = original.ui_font() != lang.ui_font();
+                        // Re-check at the moment of restart: the break clock can
+                        // start a game while the operator is on this page, and the
+                        // restart would lose it. Before the language is written, and
+                        // the pending choice is kept so the page still shows it.
+                        if needs_restart && restart_locked_by_game(self.tm.lock().current_period())
+                        {
+                            self.app_state = AppState::ConfirmationPage(
+                                ConfirmationKind::RestartLockedByGame(ConfigPage::Language),
+                            );
+                            trace!("AppState changed to {:?}", self.app_state);
+                            return Task::none();
+                        }
                         self.config.language = Some(lang);
                         if let Err(e) = confy::store(crate::APP_NAME, None, &self.config) {
                             error!("Failed to persist config: {e}");

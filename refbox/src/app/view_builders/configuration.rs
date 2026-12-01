@@ -3,6 +3,7 @@ use super::{ViewData, fl, message::*, shared_elements::*, theme::*};
 use crate::app::EventStore;
 use crate::app::PageEntrySnapshot;
 use crate::app::languages::Language;
+use crate::app::theme::button::{blue_button_dimmed, light_gray_button_dimmed};
 use crate::config::{
     CustomSite, GameSource, Level, Mode, RemoteSource, effective_live_updates,
     live_updates_possible,
@@ -498,6 +499,10 @@ fn make_main_config_page<'a>(
     portal_indicator: Option<PortalIndicatorState>,
     show_power_button: bool,
 ) -> Element<'a, Message> {
+    // Mid-game LANGUAGE is dimmed but still tappable: a font-family change
+    // restarts the app, so the tap shows the refusal screen instead.
+    let game_in_progress = snapshot.current_period != GamePeriod::BetweenGames;
+
     let row_top = row![
         make_tile_button(fl!("game-options"))
             .style(light_gray_button)
@@ -514,7 +519,11 @@ fn make_main_config_page<'a>(
             .style(light_gray_button)
             .on_press(Message::ChangeConfigPage(ConfigPage::User)),
         make_tile_button(fl!("language"))
-            .style(light_gray_button)
+            .style(if game_in_progress {
+                light_gray_button_dimmed
+            } else {
+                light_gray_button
+            })
             .on_press(Message::ChangeConfigPage(ConfigPage::Language)),
     ]
     .spacing(SPACING)
@@ -600,17 +609,17 @@ fn make_cancel_apply_footer<'a>(
     };
 
     if page == ConfigPage::App {
-        // Blue "Check Version" button opens the self-update page. Disabled
-        // (no on_press → greyed) while a game is in progress so an operator
-        // can't trigger a restart mid-game.
+        // Blue "Check Version" button opens the self-update page. Mid-game it
+        // is dimmed but still tappable: an update restarts the app, so the tap
+        // shows the refusal screen instead of silently doing nothing.
         let check = make_chrome_button(fl!("check-version"))
-            .style(blue_button)
-            .width(Length::Fill);
-        let check = if game_in_progress {
-            check
-        } else {
-            check.on_press(Message::OpenUpdatesPage)
-        };
+            .style(if game_in_progress {
+                blue_button_dimmed
+            } else {
+                blue_button
+            })
+            .width(Length::Fill)
+            .on_press(Message::OpenUpdatesPage);
         row![cancel, check, apply].spacing(SPACING).into()
     } else {
         row![cancel, horizontal_space(), apply]
@@ -1300,12 +1309,19 @@ fn make_app_config_page<'a>(
     column![
         make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
         row![
+            // Dimmed mid-game but still tappable: a mode change restarts the
+            // app, so the tap shows the refusal screen.
             make_value_button(
                 fl!("app-mode"),
                 settings.mode.to_string(),
                 (false, true),
                 Some(Message::CycleParameter(CyclingParameter::Mode)),
-            ),
+            )
+            .style(if game_in_progress {
+                light_gray_button_dimmed
+            } else {
+                light_gray_button
+            }),
             make_value_button(
                 fl!("confirm-score-at-game-end"),
                 bool_string(*confirm_score),

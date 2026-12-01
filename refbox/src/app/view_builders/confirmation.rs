@@ -62,6 +62,7 @@ pub(in super::super) fn build_confirmation_page<'a>(
             source = source_display_name(*target, mode)
         ),
         ConfirmationKind::RestartGame => fl!("restart-game-confirm"),
+        ConfirmationKind::RestartLockedByGame(_) => fl!("restart-locked-game"),
     };
 
     type ButtonStyleFn = fn(&Theme, Status) -> Style;
@@ -212,6 +213,11 @@ pub(in super::super) fn build_confirmation_page<'a>(
                 green_button,
                 ConfirmationOption::GoBack,
             )]
+        }
+        // A refusal: nothing was changed, so OK simply returns to the page the
+        // operator was on.
+        ConfirmationKind::RestartLockedByGame(_) => {
+            vec![(fl!("ok"), green_button, ConfirmationOption::GoBack)]
         }
     };
 

@@ -196,6 +196,7 @@ mode-switch-custom-site = Ang pagbabago ng mode ng app ay nangangailangan ng res
 source-locked-game = Hindi mababago ang pinagkukunan ng laro habang nagaganap ang laro.
 source-switch-clears-selection = Ang paglipat sa { $source } ay magtatanggal ng kaganapan, korte at larong napili mo.
 link-locked-game = Hindi makakakonekta sa pinagkukunan ng laro habang nagaganap ang laro.
+restart-locked-game = Hindi ito magagawa habang nagaganap ang laro.
 results-waiting-switch = May mga resulta ng laro na naghihintay pang maipadala. Kung lilipat ka ngayon, itatapon at mawawala ang mga ito.
 see-queued-results = TINGNAN ANG MGA NAKAPILANG RESULTA
 switch-anyway = LUMIPAT PA RIN

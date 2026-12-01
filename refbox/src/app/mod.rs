@@ -490,6 +490,11 @@ enum ConfirmationKind {
     /// because the clock keeps running while this page is up and the game can
     /// end underneath it.
     RestartGame,
+    /// Raised when a settings change that restarts the app (language, App
+    /// Mode, an update install or revert) is asked for while a game is in
+    /// progress. A refusal: restarting would lose the game. Carries the page to
+    /// return to, so OK lands the operator back where they were.
+    RestartLockedByGame(ConfigPage),
 }
 
 /// The kind of screen `state` shows: its type, never the values on it (see
@@ -559,6 +564,7 @@ fn screen_kind(state: &AppState) -> ScreenKind {
                 ConfirmationKindTag::SourceSwitchClearsSelection
             }
             ConfirmationKind::RestartGame => ConfirmationKindTag::RestartGame,
+            ConfirmationKind::RestartLockedByGame(_) => ConfirmationKindTag::RestartLockedByGame,
         }),
         AppState::ConfirmScores(_) => ScreenKind::ConfirmScores,
         AppState::PortalDetailPage { .. } => ScreenKind::PortalDetailPage,
@@ -1057,6 +1063,13 @@ fn apply_guard(
     } else {
         ApplyGuard::Proceed
     }
+}
+
+/// Whether a change that restarts the app must be refused. True whenever a
+/// game is in progress — any period but between games — because the app keeps
+/// no live game across a restart, so restarting would lose it.
+fn restart_locked_by_game(period: GamePeriod) -> bool {
+    period != GamePeriod::BetweenGames
 }
 
 /// Whether an APPLY on `page` must be rejected for an unusable SITE address.
@@ -7637,6 +7650,17 @@ impl RefBoxApp {
                     return Task::none();
                 }
 
+                // The restart refusal works the same way: one OK button, which
+                // returns the operator to the page it was raised from. Nothing
+                // was changed, so there is nothing to undo.
+                if let AppState::ConfirmationPage(ConfirmationKind::RestartLockedByGame(page)) =
+                    self.app_state
+                {
+                    self.app_state = AppState::EditGameConfig(page);
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
+                }
+
                 // The results-waiting warning: go back with the edit still
                 // staged, look at the waiting results, or discard them and
                 // carry out the switch that was asked for.
@@ -13391,6 +13415,28 @@ mod source_tap_tests {
                 "apply_guard({moves}, {changes}, {game}, {queued})"
             );
         }
+    }
+
+    #[test]
+    fn restart_is_locked_during_every_game_period() {
+        for p in [
+            GamePeriod::FirstHalf,
+            GamePeriod::HalfTime,
+            GamePeriod::SecondHalf,
+            GamePeriod::PreOvertime,
+            GamePeriod::OvertimeFirstHalf,
+            GamePeriod::OvertimeHalfTime,
+            GamePeriod::OvertimeSecondHalf,
+            GamePeriod::PreSuddenDeath,
+            GamePeriod::SuddenDeath,
+        ] {
+            assert!(restart_locked_by_game(p), "{p:?}");
+        }
+    }
+
+    #[test]
+    fn restart_is_allowed_between_games() {
+        assert!(!restart_locked_by_game(GamePeriod::BetweenGames));
     }
 
     #[test]

@@ -196,6 +196,7 @@ mode-switch-custom-site = Uygulama modunu değiştirmek yeniden başlatma gerekt
 source-locked-game = Oyun kaynağı, bir oyun devam ederken değiştirilemez.
 source-switch-clears-selection = { $source } kaynağına geçmek seçtiğiniz etkinliği, sahayı ve oyunu temizleyecektir.
 link-locked-game = Bir oyun devam ederken oyun kaynağına bağlanılamaz.
+restart-locked-game = Bir oyun devam ederken bu yapılamaz.
 results-waiting-switch = Gönderilmeyi bekleyen oyun sonuçları var. Şimdi geçerseniz, bunlar silinecek ve kaybolacak.
 see-queued-results = BEKLEYEN SONUÇLARI GÖR
 switch-anyway = YİNE DE GEÇ

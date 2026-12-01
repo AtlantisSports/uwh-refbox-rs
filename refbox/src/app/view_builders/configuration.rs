@@ -1284,8 +1284,9 @@ fn make_app_config_page<'a>(
         ..
     } = settings;
 
-    // A game is "in progress" for the purpose of gating the updater whenever we
-    // are not in the BetweenGames period.
+    // A game is "in progress" whenever we are not in the BetweenGames period.
+    // Mid-game, APP MODE and CHECK VERSION are dimmed: each leads to a restart,
+    // which would lose the game, so a tap shows the refusal screen instead.
     let game_in_progress = snapshot.current_period != GamePeriod::BetweenGames;
 
     // TRACK CAP NUMBER is the master switch for the two buttons below it: with

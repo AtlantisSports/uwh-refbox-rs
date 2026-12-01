@@ -165,29 +165,21 @@ waiting = EN ESPERA
 add = AÑADIR
 half-length = DURACIÓN DE
     UNA MITAD
-length-of-half-during-regular-play = La duración de una mitad durante el juego regular
 half-time-lenght = DURACIÓN DEL
     MEDIO TIEMPO
-length-of-half-time-period = La duración del período de medio tiempo
 game-block = BLOQUE DE JUEGO
 game-block-full = BLOQUE DE JUEGO:
-game-block-help = Tiempo desde el inicio de un partido hasta el inicio del siguiente
 game-block-too-short = Demasiado corto para el partido más la pausa mínima
 game-block-tight = Ajustado — los tiempos muertos podrían retrasar los partidos fuera de su franja
 min-break = DESCANSO MÍNIMO
-min-time-btwn-games = Si un juego dura más de lo programado, este es el tiempo mínimo entre juegos que el sistema asignará. Si los juegos se retrasan, el sistema intentará automáticamente reajustarse después de los juegos subsecuentes, siempre respetando este tiempo mínimo entre juegos.
 pre-ot-break-abreviated = DESCANSO PREVIO
     A LA PRORROGA
-pre-sd-brk = Si se habilita el tiempo extra y es necesario, esta es la duración del descanso entre la segunda y la primera mitad del tiempo extra
 ot-half-len = DURACIÓN DE LA
     MITAD DEL T/E
-time-during-ot = La duración de una mitad durante el tiempo extra
 ot-half-tm-len = DURACIÓN DEL MEDIO
     TIEMPO DEL T/E
-len-of-overtime-halftime = La duración del medio tiempo durante el tiempo extra
 pre-sd-break = DESCANSO PREVIO
     A MUERTE SÚBITA
-pre-sd-len = La duración del descanso entre el período de juego precedente y la muerte súbita
 language = IDIOMA
 ### Check
 portal-login-code = CÓDIGO
@@ -459,7 +451,6 @@ portal-advisory-at-game-end = Problema de conexión detectado. El resultado se e
 two-halves = 2 MITADES
 one-period = 1 PERIODO
 game-len = DURACIÓN DEL JUEGO
-length-of-game-during-regular-play = La duración del juego durante el juego regular
 
 # Self-update / Updates page
 check-version = Comprobar versión

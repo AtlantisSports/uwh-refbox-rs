@@ -1162,8 +1162,8 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   or either countdown choice differs from when the page opened · Settings main page ·
   `refbox/src/app/view_builders/configuration.rs:588`, rule `configuration.rs:315`
 - **SCR-APPOPTS-10** · "Check Version" `check-version` (blue; mixed case in the en-US text) · Opens the
-  Updates page. Held changes on this page are kept and are still there on return · Greyed while a
-  game is in progress (any period except between games) · Updates page (SCR-UPDATES) ·
+  Updates page. Held changes on this page are kept and are still there on return · Always pressable;
+  while a game is in progress the Updates page's Install and Revert are refused · Updates page (SCR-UPDATES) ·
   `refbox/src/app/view_builders/configuration.rs:606`, handler `refbox/src/app/mod.rs:6517`
 - **SCR-APPOPTS-11** · "APPLY" `apply` (green) · Saves the page. Checked in this order: (1) on the Portal
   source, a change that moves between the UWH and UWR portals (Rugby to or from any other mode; Beep

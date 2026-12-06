@@ -80,6 +80,7 @@ fn open_one_serial_port_with_retry(builder: SerialPortBuilder) -> Option<SerialS
 }
 
 /// Open each serial port (see `open_one_serial_port_with_retry`).
+#[cfg(test)]
 fn open_serial_ports(builders: Vec<SerialPortBuilder>) -> Vec<SerialStream> {
     builders
         .into_iter()
@@ -89,6 +90,8 @@ fn open_serial_ports(builders: Vec<SerialPortBuilder>) -> Vec<SerialStream> {
 
 const TIMEOUT: Duration = Duration::from_millis(500);
 const SERIAL_SEND_SPACING: Duration = Duration::from_millis(100);
+/// How often a lost (or never-opened) LED panel serial port is reopened.
+const SERIAL_RECONNECT_INTERVAL: Duration = Duration::from_secs(2);
 const WORKER_CHANNEL_LEN: usize = 4;
 const FLASH_DURATION: Duration = Duration::from_millis(300); // Used by the simulator
 const FLASH_LENGTH: u8 = 3; // Number of transmit cycles to flash for (each cycle is 100ms)
@@ -111,7 +114,15 @@ impl UpdateSender {
     ) -> Self {
         let (tx, rx) = mpsc::channel(8);
 
-        let initial = open_serial_ports(initial);
+        // Pair each opened port with its builder, so the worker can reopen the
+        // port if the connection is lost later.
+        let initial = initial
+            .into_iter()
+            .filter_map(|builder| {
+                open_one_serial_port_with_retry(builder.clone())
+                    .map(|stream| (builder, Some(stream)))
+            })
+            .collect();
 
         let server_join =
             task::spawn(Server::new(rx, initial, hide_time, beep_test, initial_layout).run_loop());
@@ -232,11 +243,42 @@ enum SerialWorkerMessage {
     TriggerFlash,
 }
 
-async fn serial_worker_loop(
+/// The write side of the LED panel's serial port. It exists so tests can
+/// stand in a fake port for the real one.
+trait PanelPort: Send + 'static {
+    fn try_write(&mut self, buf: &[u8]) -> std::io::Result<usize>;
+}
+
+impl PanelPort for SerialStream {
+    fn try_write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        SerialStream::try_write(self, buf)
+    }
+}
+
+/// Feeds the LED panel every `SERIAL_SEND_SPACING`. If the port is lost (or
+/// was never opened: `initial` is `None`), it is reopened with `open` every
+/// `SERIAL_RECONNECT_INTERVAL` until it comes back, without ever blocking.
+async fn serial_worker_loop<P, F>(
     mut rx: mpsc::Receiver<SerialWorkerMessage>,
-    mut write: SerialStream,
+    initial: Option<P>,
+    mut open: F,
     beep_test: bool,
-) -> Result<(), WorkerError> {
+) -> Result<(), WorkerError>
+where
+    P: PanelPort,
+    F: FnMut() -> Result<P, tokio_serial::Error> + Send + 'static,
+{
+    let mut port = initial;
+    // With no initial port the startup routine has just tried and failed, so
+    // the first reopen waits one interval.
+    let mut next_reopen = if port.is_none() {
+        Some(Instant::now() + SERIAL_RECONNECT_INTERVAL)
+    } else {
+        None
+    };
+    // Whether a failed reopen has already been logged during this outage.
+    let mut reopen_failure_logged = false;
+
     let msg = rx.recv().await.ok_or(WorkerError::ChannelClosed)?;
     let (snapshot, white_on_right, brightness) = match msg {
         SerialWorkerMessage::NewSnapshot(snapshot, white_on_right, brightness) => {
@@ -262,10 +304,20 @@ async fn serial_worker_loop(
     loop {
         select! {
             _ = sleep_until(next_send) => {
-                match write.try_write(&bytes[..]) {
-                    Ok(bytes_written) if bytes_written == bytes.len() => {},
-                    Ok(bytes_written) => warn!("An incorrect number of bytes was written to the serial port: {bytes_written}"),
-                    Err(e) => error!("Error writing to serial port: {e:?}"),
+                if let Some(write) = port.as_mut() {
+                    match write.try_write(&bytes[..]) {
+                        Ok(bytes_written) if bytes_written == bytes.len() => {},
+                        Ok(bytes_written) => warn!("An incorrect number of bytes was written to the serial port: {bytes_written}"),
+                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                            warn!("Error writing to serial port: {e:?}");
+                        }
+                        Err(e) => {
+                            error!("LED panel connection lost; retrying every 2 s: {e:?}");
+                            port = None;
+                            next_reopen = Some(Instant::now() + SERIAL_RECONNECT_INTERVAL);
+                            reopen_failure_logged = false;
+                        }
+                    }
                 }
                 next_send += SERIAL_SEND_SPACING;
                 if data.flash {
@@ -276,6 +328,23 @@ async fn serial_worker_loop(
                     }
                 } else {
                     counter = 0;
+                }
+            }
+            // The deadline is only polled when a reopen is scheduled.
+            _ = sleep_until(next_reopen.unwrap_or(next_send)), if next_reopen.is_some() => {
+                match open() {
+                    Ok(reopened) => {
+                        info!("LED panel reconnected");
+                        port = Some(reopened);
+                        next_reopen = None;
+                    }
+                    Err(e) => {
+                        if !reopen_failure_logged {
+                            warn!("Could not reopen the LED panel serial port; still retrying every 2 s: {e}");
+                            reopen_failure_logged = true;
+                        }
+                        next_reopen = next_reopen.map(|at| at + SERIAL_RECONNECT_INTERVAL);
+                    }
                 }
             }
             recv = rx.recv() => {
@@ -419,7 +488,7 @@ struct Server {
 impl Server {
     pub fn new(
         rx: mpsc::Receiver<ServerMessage>,
-        initial: Vec<SerialStream>,
+        initial: Vec<(SerialPortBuilder, Option<SerialStream>)>,
         hide_time: bool,
         beep_test: bool,
         initial_layout: crate::sim_frame::FrontDisplayLayout,
@@ -441,8 +510,8 @@ impl Server {
             layout: initial_layout,
         };
 
-        for stream in initial {
-            server.add_serial_sender(stream);
+        for (builder, stream) in initial {
+            server.add_serial_sender(builder, stream);
         }
 
         server
@@ -474,9 +543,10 @@ impl Server {
         new_id
     }
 
-    fn add_serial_sender(&mut self, sender: SerialStream) {
+    fn add_serial_sender(&mut self, builder: SerialPortBuilder, initial: Option<SerialStream>) {
         let (tx, rx) = mpsc::channel(WORKER_CHANNEL_LEN);
-        let join = task::spawn(serial_worker_loop(rx, sender, self.beep_test));
+        let open = move || builder.clone().open_native_async();
+        let join = task::spawn(serial_worker_loop(rx, initial, open, self.beep_test));
 
         self.senders
             .insert(self.next_id, WorkerHandle::new_serial(tx, join));
@@ -2071,5 +2141,249 @@ mod test {
         assert!(!is_per_connection_accept_error(&Error::from_raw_os_error(
             24
         )));
+    }
+
+    // ---- Reconnecting serial worker -------------------------------------
+
+    type Writes = std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>;
+
+    /// A stand-in for the LED panel's serial port. Each write consumes one
+    /// scripted outcome: `None` (or an empty script) accepts the whole buffer
+    /// and records it; `Some(kind)` fails with that error kind.
+    struct FakePort {
+        writes: Writes,
+        script: std::collections::VecDeque<Option<ErrorKind>>,
+    }
+
+    impl FakePort {
+        fn new(script: Vec<Option<ErrorKind>>) -> (Self, Writes) {
+            let writes = Writes::default();
+            (
+                FakePort {
+                    writes: writes.clone(),
+                    script: script.into(),
+                },
+                writes,
+            )
+        }
+    }
+
+    impl PanelPort for FakePort {
+        fn try_write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            match self.script.pop_front() {
+                Some(Some(kind)) => Err(std::io::Error::from(kind)),
+                _ => {
+                    self.writes.lock().unwrap().push(buf.to_vec());
+                    Ok(buf.len())
+                }
+            }
+        }
+    }
+
+    type OpenResults = std::sync::Arc<
+        std::sync::Mutex<std::collections::VecDeque<Result<FakePort, tokio_serial::Error>>>,
+    >;
+
+    /// A fake opener: hands out the scripted results in order (failing with
+    /// `NotFound` once they run out), counting calls and recording when each
+    /// one happened.
+    struct FakeOpener {
+        results: OpenResults,
+        calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        times: std::sync::Arc<std::sync::Mutex<Vec<Instant>>>,
+    }
+
+    impl FakeOpener {
+        fn new(results: Vec<Result<FakePort, tokio_serial::Error>>) -> Self {
+            FakeOpener {
+                results: std::sync::Arc::new(std::sync::Mutex::new(results.into())),
+                calls: Default::default(),
+                times: Default::default(),
+            }
+        }
+
+        fn opener(&self) -> impl FnMut() -> Result<FakePort, tokio_serial::Error> + Send + 'static {
+            let results = self.results.clone();
+            let calls = self.calls.clone();
+            let times = self.times.clone();
+            move || {
+                calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                times.lock().unwrap().push(Instant::now());
+                results
+                    .lock()
+                    .unwrap()
+                    .pop_front()
+                    .unwrap_or_else(|| Err(not_found()))
+            }
+        }
+
+        fn calls(&self) -> usize {
+            self.calls.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    fn not_found() -> tokio_serial::Error {
+        tokio_serial::Error::new(
+            tokio_serial::ErrorKind::Io(ErrorKind::NotFound),
+            "no such file",
+        )
+    }
+
+    fn panel_snapshot(secs: u16) -> SerialWorkerMessage {
+        SerialWorkerMessage::NewSnapshot(
+            GameSnapshotNoHeap {
+                secs_in_period: secs,
+                ..Default::default()
+            },
+            false,
+            Brightness::Low,
+        )
+    }
+
+    fn decode_write(bytes: &[u8]) -> TransmittedData {
+        let arr: [u8; TransmittedData::ENCODED_LEN] = bytes.try_into().unwrap();
+        TransmittedData::decode(&arr).unwrap()
+    }
+
+    fn spawn_worker(
+        initial: Option<FakePort>,
+        opener: &FakeOpener,
+    ) -> (
+        mpsc::Sender<SerialWorkerMessage>,
+        JoinHandle<Result<(), WorkerError>>,
+    ) {
+        let (tx, rx) = mpsc::channel(WORKER_CHANNEL_LEN);
+        let join = task::spawn(serial_worker_loop(rx, initial, opener.opener(), false));
+        (tx, join)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn write_error_drops_port_and_reconnects() {
+        let (first, first_writes) = FakePort::new(vec![None, None, Some(ErrorKind::Other)]);
+        let (second, second_writes) = FakePort::new(vec![]);
+        let opener = FakeOpener::new(vec![Ok(second)]);
+        let (tx, _join) = spawn_worker(Some(first), &opener);
+        tx.try_send(panel_snapshot(100)).unwrap();
+
+        sleep(Duration::from_millis(2500)).await;
+
+        assert_eq!(opener.calls(), 1, "one reopen after the write error");
+        assert_eq!(first_writes.lock().unwrap().len(), 2);
+        assert!(
+            !second_writes.lock().unwrap().is_empty(),
+            "the reopened port must receive writes"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn startup_failure_retries_until_open() {
+        let (port, writes) = FakePort::new(vec![]);
+        let opener = FakeOpener::new(vec![Err(not_found()), Err(not_found()), Ok(port)]);
+        let start = Instant::now();
+        let (tx, _join) = spawn_worker(None, &opener);
+        tx.try_send(panel_snapshot(100)).unwrap();
+
+        sleep(Duration::from_millis(6500)).await;
+
+        assert_eq!(opener.calls(), 3);
+        let first_call = opener.times.lock().unwrap()[0];
+        assert_ge!(
+            first_call - start,
+            SERIAL_RECONNECT_INTERVAL,
+            "the startup routine already tried once; the first retry waits"
+        );
+        assert!(
+            !writes.lock().unwrap().is_empty(),
+            "the opened port must receive writes"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn would_block_keeps_the_port() {
+        let (port, writes) = FakePort::new(vec![Some(ErrorKind::WouldBlock)]);
+        let opener = FakeOpener::new(vec![]);
+        let (tx, _join) = spawn_worker(Some(port), &opener);
+        tx.try_send(panel_snapshot(100)).unwrap();
+
+        sleep(Duration::from_secs(1)).await;
+
+        assert_eq!(opener.calls(), 0, "WouldBlock must not drop the port");
+        assert_ge!(writes.lock().unwrap().len(), 8);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn flash_ends_while_disconnected() {
+        let (first, _first_writes) = FakePort::new(vec![Some(ErrorKind::Other)]);
+        let (second, second_writes) = FakePort::new(vec![]);
+        let opener = FakeOpener::new(vec![Ok(second)]);
+        let (tx, _join) = spawn_worker(Some(first), &opener);
+        tx.try_send(panel_snapshot(100)).unwrap();
+        tx.try_send(SerialWorkerMessage::TriggerFlash).unwrap();
+
+        sleep(Duration::from_millis(2500)).await;
+
+        assert_eq!(opener.calls(), 1);
+        let writes = second_writes.lock().unwrap();
+        assert!(!writes.is_empty(), "the reopened port must receive writes");
+        assert!(
+            !decode_write(&writes[0]).flash,
+            "a flash that ran out while disconnected must not resume on reconnect"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn reconnect_sends_latest_snapshot() {
+        let (port, writes) = FakePort::new(vec![]);
+        let opener = FakeOpener::new(vec![Ok(port)]);
+        let (tx, _join) = spawn_worker(None, &opener);
+
+        let count = WORKER_CHANNEL_LEN + 2;
+        for i in 0..count {
+            let secs = if i + 1 == count { 777 } else { i as u16 };
+            assert!(
+                tx.try_send(panel_snapshot(secs)).is_ok(),
+                "the worker must keep draining its channel while disconnected"
+            );
+            task::yield_now().await;
+        }
+
+        sleep(Duration::from_millis(2500)).await;
+
+        assert_eq!(opener.calls(), 1);
+        let writes = writes.lock().unwrap();
+        assert!(!writes.is_empty(), "the opened port must receive writes");
+        assert_eq!(decode_write(&writes[0]).snapshot.secs_in_period, 777);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn reconnect_attempts_are_spaced() {
+        let opener = FakeOpener::new(vec![]);
+        let (tx, _join) = spawn_worker(None, &opener);
+        tx.try_send(panel_snapshot(100)).unwrap();
+
+        sleep(Duration::from_secs(60)).await;
+
+        let calls = opener.calls();
+        assert!(
+            (29..=31).contains(&calls),
+            "expected about 30 reopen attempts in 60 s, got {calls}"
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn reconnect_never_blocks_the_runtime() {
+        let opener = FakeOpener::new(vec![]);
+        let (tx, _join) = spawn_worker(None, &opener);
+        tx.try_send(panel_snapshot(100)).unwrap();
+
+        let real_start = std::time::Instant::now();
+        sleep(Duration::from_secs(60)).await;
+
+        assert_ge!(opener.calls(), 29, "the worker must actually be retrying");
+        assert_lt!(
+            real_start.elapsed(),
+            Duration::from_secs(1),
+            "reconnect attempts must never block the async runtime"
+        );
     }
 }

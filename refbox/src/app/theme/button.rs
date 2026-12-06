@@ -261,6 +261,13 @@ pub fn green_button(theme: &Theme, status: Status) -> Style {
     outline_in_high_contrast(style, green(), black(), status)
 }
 
+/// Like `green_button`, but always renders in the disabled look even when the
+/// button can still be pressed. Marks a control whose action is refused while a
+/// game is in progress: it stays tappable so the tap can explain why.
+pub fn green_button_dimmed(theme: &Theme, _status: Status) -> Style {
+    green_button(theme, Status::Disabled)
+}
+
 pub fn green_selected_button(theme: &Theme, status: Status) -> Style {
     let mut style = green_button(theme, status);
     style.border.width = BORDER_WIDTH;
@@ -322,6 +329,10 @@ mod high_contrast_tests {
             assert_eq!(
                 light_gray_button_dimmed(&Theme::default(), s),
                 light_gray_button(&Theme::default(), Status::Disabled)
+            );
+            assert_eq!(
+                green_button_dimmed(&Theme::default(), s),
+                green_button(&Theme::default(), Status::Disabled)
             );
         }
     }

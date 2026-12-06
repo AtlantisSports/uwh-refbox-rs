@@ -3,7 +3,7 @@ use super::{ViewData, fl, message::*, shared_elements::*, theme::*};
 use crate::app::EventStore;
 use crate::app::PageEntrySnapshot;
 use crate::app::languages::Language;
-use crate::app::theme::button::light_gray_button_dimmed;
+use crate::app::theme::button::{green_button_dimmed, light_gray_button_dimmed};
 use crate::config::{
     CustomSite, GameSource, Level, Mode, RemoteSource, effective_live_updates,
     live_updates_possible,
@@ -2847,15 +2847,22 @@ pub(in super::super) fn make_updates_page<'a>(
     };
 
     // bottom-right action: Install (when an update is available) / Revert (in the
-    // revert-confirm view) / nothing otherwise. Green like Apply.
+    // revert-confirm view) / nothing otherwise. Green like Apply. Both restart the
+    // app, so mid-game they are dimmed but still tappable: the tap shows the
+    // refusal screen (PO decision 2026-12-07).
+    let action_style = if snapshot.current_period != GamePeriod::BetweenGames {
+        green_button_dimmed
+    } else {
+        green_button
+    };
     let footer_action: Element<'a, Message> = match state {
         UpdateUiState::UpdateAvailable => make_chrome_button(fl!("updates-install"))
-            .style(green_button)
+            .style(action_style)
             .width(Length::Fill)
             .on_press(Message::UpdatesConfirmInstall)
             .into(),
         UpdateUiState::RevertConfirm => make_chrome_button(fl!("updates-do-revert"))
-            .style(green_button)
+            .style(action_style)
             .width(Length::Fill)
             .on_press(Message::UpdatesConfirmRevert)
             .into(),

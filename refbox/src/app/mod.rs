@@ -6571,15 +6571,9 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::OpenUpdatesPage => {
-                // Installing or reverting an update restarts the app, which would
-                // lose a game in progress, so the page is refused mid-game.
-                if restart_locked_by_game(self.tm.lock().current_period()) {
-                    self.app_state = AppState::ConfirmationPage(
-                        ConfirmationKind::RestartLockedByGame(ConfigPage::App),
-                    );
-                    trace!("AppState changed to {:?}", self.app_state);
-                    return Task::none();
-                }
+                // Open mid-game too (PO decision 2026-12-07): checking for an
+                // update restarts nothing. Each step that does restart (Install,
+                // the swap after the download, Revert) refuses on its own.
                 let backup = self.find_update_backup();
                 self.update_backup_version = backup
                     .as_ref()

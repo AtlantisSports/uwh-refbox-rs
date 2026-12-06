@@ -3,7 +3,7 @@ use super::{ViewData, fl, message::*, shared_elements::*, theme::*};
 use crate::app::EventStore;
 use crate::app::PageEntrySnapshot;
 use crate::app::languages::Language;
-use crate::app::theme::button::{blue_button_dimmed, light_gray_button_dimmed};
+use crate::app::theme::button::light_gray_button_dimmed;
 use crate::config::{
     CustomSite, GameSource, Level, Mode, RemoteSource, effective_live_updates,
     live_updates_possible,
@@ -586,7 +586,6 @@ fn make_cancel_apply_footer<'a>(
     page: ConfigPage,
     edited: &EditableSettings,
     snapshot: Option<&PageEntrySnapshot>,
-    game_in_progress: bool,
 ) -> Element<'a, Message> {
     // Apply is enabled when there are pending changes. The pages that use this
     // footer (App, Display, Sound, Remotes) have no committability gate; the
@@ -609,15 +608,10 @@ fn make_cancel_apply_footer<'a>(
     };
 
     if page == ConfigPage::App {
-        // Blue "Check Version" button opens the self-update page. Mid-game it
-        // is dimmed but still tappable: an update restarts the app, so the tap
-        // shows the refusal screen instead of silently doing nothing.
+        // Blue "Check Version" button opens the self-update page, mid-game too:
+        // checking restarts nothing, and Install and Revert refuse on their own.
         let check = make_chrome_button(fl!("check-version"))
-            .style(if game_in_progress {
-                blue_button_dimmed
-            } else {
-                blue_button
-            })
+            .style(blue_button)
             .width(Length::Fill)
             .on_press(Message::OpenUpdatesPage);
         row![cancel, check, apply].spacing(SPACING).into()
@@ -1285,8 +1279,8 @@ fn make_app_config_page<'a>(
     } = settings;
 
     // A game is "in progress" whenever we are not in the BetweenGames period.
-    // Mid-game, APP MODE and CHECK VERSION are dimmed: each leads to a restart,
-    // which would lose the game, so a tap shows the refusal screen instead.
+    // Mid-game, APP MODE is dimmed: it leads to a restart, which would lose the
+    // game, so a tap shows the refusal screen instead.
     let game_in_progress = snapshot.current_period != GamePeriod::BetweenGames;
 
     // TRACK CAP NUMBER is the master switch for the two buttons below it: with
@@ -1387,12 +1381,7 @@ fn make_app_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::Fill),
-        make_cancel_apply_footer(
-            ConfigPage::App,
-            settings,
-            page_entry_snapshot,
-            game_in_progress
-        ),
+        make_cancel_apply_footer(ConfigPage::App, settings, page_entry_snapshot,),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
@@ -1623,7 +1612,7 @@ fn make_display_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::FillPortion(2)),
-        make_cancel_apply_footer(ConfigPage::Display, settings, page_entry_snapshot, false),
+        make_cancel_apply_footer(ConfigPage::Display, settings, page_entry_snapshot),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
@@ -1770,7 +1759,7 @@ fn make_sound_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::Fill),
-        make_cancel_apply_footer(ConfigPage::Sound, settings, page_entry_snapshot, false),
+        make_cancel_apply_footer(ConfigPage::Sound, settings, page_entry_snapshot),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
@@ -1893,7 +1882,6 @@ fn make_remote_config_page<'a>(
             ConfigPage::Remotes(index, listening),
             settings,
             page_entry_snapshot,
-            false,
         ),
     ]
     .spacing(SPACING)

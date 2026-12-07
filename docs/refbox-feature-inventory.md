@@ -404,10 +404,11 @@ stops the game clock; closing it restarts the clock if it was running. No title.
   ribbon), the page drops the timeout's time and any change made to it; a "+" or "-" tap on this editor
   that arrives after that is ignored, with a log line only. During a team timeout, a "+" tap that
   would take it past the game's team timeout length (TEAM TIMEOUT LENGTH, or the schedule's timing
-  rule) is refused, with a log line only (PO 2026-12-07) · Only while a timeout is running · — ·
-  `refbox/src/app/view_builders/time_edit.rs:32`, dropped `refbox/src/app/mod.rs:8016`,
-  `refbox/src/app/mod.rs:8043`, ignored `refbox/src/app/mod.rs:5217`, refused
-  `refbox/src/app/mod.rs:12095`
+  rule) stops at exactly that length, with a log line only (PO 2026-12-07); a ref timeout or penalty
+  shot has no such limit · Only while a timeout is running · — ·
+  `refbox/src/app/view_builders/time_edit.rs:32`, dropped `refbox/src/app/mod.rs:8141`,
+  `refbox/src/app/mod.rs:8168`, ignored `refbox/src/app/mod.rs:5325`, team timeout limit
+  `refbox/src/app/mod.rs:12089`, `refbox/src/app/mod.rs:12103`
 - **SCR-TIMEEDIT-03** · "Note: Game time is paused while on this screen" `Note-Game-time-is-paused` ·
   Tells the operator the clock is stopped · Always · — · `refbox/src/app/view_builders/time_edit.rs:50`
 - **SCR-TIMEEDIT-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without changing the clocks
@@ -3717,8 +3718,8 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   `matrix-drawing/src/drawing.rs:21`, colours `matrix-drawing/src/drawing.rs:60`, timeouts
   `matrix-drawing/src/drawing.rs:85`, scores `matrix-drawing/src/drawing.rs:239`, penalties
   `matrix-drawing/src/drawing.rs:306`, limits `matrix-drawing/src/drawing.rs:401`,
-  `matrix-drawing/src/drawing.rs:241`, TIME EDIT limit `refbox/src/app/mod.rs:12095`,
-  `refbox/src/tournament_manager/mod.rs:3333`
+  `matrix-drawing/src/drawing.rs:241`, TIME EDIT limit `refbox/src/app/mod.rs:12103`,
+  `refbox/src/tournament_manager/mod.rs:3862`
 
 - **BEH-PANEL-07** · The flash. When an automatic buzzer, the ALARM, the wired button or a remote
   starts a sound while nothing else is sounding (or straight after the whistle), the displays flash.

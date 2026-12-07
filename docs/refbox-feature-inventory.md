@@ -808,15 +808,15 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   page or App Options, with unsaved changes kept; App Options for every update refusal; the Settings main
   page for every power refusal); the Main screen
   when there are no unsaved settings to return to · `refbox/src/app/view_builders/confirmation.rs:65`,
-  rule `refbox/src/app/mod.rs:1071`, OK `refbox/src/app/mod.rs:7736`
+  rule `refbox/src/app/mod.rs:1071`, OK `refbox/src/app/mod.rs:7756`
 
 ### Power page `[hardware]`
 
 How you reach it: the power icon button on the Settings main page (SCR-SETTINGS), which is shown only on a
 Raspberry Pi (or with the `--force-power-controls` option, see "Not for operators"). Refused during a game:
-the power button is faded and a tap opens SCR-CONFIRM-14 instead (OK: the Settings main page). No title.
+the power button and its icon are greyed and a tap opens SCR-CONFIRM-14 instead (OK: the Settings main page). No title.
 Built by `refbox/src/app/view_builders/power.rs:7`; entry button
-`refbox/src/app/view_builders/configuration.rs:537`, refusal `refbox/src/app/mod.rs:6042`; visibility
+`refbox/src/app/view_builders/configuration.rs:539`, refusal `refbox/src/app/mod.rs:6042`; visibility
 `refbox/src/app/mod.rs:4601`. Shows the time banner (locked) and no timeout ribbon. If a game starts
 while the page is open (the break clock runs out), SHUT DOWN, RESTART PI and RESTART REFBOX each open
 SCR-CONFIRM-14 instead and nothing happens (`refbox/src/app/mod.rs:6056`).
@@ -874,9 +874,9 @@ CANCEL on Game Options, App Options, User Options and Language. Built by
   `refbox/src/app/mod.rs:6349`
 - **SCR-SETTINGS-05** · Power button (blue, a power icon, no text) `[hardware]` · Opens the Power page ·
   Shown only on a Raspberry Pi, or with the `--force-power-controls` option (see "Not for operators");
-  otherwise the slot is empty. When shown, always pressable; faded during a game, when a tap opens
+  otherwise the slot is empty. When shown, always pressable; faded (button and icon greyed) during a game, when a tap opens
   SCR-CONFIRM-14 instead · Power page (SCR-POWER), or SCR-CONFIRM-14 ·
-  `refbox/src/app/view_builders/configuration.rs:537`, refusal `refbox/src/app/mod.rs:6042`, visibility
+  `refbox/src/app/view_builders/configuration.rs:539`, refusal `refbox/src/app/mod.rs:6042`, visibility
   `refbox/src/app/mod.rs:4601`
 - **SCR-SETTINGS-06** · "BACK" `back` (red) · Leaves settings. Anything still held on a page and not
   applied is dropped · Always · Main screen · `refbox/src/app/view_builders/configuration.rs:558`,

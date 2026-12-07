@@ -341,6 +341,10 @@ mod high_contrast_tests {
                 green_button_dimmed(&Theme::default(), s),
                 green_button(&Theme::default(), Status::Disabled)
             );
+            assert_eq!(
+                blue_button_dimmed(&Theme::default(), s),
+                blue_button(&Theme::default(), Status::Disabled)
+            );
         }
     }
 

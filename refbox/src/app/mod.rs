@@ -6040,47 +6040,67 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::OpenPowerPage => {
+                // Mid-game the Power page is refused (PO 2026-12-07): it only shuts
+                // down or restarts, and either one loses the game.
+                if restart_locked_by_game(self.tm.lock().current_period()) {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::Main),
+                    );
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
+                }
                 self.app_state = AppState::PowerPage;
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
-            Message::PowerAction(action) => match action {
-                PowerAction::RestartRefbox => {
-                    // Reuse the existing graceful-restart path: kill sim children,
-                    // mark the restart, and let iced close its windows; `main()`
-                    // respawns the exe (see RESTART_PENDING).
-                    for mut child in self.sim_children.drain(..) {
-                        let _ = child.kill();
-                    }
-                    RESTART_PENDING.store(true, Ordering::Relaxed);
-                    iced::exit()
+            Message::PowerAction(action) => {
+                // Re-check at the moment of the tap: the break clock can start a game
+                // while the operator is on this page.
+                if restart_locked_by_game(self.tm.lock().current_period()) {
+                    self.app_state = AppState::ConfirmationPage(
+                        ConfirmationKind::RestartLockedByGame(ConfigPage::Main),
+                    );
+                    trace!("AppState changed to {:?}", self.app_state);
+                    return Task::none();
                 }
-                // The real OS commands run only on an actual Pi; off-Pi (forced
-                // on for testing) they log so a walkthrough can't power off the
-                // test machine.
-                PowerAction::ShutDownPi => {
-                    if self.is_pi {
-                        if let Err(e) = power_control::shut_down_pi() {
-                            error!("Failed to power off the Pi: {e}");
+                match action {
+                    PowerAction::RestartRefbox => {
+                        // Reuse the existing graceful-restart path: kill sim children,
+                        // mark the restart, and let iced close its windows; `main()`
+                        // respawns the exe (see RESTART_PENDING).
+                        for mut child in self.sim_children.drain(..) {
+                            let _ = child.kill();
                         }
-                    } else {
-                        info!(
-                            "--force-power-controls: would power off the Pi (systemctl poweroff)"
-                        );
+                        RESTART_PENDING.store(true, Ordering::Relaxed);
+                        iced::exit()
                     }
-                    Task::none()
-                }
-                PowerAction::RestartPi => {
-                    if self.is_pi {
-                        if let Err(e) = power_control::reboot_pi() {
-                            error!("Failed to reboot the Pi: {e}");
+                    // The real OS commands run only on an actual Pi; off-Pi (forced
+                    // on for testing) they log so a walkthrough can't power off the
+                    // test machine.
+                    PowerAction::ShutDownPi => {
+                        if self.is_pi {
+                            if let Err(e) = power_control::shut_down_pi() {
+                                error!("Failed to power off the Pi: {e}");
+                            }
+                        } else {
+                            info!(
+                                "--force-power-controls: would power off the Pi (systemctl poweroff)"
+                            );
                         }
-                    } else {
-                        info!("--force-power-controls: would reboot the Pi (systemctl reboot)");
+                        Task::none()
                     }
-                    Task::none()
+                    PowerAction::RestartPi => {
+                        if self.is_pi {
+                            if let Err(e) = power_control::reboot_pi() {
+                                error!("Failed to reboot the Pi: {e}");
+                            }
+                        } else {
+                            info!("--force-power-controls: would reboot the Pi (systemctl reboot)");
+                        }
+                        Task::none()
+                    }
                 }
-            },
+            }
             Message::UpdateAudioOutput => {
                 self.sound.reload_audio_output();
                 Task::none()

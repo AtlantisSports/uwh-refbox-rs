@@ -297,6 +297,13 @@ pub fn blue_button(theme: &Theme, status: Status) -> Style {
     outline_in_high_contrast(style, white(), black(), status)
 }
 
+/// Like `blue_button`, but always renders in the disabled look even when the
+/// button can still be pressed. Marks a control whose action is refused while a
+/// game is in progress: it stays tappable so the tap can explain why.
+pub fn blue_button_dimmed(theme: &Theme, _status: Status) -> Style {
+    blue_button(theme, Status::Disabled)
+}
+
 pub fn blue_selected_button(theme: &Theme, status: Status) -> Style {
     let mut style = blue_button(theme, status);
     style.border.width = BORDER_WIDTH;

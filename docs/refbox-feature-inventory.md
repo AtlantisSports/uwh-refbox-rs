@@ -802,26 +802,35 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   restart the app: LANGUAGE on the Settings main page, or the restart button on the Language page (RESTART
   TO APPLY, in the new language) when the new language needs a different font; APP MODE on App Options (every tap, whichever mode it would move to); RESTART TO
   APPLY on SCR-CONFIRM-08, during a game; Install or Revert on the Updates
-  page; and a downloaded update that has finished checking after a game started (it is dropped, nothing
+  page; the power button on the Settings main page, and SHUT DOWN, RESTART PI or RESTART REFBOX on the
+  Power page (if a game started while the page was open); and a downloaded update that has finished checking after a game started (it is dropped, nothing
   is swapped in). A refusal: nothing is changed · OK: the page it came from (Settings main page, Language
-  page or App Options, with unsaved changes kept; App Options for every update refusal); the Main screen
+  page or App Options, with unsaved changes kept; App Options for every update refusal; the Settings main
+  page for every power refusal); the Main screen
   when there are no unsaved settings to return to · `refbox/src/app/view_builders/confirmation.rs:65`,
   rule `refbox/src/app/mod.rs:1071`, OK `refbox/src/app/mod.rs:7736`
 
 ### Power page `[hardware]`
 
 How you reach it: the power icon button on the Settings main page (SCR-SETTINGS), which is shown only on a
-Raspberry Pi (or with the `--force-power-controls` option, see "Not for operators"). No title. Built by
-`refbox/src/app/view_builders/power.rs:7`; entry button `refbox/src/app/view_builders/configuration.rs:527`;
-visibility `refbox/src/app/mod.rs:4601`. Shows the time banner (locked) and no timeout ribbon.
+Raspberry Pi (or with the `--force-power-controls` option, see "Not for operators"). Refused during a game:
+the power button is faded and a tap opens SCR-CONFIRM-14 instead (OK: the Settings main page). No title.
+Built by `refbox/src/app/view_builders/power.rs:7`; entry button
+`refbox/src/app/view_builders/configuration.rs:537`, refusal `refbox/src/app/mod.rs:6042`; visibility
+`refbox/src/app/mod.rs:4601`. Shows the time banner (locked) and no timeout ribbon. If a game starts
+while the page is open (the break clock runs out), SHUT DOWN, RESTART PI and RESTART REFBOX each open
+SCR-CONFIRM-14 instead and nothing happens (`refbox/src/app/mod.rs:6056`).
 
 - **SCR-POWER-01** · "SHUT DOWN" `shut-down` (orange) `[hardware]` · Powers the Raspberry Pi off ·
-  Always on this page. Off a Pi (forced on) it only writes a log line · — ·
-  `refbox/src/app/view_builders/power.rs:22`, handler `refbox/src/app/mod.rs:6006`
+  Always on this page; refused if a game started while the page was open. Off a Pi (forced on) it only
+  writes a log line · —, or SCR-CONFIRM-14 · `refbox/src/app/view_builders/power.rs:22`, handler
+  `refbox/src/app/mod.rs:6056`
 - **SCR-POWER-02** · "RESTART PI" `restart-pi` (yellow) `[hardware]` · Reboots the Raspberry Pi · Always
-  on this page. Off a Pi it only writes a log line · — · `refbox/src/app/view_builders/power.rs:26`
+  on this page; refused if a game started while the page was open. Off a Pi it only writes a log line ·
+  —, or SCR-CONFIRM-14 · `refbox/src/app/view_builders/power.rs:26`
 - **SCR-POWER-03** · "RESTART REFBOX" `restart-refbox` (blue) · Closes and restarts the refbox app ·
-  Always on this page · — · `refbox/src/app/view_builders/power.rs:30`
+  Always on this page; refused if a game started while the page was open · —, or SCR-CONFIRM-14 ·
+  `refbox/src/app/view_builders/power.rs:30`
 - **SCR-POWER-04** · "BACK" `back` (red) · Leaves the page · Always · Game Information (not the Settings
   page it was opened from) · `refbox/src/app/view_builders/power.rs:41`
 
@@ -865,8 +874,10 @@ CANCEL on Game Options, App Options, User Options and Language. Built by
   `refbox/src/app/mod.rs:6349`
 - **SCR-SETTINGS-05** · Power button (blue, a power icon, no text) `[hardware]` · Opens the Power page ·
   Shown only on a Raspberry Pi, or with the `--force-power-controls` option (see "Not for operators");
-  otherwise the slot is empty · Power page (SCR-POWER) ·
-  `refbox/src/app/view_builders/configuration.rs:527`, visibility `refbox/src/app/mod.rs:4601`
+  otherwise the slot is empty. When shown, always pressable; faded during a game, when a tap opens
+  SCR-CONFIRM-14 instead · Power page (SCR-POWER), or SCR-CONFIRM-14 ·
+  `refbox/src/app/view_builders/configuration.rs:537`, refusal `refbox/src/app/mod.rs:6042`, visibility
+  `refbox/src/app/mod.rs:4601`
 - **SCR-SETTINGS-06** · "BACK" `back` (red) · Leaves settings. Anything still held on a page and not
   applied is dropped · Always · Main screen · `refbox/src/app/view_builders/configuration.rs:558`,
   handler `refbox/src/app/mod.rs:6897`

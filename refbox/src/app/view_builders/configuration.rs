@@ -3,7 +3,9 @@ use super::{ViewData, fl, message::*, shared_elements::*, theme::*};
 use crate::app::EventStore;
 use crate::app::PageEntrySnapshot;
 use crate::app::languages::Language;
-use crate::app::theme::button::{green_button_dimmed, light_gray_button_dimmed};
+use crate::app::theme::button::{
+    blue_button_dimmed, green_button_dimmed, light_gray_button_dimmed,
+};
 use crate::config::{
     CustomSite, GameSource, Level, Mode, RemoteSource, effective_live_updates,
     live_updates_possible,
@@ -500,7 +502,8 @@ fn make_main_config_page<'a>(
     show_power_button: bool,
 ) -> Element<'a, Message> {
     // Mid-game LANGUAGE is dimmed but still tappable: a font-family change
-    // restarts the app, so the tap shows the refusal screen instead.
+    // restarts the app, so the tap shows the refusal screen instead. The power
+    // icon is dimmed the same way: every Power page action would lose the game.
     let game_in_progress = snapshot.current_period != GamePeriod::BetweenGames;
 
     let row_top = row![
@@ -550,7 +553,11 @@ fn make_main_config_page<'a>(
         .padding(PADDING)
         .height(Length::Fixed(MIN_BUTTON_SIZE))
         .width(Length::Fill)
-        .style(blue_button)
+        .style(if game_in_progress {
+            blue_button_dimmed
+        } else {
+            blue_button
+        })
         .on_press(Message::OpenPowerPage)
         .into()
     } else {

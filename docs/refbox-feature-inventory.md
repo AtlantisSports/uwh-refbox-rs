@@ -806,7 +806,7 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   is swapped in). A refusal: nothing is changed · OK: the page it came from (Settings main page, Language
   page or App Options, with unsaved changes kept; App Options for every update refusal); the Main screen
   when there are no unsaved settings to return to · `refbox/src/app/view_builders/confirmation.rs:65`,
-  rule `refbox/src/app/mod.rs:1073`, OK `refbox/src/app/mod.rs:7752`
+  rule `refbox/src/app/mod.rs:1071`, OK `refbox/src/app/mod.rs:7736`
 
 ### Power page `[hardware]`
 
@@ -862,7 +862,7 @@ CANCEL on Game Options, App Options, User Options and Language. Built by
 - **SCR-SETTINGS-04** · "LANGUAGE" `language` · Opens the language picker · Always pressable; faded
   during a game, when a tap opens SCR-CONFIRM-14 instead · Language page (SCR-LANGUAGE), or
   SCR-CONFIRM-14 · `refbox/src/app/view_builders/configuration.rs:521`, refusal
-  `refbox/src/app/mod.rs:6351`
+  `refbox/src/app/mod.rs:6349`
 - **SCR-SETTINGS-05** · Power button (blue, a power icon, no text) `[hardware]` · Opens the Power page ·
   Shown only on a Raspberry Pi, or with the `--force-power-controls` option (see "Not for operators");
   otherwise the slot is empty · Power page (SCR-POWER) ·
@@ -1139,7 +1139,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   "RUGBY" `rugby` or "BEEP TEST" `beep-test` · Each tap moves to the next mode in that order, wrapping
   round · Always pressable; faded during a game, when every tap opens SCR-CONFIRM-14 and the mode does not
   change · —, or SCR-CONFIRM-14 · `refbox/src/app/view_builders/configuration.rs:1310`, refusal
-  `refbox/src/app/mod.rs:7603`, order
+  `refbox/src/app/mod.rs:7587`, order
   `configuration.rs:254`, names `refbox/src/config.rs:735`
 - **SCR-APPOPTS-02** · "CONFIRM SCORE AT GAME END" `confirm-score-at-game-end` with YES / NO · Whether
   the score confirmation opens at the end of every second half and overtime second half, whatever
@@ -1278,14 +1278,14 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   it against its checksum, test-starts it (the new program must start and exit cleanly), swaps it in
   for the running program, keeping the old one as the copy Revert uses, and restarts the app. Faded during
   a game, when a tap opens SCR-CONFIRM-14 instead and nothing is downloaded · Full form, when an update is
-  available · SCR-CONFIRM-14, or the app restarts · `refbox/src/app/view_builders/configuration.rs:2928`,
-  handler `refbox/src/app/mod.rs:6648`, game check `refbox/src/app/mod.rs:6663`, game check after the
-  download `refbox/src/app/mod.rs:6769`
+  available · SCR-CONFIRM-14, or the app restarts · `refbox/src/app/view_builders/configuration.rs:2859`,
+  handler `refbox/src/app/mod.rs:6646`, game check `refbox/src/app/mod.rs:6661`, game check after the
+  download `refbox/src/app/mod.rs:6767`
 - **SCR-UPDATES-08** · "Revert" `updates-do-revert` (green) `[hardware]` · Puts the previous version back
   and restarts the app. Faded during a game, when a tap opens SCR-CONFIRM-14 instead and nothing changes ·
   Full form, while the revert question is shown · SCR-CONFIRM-14, or the app restarts ·
-  `refbox/src/app/view_builders/configuration.rs:2933`, handler `refbox/src/app/mod.rs:6875`, game check
-  `refbox/src/app/mod.rs:6879`
+  `refbox/src/app/view_builders/configuration.rs:2864`, handler `refbox/src/app/mod.rs:6873`, game check
+  `refbox/src/app/mod.rs:6877`
 
 ### User Options page
 
@@ -3814,9 +3814,9 @@ them. There is no setting for updates and the app never checks or installs on it
   checked, the install is dropped before anything is swapped in and SCR-CONFIRM-14 shows. Note: a game
   that starts in the few seconds after that check, during the test start and swap, is still lost to
   the restart (code reading only, not run) `[hardware]` · 6v6 / 3v3 / Rugby · SCR-UPDATES-06,
-  SCR-UPDATES-07 · game check `refbox/src/app/mod.rs:6663`, download `refbox/src/updater/net.rs:42`,
+  SCR-UPDATES-07 · game check `refbox/src/app/mod.rs:6661`, download `refbox/src/updater/net.rs:42`,
   checksum `refbox/src/updater/net.rs:89`, `refbox/src/updater/verify.rs:4`, game check after the
-  download `refbox/src/app/mod.rs:6769`
+  download `refbox/src/app/mod.rs:6767`
 
 - **BEH-UPDATE-04** · Installing. The downloaded program must first pass a test start: it is run on its
   own and must exit cleanly without opening a window; if it does not, nothing is changed and
@@ -3854,7 +3854,7 @@ them. There is no setting for updates and the app never checks or installs on it
   and nothing changes `[hardware]` · 6v6 /
   3v3 / Rugby · SCR-UPDATES-05, SCR-UPDATES-08 · offered `refbox/src/app/mod.rs:2415`, newest older
   backup `refbox/src/updater/swap.rs:127`, exact name `refbox/src/updater/swap.rs:87`, game check
-  `refbox/src/app/mod.rs:6879`, error `refbox/src/app/mod.rs:6887`,
+  `refbox/src/app/mod.rs:6877`, error `refbox/src/app/mod.rs:6885`,
   `refbox/src/updater/swap.rs:76`
 
 - **BEH-UPDATE-07** · Clearing out old versions. On each normal start (a start that performs an

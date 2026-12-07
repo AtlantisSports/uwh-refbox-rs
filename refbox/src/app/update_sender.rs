@@ -72,19 +72,25 @@ fn open_one_serial_port_with_retry(builder: SerialPortBuilder) -> Option<SerialS
                     backoff = (backoff * 2).min(SERIAL_OPEN_RETRY_BUDGET);
                     continue;
                 }
-                error!("Failed to open serial port; the LED panel will be unavailable: {e}");
+                error!("Failed to open serial port; the LED panel will be retried every 2 s: {e}");
                 return None;
             }
         }
     }
 }
 
-/// Open each serial port (see `open_one_serial_port_with_retry`).
-#[cfg(test)]
-fn open_serial_ports(builders: Vec<SerialPortBuilder>) -> Vec<SerialStream> {
+/// Open each serial port (see `open_one_serial_port_with_retry`), pairing it
+/// with its builder. A port that fails to open is kept as `(builder, None)` so
+/// its worker keeps retrying it in the background.
+fn open_serial_ports(
+    builders: Vec<SerialPortBuilder>,
+) -> Vec<(SerialPortBuilder, Option<SerialStream>)> {
     builders
         .into_iter()
-        .filter_map(open_one_serial_port_with_retry)
+        .map(|builder| {
+            let stream = open_one_serial_port_with_retry(builder.clone());
+            (builder, stream)
+        })
         .collect()
 }
 
@@ -114,15 +120,9 @@ impl UpdateSender {
     ) -> Self {
         let (tx, rx) = mpsc::channel(8);
 
-        // Pair each opened port with its builder, so the worker can reopen the
-        // port if the connection is lost later.
-        let initial = initial
-            .into_iter()
-            .filter_map(|builder| {
-                open_one_serial_port_with_retry(builder.clone())
-                    .map(|stream| (builder, Some(stream)))
-            })
-            .collect();
+        // Pair each port with its builder, so the worker can open it later if it
+        // failed at startup, or reopen it if the connection is lost.
+        let initial = open_serial_ports(initial);
 
         let server_join =
             task::spawn(Server::new(rx, initial, hide_time, beep_test, initial_layout).run_loop());
@@ -343,7 +343,7 @@ where
                             warn!("Could not reopen the LED panel serial port; still retrying every 2 s: {e}");
                             reopen_failure_logged = true;
                         }
-                        next_reopen = next_reopen.map(|at| at + SERIAL_RECONNECT_INTERVAL);
+                        next_reopen = Some(Instant::now() + SERIAL_RECONNECT_INTERVAL);
                     }
                 }
             }
@@ -1674,12 +1674,32 @@ mod test {
     }
 
     #[tokio::test]
-    async fn open_serial_ports_skips_ports_that_fail_to_open() {
+    async fn open_serial_ports_keeps_failed_port_for_retry() {
         let bad = tokio_serial::new("/dev/refbox_nonexistent_test_port", 115200);
         let opened = open_serial_ports(vec![bad]);
-        assert!(
-            opened.is_empty(),
-            "an unopenable port must be skipped, not panic"
+        assert_eq!(
+            opened.len(),
+            1,
+            "an unopenable port must be kept for retry, not dropped"
+        );
+        assert!(opened[0].1.is_none(), "an unopenable port has no stream");
+    }
+
+    #[tokio::test]
+    async fn server_keeps_a_worker_for_a_failed_port() {
+        let (_tx, rx) = mpsc::channel(1);
+        let bad = tokio_serial::new("/dev/refbox_nonexistent_test_port", 115200);
+        let server = Server::new(
+            rx,
+            vec![(bad, None)],
+            false,
+            false,
+            FrontDisplayLayout::Default,
+        );
+        assert_eq!(
+            server.senders.len(),
+            1,
+            "a port that failed at startup must still get a worker"
         );
     }
 
@@ -2305,10 +2325,10 @@ mod test {
         let (tx, _join) = spawn_worker(Some(port), &opener);
         tx.try_send(panel_snapshot(100)).unwrap();
 
-        sleep(Duration::from_secs(1)).await;
+        sleep(Duration::from_secs(3)).await;
 
         assert_eq!(opener.calls(), 0, "WouldBlock must not drop the port");
-        assert_ge!(writes.lock().unwrap().len(), 8);
+        assert_ge!(writes.lock().unwrap().len(), 25);
     }
 
     #[tokio::test(start_paused = true)]

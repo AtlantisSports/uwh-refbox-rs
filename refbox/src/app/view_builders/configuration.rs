@@ -542,7 +542,11 @@ fn make_main_config_page<'a>(
                 Svg::new(svg::Handle::from_memory(
                     &include_bytes!("../../../resources/power.svg")[..],
                 ))
-                .style(white_svg)
+                .style(if game_in_progress {
+                    disabled_svg
+                } else {
+                    white_svg
+                })
                 .width(Length::Fixed(44.0))
                 .height(Length::Fixed(44.0)),
             )

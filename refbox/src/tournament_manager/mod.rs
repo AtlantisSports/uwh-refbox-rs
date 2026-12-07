@@ -8119,6 +8119,28 @@ mod test {
     }
 
     #[test]
+    fn test_in_team_timeout_only_for_a_team_timeout() {
+        initialize();
+        let mut tm = TournamentManager::new(GameConfig::default());
+        let start = Instant::now();
+        assert!(!tm.in_team_timeout());
+
+        tm.set_period_and_game_clock_time(GamePeriod::FirstHalf, Duration::from_secs(300));
+        tm.start_team_timeout(Color::White, start).unwrap();
+        assert!(tm.in_team_timeout());
+
+        let cs = ClockState::Stopped {
+            clock_time: Duration::from_secs(30),
+        };
+        tm.timeout_state = Some(TimeoutState::Ref(cs.clone()));
+        assert!(!tm.in_team_timeout());
+        tm.timeout_state = Some(TimeoutState::PenaltyShot(cs.clone()));
+        assert!(!tm.in_team_timeout());
+        tm.timeout_state = Some(TimeoutState::RugbyPenaltyShot(cs));
+        assert!(!tm.in_team_timeout());
+    }
+
+    #[test]
     fn test_cancel_team_timeout_refunds_and_resumes() {
         initialize();
         let config = GameConfig {

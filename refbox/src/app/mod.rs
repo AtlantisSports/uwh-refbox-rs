@@ -5316,19 +5316,18 @@ impl RefBoxApp {
                 secs,
                 timeout,
             } => {
-                // Read at each tap: the operator can swap a team timeout for a ref
-                // timeout while the page is open. The guard is dropped before the match.
-                let team_limit = if timeout {
+                // Read at each tap: the timeout ribbon works on this page, so a timeout
+                // can start, end or change kind while it is open. The guard is dropped
+                // before the match.
+                let team_limit = {
                     let tm = self.tm.lock();
-                    if tm.in_team_timeout() {
-                        Some(tm.config().team_timeout_duration.as_secs())
-                    } else {
-                        None
-                    }
-                } else {
-                    None
+                    team_timeout_edit_limit(
+                        timeout,
+                        tm.in_team_timeout(),
+                        tm.config().team_timeout_duration,
+                    )
                 };
-                let (dur, large_max, refuse_above_secs) = match self.app_state {
+                let (dur, large_max, cap_secs) = match self.app_state {
                     AppState::TimeEdit(_, ref mut game_dur, ref mut timeout_dur) => {
                         match time_edit_target(game_dur, timeout_dur, timeout) {
                             Some((dur, large_max)) => (dur, large_max, team_limit),
@@ -5353,13 +5352,11 @@ impl RefBoxApp {
                     MAX_STRINGABLE_SECS as u64
                 });
                 let old = *dur;
-                let new = changed_time(old, increase, secs, max, refuse_above_secs);
-                let unrefused = changed_time(old, increase, secs, max, None);
+                let new = changed_time(old, increase, secs, max, cap_secs);
+                let uncapped = changed_time(old, increase, secs, max, None);
                 *dur = new;
-                if let Some(limit) = refuse_above_secs.filter(|_| new != unrefused) {
-                    info!(
-                        "TIME EDIT: refused taking a team timeout past its configured length ({limit} s)"
-                    );
+                if let Some(limit) = cap_secs.filter(|_| new != uncapped) {
+                    info!("TIME EDIT: held a team timeout at its configured length ({limit} s)");
                 }
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
@@ -12122,23 +12119,36 @@ fn time_edit_target<'a>(
     }
 }
 
+/// The cap, in whole seconds, on a TIME EDIT "+" tap: only an edit of the timeout's clock
+/// while a team timeout runs is capped, at the team timeout length. A ref timeout, a
+/// penalty shot and the game clock are never capped.
+fn team_timeout_edit_limit(
+    editing_timeout: bool,
+    in_team_timeout: bool,
+    length: Duration,
+) -> Option<u64> {
+    (editing_timeout && in_team_timeout).then_some(length.as_secs())
+}
+
 /// The time after a +/- tap of `secs` seconds on `current`. A "+" stops at `max`; a "-"
-/// stops just above zero and is never refused. With `refuse_above_secs` (a team
-/// timeout's configured length), a "+" whose result would be over that many whole
-/// seconds is refused and `current` comes back unchanged. Whole seconds because TIME
-/// EDIT shows `as_secs()` (rounded down): with a 60 s length, a value showing "1:00"
-/// (such as 60.4 s) is allowed and one showing "1:01" is refused.
+/// stops just above zero and is never capped. With `cap_secs` (a team timeout's
+/// configured length), a "+" whose result would be over that many whole seconds stops
+/// at exactly that length instead, and never lowers a value already above it. Whole
+/// seconds because TIME EDIT shows `as_secs()` (rounded down): with a 60 s length, a
+/// value showing "1:00" (such as 60.4 s) is allowed as it is.
 fn changed_time(
     current: Duration,
     increase: bool,
     secs: u64,
     max: Duration,
-    refuse_above_secs: Option<u64>,
+    cap_secs: Option<u64>,
 ) -> Duration {
     if increase {
         let raised = min(max, current.saturating_add(Duration::from_secs(secs)));
-        match refuse_above_secs {
-            Some(limit) if raised.as_secs() > limit => current,
+        match cap_secs {
+            Some(limit) if raised.as_secs() > limit => {
+                std::cmp::max(current, Duration::from_secs(limit))
+            }
             _ => raised,
         }
     } else {
@@ -15847,12 +15857,16 @@ mod untag_tests {
     }
 
     #[test]
-    fn team_timeout_change_refused_only_past_the_limit() {
+    fn team_timeout_plus_stops_at_the_limit() {
         let max = Duration::from_secs(5999);
         let limit = Some(60);
         assert_eq!(
+            changed_time(Duration::from_secs(10), true, 60, max, limit),
+            Duration::from_secs(60)
+        );
+        assert_eq!(
             changed_time(Duration::from_secs(45), true, 60, max, limit),
-            Duration::from_secs(45)
+            Duration::from_secs(60)
         );
         assert_eq!(
             changed_time(Duration::from_secs(45), true, 15, max, limit),
@@ -15864,8 +15878,28 @@ mod untag_tests {
         );
         assert_eq!(
             changed_time(Duration::from_secs(46), true, 15, max, limit),
-            Duration::from_secs(46)
+            Duration::from_secs(60)
         );
+        assert_eq!(
+            changed_time(Duration::from_millis(60_400), true, 1, max, limit),
+            Duration::from_millis(60_400)
+        );
+        // A 3:00 length: each +1:00 still adds a minute until the last one.
+        let three = Some(180);
+        let mut t = Duration::from_secs(10);
+        for want in [70, 130, 180, 180] {
+            t = changed_time(t, true, 60, max, three);
+            assert_eq!(t, Duration::from_secs(want));
+        }
+    }
+
+    #[test]
+    fn only_a_team_timeout_edit_is_capped() {
+        let len = Duration::from_secs(90);
+        assert_eq!(team_timeout_edit_limit(true, true, len), Some(90));
+        assert_eq!(team_timeout_edit_limit(true, false, len), None);
+        assert_eq!(team_timeout_edit_limit(false, true, len), None);
+        assert_eq!(team_timeout_edit_limit(false, false, len), None);
     }
 
     #[test]

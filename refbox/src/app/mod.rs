@@ -5316,10 +5316,22 @@ impl RefBoxApp {
                 secs,
                 timeout,
             } => {
-                let (dur, large_max) = match self.app_state {
+                // Read at each tap: the operator can swap a team timeout for a ref
+                // timeout while the page is open. The guard is dropped before the match.
+                let team_limit = if timeout {
+                    let tm = self.tm.lock();
+                    if tm.in_team_timeout() {
+                        Some(tm.config().team_timeout_duration.as_secs())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let (dur, large_max, refuse_above_secs) = match self.app_state {
                     AppState::TimeEdit(_, ref mut game_dur, ref mut timeout_dur) => {
                         match time_edit_target(game_dur, timeout_dur, timeout) {
-                            Some(target) => target,
+                            Some((dur, large_max)) => (dur, large_max, team_limit),
                             None => {
                                 warn!(
                                     "Ignoring the timeout +/- on TIME EDIT: the timeout has already ended"
@@ -5328,26 +5340,25 @@ impl RefBoxApp {
                             }
                         }
                     }
-                    AppState::ParameterEditor(_, ref mut dur, _) => (dur, false),
-                    AppState::SuddenDeathEditor(ref mut edit) => (&mut edit.length, false),
+                    AppState::ParameterEditor(_, ref mut dur, _) => (dur, false, None),
+                    AppState::SuddenDeathEditor(ref mut edit) => (&mut edit.length, false, None),
                     AppState::KeypadPage(KeypadPage::TeamTimeouts(ref mut dur, _), _) => {
-                        (dur, false)
+                        (dur, false, None)
                     }
                     _ => unreachable!(),
                 };
-                if increase {
-                    *dur = min(
-                        Duration::from_secs(if large_max {
-                            MAX_LONG_STRINGABLE_SECS as u64
-                        } else {
-                            MAX_STRINGABLE_SECS as u64
-                        }),
-                        dur.saturating_add(Duration::from_secs(secs)),
-                    );
+                let max = Duration::from_secs(if large_max {
+                    MAX_LONG_STRINGABLE_SECS as u64
                 } else {
-                    *dur = std::cmp::max(
-                        dur.saturating_sub(Duration::from_secs(secs)),
-                        Duration::from_micros(1),
+                    MAX_STRINGABLE_SECS as u64
+                });
+                let old = *dur;
+                let new = changed_time(old, increase, secs, max, refuse_above_secs);
+                let unrefused = changed_time(old, increase, secs, max, None);
+                *dur = new;
+                if let Some(limit) = refuse_above_secs.filter(|_| new != unrefused) {
+                    info!(
+                        "TIME EDIT: refused taking a team timeout past its configured length ({limit} s)"
                     );
                 }
                 trace!("AppState changed to {:?}", self.app_state);
@@ -12111,6 +12122,33 @@ fn time_edit_target<'a>(
     }
 }
 
+/// The time after a +/- tap of `secs` seconds on `current`. A "+" stops at `max`; a "-"
+/// stops just above zero and is never refused. With `refuse_above_secs` (a team
+/// timeout's configured length), a "+" whose result would be over that many whole
+/// seconds is refused and `current` comes back unchanged. Whole seconds because TIME
+/// EDIT shows `as_secs()` (rounded down): with a 60 s length, a value showing "1:00"
+/// (such as 60.4 s) is allowed and one showing "1:01" is refused.
+fn changed_time(
+    current: Duration,
+    increase: bool,
+    secs: u64,
+    max: Duration,
+    refuse_above_secs: Option<u64>,
+) -> Duration {
+    if increase {
+        let raised = min(max, current.saturating_add(Duration::from_secs(secs)));
+        match refuse_above_secs {
+            Some(limit) if raised.as_secs() > limit => current,
+            _ => raised,
+        }
+    } else {
+        std::cmp::max(
+            current.saturating_sub(Duration::from_secs(secs)),
+            Duration::from_micros(1),
+        )
+    }
+}
+
 /// Take the screen tag off `message`, now that the app is on a screen of kind
 /// `now_on`. An untagged message comes back unchanged. A tap drawn on a screen of
 /// the same kind comes back without its tag. A tap drawn on a screen of a different
@@ -15806,5 +15844,58 @@ mod untag_tests {
             .expect("the game clock is always a target");
         assert_eq!(*dur, Duration::from_secs(300));
         assert!(large_max);
+    }
+
+    #[test]
+    fn team_timeout_change_refused_only_past_the_limit() {
+        let max = Duration::from_secs(5999);
+        let limit = Some(60);
+        assert_eq!(
+            changed_time(Duration::from_secs(45), true, 60, max, limit),
+            Duration::from_secs(45)
+        );
+        assert_eq!(
+            changed_time(Duration::from_secs(45), true, 15, max, limit),
+            Duration::from_secs(60)
+        );
+        assert_eq!(
+            changed_time(Duration::from_millis(45_400), true, 15, max, limit),
+            Duration::from_millis(60_400)
+        );
+        assert_eq!(
+            changed_time(Duration::from_secs(46), true, 15, max, limit),
+            Duration::from_secs(46)
+        );
+    }
+
+    #[test]
+    fn minus_still_works_above_the_limit() {
+        let max = Duration::from_secs(5999);
+        let limit = Some(60);
+        assert_eq!(
+            changed_time(Duration::from_secs(90), false, 15, max, limit),
+            Duration::from_secs(75)
+        );
+        assert_eq!(
+            changed_time(Duration::from_secs(90), true, 1, max, limit),
+            Duration::from_secs(90)
+        );
+    }
+
+    #[test]
+    fn no_limit_matches_todays_arithmetic() {
+        let max = Duration::from_secs(5999);
+        assert_eq!(
+            changed_time(Duration::from_secs(45), true, 60, max, None),
+            Duration::from_secs(105)
+        );
+        assert_eq!(
+            changed_time(Duration::from_secs(5990), true, 60, max, None),
+            Duration::from_secs(5999)
+        );
+        assert_eq!(
+            changed_time(Duration::from_millis(500), false, 60, max, None),
+            Duration::from_micros(1)
+        );
     }
 }

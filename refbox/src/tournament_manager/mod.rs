@@ -3858,6 +3858,11 @@ impl TournamentManager {
         self.timeout_state.is_some()
     }
 
+    /// Whether the timeout in progress is a team timeout (not ref or penalty shot). Read-only.
+    pub fn in_team_timeout(&self) -> bool {
+        matches!(self.timeout_state, Some(TimeoutState::Team(..)))
+    }
+
     pub fn in_score_confirm_pause(&self) -> bool {
         self.time_pause_confirmation.is_some()
     }

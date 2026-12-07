@@ -402,9 +402,12 @@ stops the game clock; closing it restarts the clock if it was running. No title.
 - **SCR-TIMEEDIT-02** · "TIMEOUT" `timeout` editor (same controls) · Changes the running timeout's
   clock. If the timeout ends while the page is open (END TIMEOUT or CANCEL TIMEOUT on the timeout
   ribbon), the page drops the timeout's time and any change made to it; a "+" or "-" tap on this editor
-  that arrives after that is ignored, with a log line only · Only while a timeout is running · — ·
+  that arrives after that is ignored, with a log line only. During a team timeout, a "+" tap that
+  would take it past the game's team timeout length (TEAM TIMEOUT LENGTH, or the schedule's timing
+  rule) is refused, with a log line only (PO 2026-12-07) · Only while a timeout is running · — ·
   `refbox/src/app/view_builders/time_edit.rs:32`, dropped `refbox/src/app/mod.rs:8016`,
-  `refbox/src/app/mod.rs:8043`, ignored `refbox/src/app/mod.rs:5217`
+  `refbox/src/app/mod.rs:8043`, ignored `refbox/src/app/mod.rs:5217`, refused
+  `refbox/src/app/mod.rs:12095`
 - **SCR-TIMEEDIT-03** · "Note: Game time is paused while on this screen" `Note-Game-time-is-paused` ·
   Tells the operator the clock is stopped · Always · — · `refbox/src/app/view_builders/time_edit.rs:50`
 - **SCR-TIMEEDIT-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without changing the clocks
@@ -3705,15 +3708,16 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
   count, including the Rugby shot's countdown, is not shown. Each side shows that team's score (Black
   in blue) and its penalties: "#" and the cap number in the team colour, with the time left below in
   red or "DSMS" for a total dismissal; three stacked, or two side by side when the score has two digits
-  (then drawn smaller). Note: a team timeout of 100 seconds or more (reachable from TIME EDIT during a
-  team timeout, whose TIMEOUT clock goes up to 99:59, so one +1:00 on a 1:00 timeout is enough; or from
-  a schedule's timing rule; TEAM TIMEOUT LENGTH `timeout-length` stops at 1:30) or a score of 100 or
-  more cannot be drawn, and the code then stops the display window (code reading only, not run) · 6v6 /
-  3v3 / Rugby · SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-05, SCR-TIMEEDIT-02 ·
+  (then drawn smaller). Note: a team timeout of 100 seconds or more is shown as ":99" until it drops
+  below 100 (as the physical panel does) instead of stopping the display window; it is reachable only
+  from a team timeout length of 1:40 or more (a schedule's timing rule; TEAM TIMEOUT LENGTH
+  `timeout-length` stops at 1:30), as TIME EDIT cannot take a team timeout past its configured length.
+  A score of 100 or more still cannot be drawn and stops the display window (code reading only, not
+  run) · 6v6 / 3v3 / Rugby · SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-05, SCR-TIMEEDIT-02 ·
   `matrix-drawing/src/drawing.rs:21`, colours `matrix-drawing/src/drawing.rs:60`, timeouts
   `matrix-drawing/src/drawing.rs:85`, scores `matrix-drawing/src/drawing.rs:239`, penalties
-  `matrix-drawing/src/drawing.rs:306`, limits `matrix-drawing/src/drawing.rs:405`,
-  `matrix-drawing/src/drawing.rs:241`, TIME EDIT limit `refbox/src/app/mod.rs:5239`,
+  `matrix-drawing/src/drawing.rs:306`, limits `matrix-drawing/src/drawing.rs:401`,
+  `matrix-drawing/src/drawing.rs:241`, TIME EDIT limit `refbox/src/app/mod.rs:12095`,
   `refbox/src/tournament_manager/mod.rs:3333`
 
 - **BEH-PANEL-07** · The flash. When an automatic buzzer, the ALARM, the wired button or a remote

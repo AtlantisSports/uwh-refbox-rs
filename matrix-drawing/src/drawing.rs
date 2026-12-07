@@ -402,8 +402,22 @@ pub fn secs_to_short_time_string<T>(secs: T) -> ArrayString<3>
 where
     T: From<u8> + Ord + Copy + Display + Debug,
 {
-    assert_le!(secs, T::from(99u8));
+    // Two digits fit, so anything longer holds at :99, as the physical panel does.
+    let secs = core::cmp::min(secs, T::from(MAX_SHORT_STRINGABLE_SECS));
     let mut time_string = ArrayString::new();
     write!(&mut time_string, ":{:02}", secs).unwrap();
     time_string
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn short_time_string_holds_at_99() {
+        assert_eq!(secs_to_short_time_string(7u16).as_str(), ":07");
+        assert_eq!(secs_to_short_time_string(99u16).as_str(), ":99");
+        assert_eq!(secs_to_short_time_string(100u16).as_str(), ":99");
+        assert_eq!(secs_to_short_time_string(5999u16).as_str(), ":99");
+    }
 }

@@ -3625,14 +3625,16 @@ physical LED panel draws is its own hardware's work (BEH-PANEL-13).
 - **BEH-PANEL-03** · "An LED panel is connected" means the app was started with `--serial-port`, not
   that the port opened. A port that is busy is tried again for up to about 2 seconds; a port that is
   missing or still failing is not given up on: the app keeps trying the named port every 2 seconds in
-  the background. The same happens when a panel stops answering during the session (for example its
-  cable pulled): the app notices and keeps trying the port every 2 seconds until it opens again. The log
+  the background. The same happens when the port itself stops working during the session (for example
+  the panel's USB cable pulled out of the refbox computer): the app notices and keeps trying the port
+  every 2 seconds until it opens again. A break that leaves the port in place (further along the cable,
+  or the panel losing power behind a separate adapter) is not noticed, because sending still succeeds. The log
   records the lost connection, the first failed retry and the reconnect, not every attempt; there is
   still no message on screen. The Display Options page still treats the panel as connected: DISPLAY
   LAYOUT reads DEFAULT and is greyed, OPEN NEW DISPLAY is greyed and PLAYER DISPLAY BRIGHTNESS can be
   pressed. UNCONFIRMED on hardware: whether a re-plugged cable comes back under the same port name
   `[hardware]` · 6v6 / 3v3 / Rugby / Beep Test · SCR-DISPLAYOPTS-02, SCR-DISPLAYOPTS-03,
-  SCR-DISPLAYOPTS-04 · `refbox/src/app/mod.rs:4773`, startup retry `refbox/src/app/update_sender.rs:31`,
+  SCR-DISPLAYOPTS-04 · `refbox/src/app/mod.rs:4771`, startup retry `refbox/src/app/update_sender.rs:31`,
   `refbox/src/app/update_sender.rs:62`, kept for retry `refbox/src/app/update_sender.rs:85`, background
   retry `refbox/src/app/update_sender.rs:261`
 

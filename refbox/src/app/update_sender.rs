@@ -545,6 +545,9 @@ impl Server {
 
     fn add_serial_sender(&mut self, builder: SerialPortBuilder, initial: Option<SerialStream>) {
         let (tx, rx) = mpsc::channel(WORKER_CHANNEL_LEN);
+        // One non-blocking open attempt per call: this runs on the shared
+        // runtime, so never use `open_one_serial_port_with_retry` (it sleeps)
+        // or anything else that waits here.
         let open = move || builder.clone().open_native_async();
         let join = task::spawn(serial_worker_loop(rx, initial, open, self.beep_test));
 
@@ -2390,6 +2393,9 @@ mod test {
         );
     }
 
+    // Pins the worker loop's own waiting (async timers, never a thread
+    // sleep). It uses a fake opener, so it cannot see a blocking opener: the
+    // real one is guarded by the comment in `add_serial_sender`.
     #[tokio::test(flavor = "current_thread", start_paused = true)]
     async fn reconnect_never_blocks_the_runtime() {
         let opener = FakeOpener::new(vec![]);

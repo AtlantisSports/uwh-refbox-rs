@@ -1381,7 +1381,7 @@ fn make_app_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::Fill),
-        make_cancel_apply_footer(ConfigPage::App, settings, page_entry_snapshot,),
+        make_cancel_apply_footer(ConfigPage::App, settings, page_entry_snapshot),
     ]
     .spacing(SPACING)
     .height(Length::Fill)

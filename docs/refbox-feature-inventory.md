@@ -799,9 +799,9 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   `mod.rs:2179`, `mod.rs:2193`
 - **SCR-CONFIRM-14** · "This can not be done while a game is in progress." `restart-locked-game` ·
   Button: OK (green) · Raised during a game (any period except between games) by anything that would
-  restart the app: LANGUAGE on the Settings main page, or DONE on the Language page when the new language
-  needs a different font; APP MODE on App Options (every tap, whichever mode it would move to); RESTART TO
-  APPLY on SCR-CONFIRM-08, when the game started while it was showing; Install or Revert on the Updates
+  restart the app: LANGUAGE on the Settings main page, or the restart button on the Language page (RESTART
+  TO APPLY, in the new language) when the new language needs a different font; APP MODE on App Options (every tap, whichever mode it would move to); RESTART TO
+  APPLY on SCR-CONFIRM-08, during a game; Install or Revert on the Updates
   page; and a downloaded update that has finished checking after a game started (it is dropped, nothing
   is swapped in). A refusal: nothing is changed · OK: the page it came from (Settings main page, Language
   page or App Options, with unsaved changes kept; App Options for every update refusal); the Main screen
@@ -1177,7 +1177,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
 - **SCR-APPOPTS-10** · "Check Version" `check-version` (blue; mixed case in the en-US text) · Opens the
   Updates page. Held changes on this page are kept and are still there on return · Always pressable;
   while a game is in progress the Updates page's Install and Revert are refused · Updates page (SCR-UPDATES) ·
-  `refbox/src/app/view_builders/configuration.rs:606`, handler `refbox/src/app/mod.rs:6517`
+  `refbox/src/app/view_builders/configuration.rs:613`, handler `refbox/src/app/mod.rs:6573`
 - **SCR-APPOPTS-11** · "APPLY" `apply` (green) · Saves the page. Checked in this order: (1) on the Portal
   source, a change that moves between the UWH and UWR portals (Rugby to or from any other mode; Beep
   Test uses the UWH portal's address) moves the refbox to the other portal's site, which is

@@ -65,7 +65,8 @@ fn grid_fills_height(mode: Mode) -> bool {
 /// Cells the grid shows for a mode: the largest roster that mode carries.
 /// A hockey roster never exceeds 12 players in either 6v6 or 3v3 (PO,
 /// 2026-12-11), so both share the 12-cell grid and look identical: four rows
-/// that fill the panel below its title, numbers packed from the top-left cell.
+/// of fixed square buttons taking all but about 10px of the panel below its
+/// title (see `grid_fills_height`), numbers packed from the top-left cell.
 /// 3v3 once had 6 cells, two rows at the bottom of the panel, and a 7-player
 /// 3v3 roster at a live event lost its highest number. `BeepTest` has no
 /// player attribution at all, so it has no grid.

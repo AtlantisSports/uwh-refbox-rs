@@ -1087,6 +1087,17 @@ fn portal_detail_close_target(ret: Option<ConfigPage>) -> AppState {
     }
 }
 
+/// Where Back on the Power page lands: the main Settings page it is opened
+/// from, or the main page if no Settings edit copy exists. Leaving the copy
+/// behind made the app act as if Settings were still open.
+fn power_page_close_target(settings_open: bool) -> AppState {
+    if settings_open {
+        AppState::EditGameConfig(ConfigPage::Main)
+    } else {
+        AppState::MainPage
+    }
+}
+
 /// What `portal_detail_return` becomes when the Portal tile opens the detail
 /// page from `state`.
 ///
@@ -6036,6 +6047,11 @@ impl RefBoxApp {
             }
             Message::ShowGameDetails => {
                 self.app_state = AppState::GameDetailsPage(false);
+                trace!("AppState changed to {:?}", self.app_state);
+                Task::none()
+            }
+            Message::ClosePowerPage => {
+                self.app_state = power_page_close_target(self.edited_settings.is_some());
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
@@ -13582,6 +13598,15 @@ mod source_tap_tests {
             portal_detail_close_target(None),
             AppState::MainPage
         ));
+    }
+
+    #[test]
+    fn back_on_the_power_page_returns_to_settings() {
+        assert!(matches!(
+            power_page_close_target(true),
+            AppState::EditGameConfig(ConfigPage::Main)
+        ));
+        assert!(matches!(power_page_close_target(false), AppState::MainPage));
     }
 
     #[test]

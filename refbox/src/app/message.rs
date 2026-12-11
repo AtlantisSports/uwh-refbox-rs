@@ -99,6 +99,8 @@ pub enum Message {
     /// Operator tapped the power button on the game-info page. Opens the
     /// Pi power page (`AppState::PowerPage`).
     OpenPowerPage,
+    /// Back on the Pi power page: returns to the Settings page it was opened from.
+    ClosePowerPage,
     /// Operator picked one of the three actions on the Pi power page.
     PowerAction(PowerAction),
     /// Spawns a new panel-simulator window (in addition to any already
@@ -472,6 +474,7 @@ impl Message {
             | Self::AddScoreComplete { .. }
             | Self::ShowGameDetails
             | Self::OpenPowerPage
+            | Self::ClosePowerPage
             | Self::PowerAction(_)
             | Self::OpenNewDisplay
             | Self::OpenPortalDetailPage
@@ -709,6 +712,7 @@ impl Message {
             | Self::SetTeamTimeoutCount(_)
             | Self::SetTeamTimeoutLength(_)
             | Self::OpenPowerPage
+            | Self::ClosePowerPage
             | Self::PowerAction(_) => false,
         }
     }
@@ -725,6 +729,7 @@ impl PartialEq for Message {
             | (Self::FoulOverview, Self::FoulOverview)
             | (Self::ShowGameDetails, Self::ShowGameDetails)
             | (Self::OpenPowerPage, Self::OpenPowerPage)
+            | (Self::ClosePowerPage, Self::ClosePowerPage)
             | (Self::OpenNewDisplay, Self::OpenNewDisplay)
             | (Self::OpenPortalDetailPage, Self::OpenPortalDetailPage)
             | (Self::ClosePortalDetailPage, Self::ClosePortalDetailPage)
@@ -1095,6 +1100,7 @@ impl PartialEq for Message {
             | (Self::SetTeamTimeoutCount(_), _)
             | (Self::SetTeamTimeoutLength(_), _)
             | (Self::OpenPowerPage, _)
+            | (Self::ClosePowerPage, _)
             | (Self::PowerAction(_), _)
             | (Self::Tap { .. }, _)
             | (Self::NoAction, _) => false,

@@ -41,7 +41,7 @@ pub(in super::super) fn build_power_page<'a>(data: ViewData<'_, '_>) -> Element<
         make_chrome_button(fl!("back"))
             .style(red_button)
             .width(Length::Fill)
-            .on_press(Message::ShowGameDetails),
+            .on_press(Message::ClosePowerPage),
         horizontal_space(),
         horizontal_space(),
     ]

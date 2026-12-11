@@ -549,7 +549,7 @@ banner and the timeout ribbon.
   handling `refbox/src/app/mod.rs:5857`, maximums `refbox/src/app/message.rs:1347`,
   Portal login `refbox/src/app/message.rs:1355`
 - **SCR-KEYPAD-03** · Player grid: the team's cap numbers as buttons in the team's colour, in rows of
-  three, lowest first, each number once (6 cells in Hockey 3v3, 12 in Hockey 6v6, 15 in Rugby; leftover
+  three, lowest first, each number once (12 cells in Hockey 3v3 and 6v6, 15 in Rugby; leftover
   cells blank). On a roster larger than that, the highest numbers are left off and can only be entered
   with FORCE KEYPAD on · Tap a
   number to choose that player; tap the chosen number again to clear it · Player pages only, in place of
@@ -3955,7 +3955,7 @@ none was run.
   link not restored `refbox/src/app/mod.rs:10389`, custom site `refbox/src/app/mod.rs:4647`
 
 - **BEH-MODE-06** · What each mode changes, at a glance. Hockey 6v6 and Hockey 3v3 differ only in
-  penalty lengths (BEH-PENALTY-01) and the player grid (12 or 6 cells, SCR-KEYPAD-03). Rugby, compared
+  penalty lengths (BEH-PENALTY-01); both show a 12-cell player grid (SCR-KEYPAD-03). Rugby, compared
   with Hockey: the UWR Portal instead of the UWH Portal (BEH-PORTAL-01), with "UWR" in the Portal
   labels and the UWR logo on the status tile (SCR-BANNER-08); a play/pause button on the banner
   (BEH-GAME-FLOW-17); its own penalty shot (BEH-TIMEOUT-11, -12, -14, -16); penalties of 2m, 4m and 5m;

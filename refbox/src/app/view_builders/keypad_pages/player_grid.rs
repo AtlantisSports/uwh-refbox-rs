@@ -62,11 +62,15 @@ fn grid_fills_height(mode: Mode) -> bool {
     }
 }
 
-/// Cells the grid shows for a mode: the rules maximum roster size. `BeepTest`
-/// has no player attribution at all, so it has no grid.
+/// Cells the grid shows for a mode: the largest roster that mode carries.
+/// A hockey roster never exceeds 12 players in either 6v6 or 3v3 (PO,
+/// 2026-12-11), so both share the 12-cell grid and lay it out the same way,
+/// from the top of the panel. 3v3 once had 6 cells, and a 7-player 3v3 roster
+/// at a live event lost its highest number. `BeepTest` has no player
+/// attribution at all, so it has no grid.
 pub(super) fn grid_cells(mode: Mode) -> usize {
     match mode {
-        Mode::Hockey3V3 => 6,
+        Mode::Hockey3V3 => 12,
         Mode::Hockey6V6 => 12,
         Mode::Rugby => 15,
         Mode::BeepTest => 0,
@@ -76,9 +80,10 @@ pub(super) fn grid_cells(mode: Mode) -> usize {
 /// Lay a team's cap numbers into grid rows: ascending, packed from the top
 /// left, `None` for the cells left over once the roster runs out.
 ///
-/// The portal restricts team size, so a roster longer than the mode's grid
-/// should not occur; `truncate` keeps that from panicking or silently
-/// reflowing the grid if it ever does.
+/// Each mode's grid is sized to the largest roster it carries (see
+/// `grid_cells`), so a roster longer than the grid should not occur;
+/// `truncate` keeps that from panicking or silently reflowing the grid if it
+/// ever does.
 pub(super) fn grid_rows(numbers: &[u8], mode: Mode) -> Vec<Vec<Option<u8>>> {
     let cells = grid_cells(mode);
 
@@ -130,10 +135,20 @@ mod tests {
 
     #[test]
     fn cells_per_mode() {
-        assert_eq!(grid_cells(Mode::Hockey3V3), 6);
+        assert_eq!(grid_cells(Mode::Hockey3V3), 12);
         assert_eq!(grid_cells(Mode::Hockey6V6), 12);
         assert_eq!(grid_cells(Mode::Rugby), 15);
         assert_eq!(grid_cells(Mode::BeepTest), 0);
+    }
+
+    /// The roster from a live 3x3 event, 2026-12: caps 2 3 6 11 13 14 15. A
+    /// 6-cell 3v3 grid truncated the highest, #15, so that player could only be
+    /// entered with FORCE KEYPAD NUMBERS on. Every one must be offered.
+    #[test]
+    fn seven_player_3v3_roster_keeps_its_highest_number() {
+        let rows = grid_rows(&[15, 2, 3, 6, 11, 13, 14], Mode::Hockey3V3);
+        let shown: Vec<u8> = rows.iter().flatten().flatten().copied().collect();
+        assert_eq!(shown, vec![2, 3, 6, 11, 13, 14, 15]);
     }
 
     #[test]
@@ -141,7 +156,12 @@ mod tests {
         let rows = grid_rows(&[5, 1, 4, 2], Mode::Hockey3V3);
         assert_eq!(
             rows,
-            vec![vec![Some(1), Some(2), Some(4)], vec![Some(5), None, None],]
+            vec![
+                vec![Some(1), Some(2), Some(4)],
+                vec![Some(5), None, None],
+                vec![None, None, None],
+                vec![None, None, None],
+            ]
         );
     }
 

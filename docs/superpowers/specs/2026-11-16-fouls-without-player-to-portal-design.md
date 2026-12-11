@@ -1,7 +1,7 @@
 # Fouls without a player, and Equal fouls, reach the Portal — design
 
 **Status:** APPROVED by the PO 2026-11-16 (short design, small change). Refbox only.
-**Portal side:** uwhportal#564 / portal register #338, rulings Q860 + Q861 (PO, 2026-11-16). Not built yet.
+**Portal side:** uwhportal#564 / portal register #338, rulings Q860 + Q861 (PO, 2026-11-16). Live in portal production since 2026-12-02 (portal PR #1334); phone app 1.1.11 shows these fouls.
 
 ## Why
 
@@ -43,12 +43,12 @@ main checkout only; the Portal side is uwhportal#564). The PO has ruled the Port
 
 ## Known code facts (origin/master, 2026-11-16)
 
-- `end_game` (refbox/src/tournament_manager/mod.rs ~2226) loops only over the Black and White foul lists and skips
+- `end_game` (refbox/src/tournament_manager/mod.rs, as of 2026-11-16) loops only over the Black and White foul lists and skips
   fouls with no player. Equal fouls live in a separate list (`fouls[None]`) the loop never visits — so the fix is
   both: drop the player check AND include the Equal list. Test to rewrite: `end_game_sends_only_fully_attributed_fouls`.
 - `foul_add_can_commit` (refbox/src/app/view_builders/keypad_pages/foul_add.rs) requires a number once BLACK/WHITE is
   picked; its test `foul_individual_needs_number` pins that and must change.
-- The commit site (refbox/src/app/mod.rs ~5285) turns the keypad number into `Some(n)` for BLACK/WHITE; a blank
+- The commit site (refbox/src/app/mod.rs, as of 2026-11-16) turns the keypad number into `Some(n)` for BLACK/WHITE; a blank
   keypad is 0, so 0 must map to `None`. Check the edit path (changing an existing foul) the same way.
 - The foul list already shows a foul with no player (Equal fouls use it today).
 - `GameStats::add_foul` already serialises null player/side (unit test

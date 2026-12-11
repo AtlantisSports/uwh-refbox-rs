@@ -119,3 +119,8 @@ player/side.
   coordinator. Every new test was seen failing on its assertion before its fix.
 - Final review (5 minors): `docs/third-party-integration.md` and
   `docs/backlog/single-period-game-has-no-confirm-window/NOTE.md` updated, as this change made them wrong.
+- 2026-12-12, after the Portal went live: rebased over 167 master commits (clean), re-reviewed (code-review, high).
+  Its one important finding (alike fouls or penalties added in one APPLY can share an occurredOn and make the
+  Portal refuse the game's whole stats) was fixed, tested and cleared by the portal coordinator, then PARKED by the
+  PO as unlikely: `docs/backlog/stats-duplicate-same-apply/` (main checkout). The spec's portal status line now
+  says live.

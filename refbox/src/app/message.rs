@@ -96,10 +96,11 @@ pub enum Message {
         canceled: bool,
     },
     ShowGameDetails,
-    /// Operator tapped the power button on the game-info page. Opens the
+    /// Operator tapped the power button on the Settings main page. Opens the
     /// Pi power page (`AppState::PowerPage`).
     OpenPowerPage,
-    /// Back on the Pi power page: returns to the Settings page it was opened from.
+    /// Back on the Pi power page: returns to the Settings page it was opened from,
+    /// or the main page if no Settings edit is open.
     ClosePowerPage,
     /// Operator picked one of the three actions on the Pi power page.
     PowerAction(PowerAction),

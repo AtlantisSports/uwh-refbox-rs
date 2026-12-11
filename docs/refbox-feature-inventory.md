@@ -360,7 +360,7 @@ are built by `refbox/src/app/view_builders/game_info_table.rs:85` and drawn by
 ### Game Information screen
 
 How you reach it: tap the game information table, the game number line or "INFORMATION" on the Main
-screen (SCR-MAIN-06/07/08), or "BACK" on the Power page. No title. Built by
+screen (SCR-MAIN-06/07/08). No title. Built by
 `refbox/src/app/view_builders/game_info.rs:39`. Shows the time banner (short) and the timeout ribbon.
 
 - **SCR-GAMEINFO-01** · Time banner (short version) · See SCR-BANNER · Always · — ·
@@ -831,8 +831,9 @@ SCR-CONFIRM-14 instead and nothing happens (`refbox/src/app/mod.rs:6056`).
 - **SCR-POWER-03** · "RESTART REFBOX" `restart-refbox` (blue) · Closes and restarts the refbox app ·
   Always on this page; refused if a game started while the page was open · —, or SCR-CONFIRM-14 ·
   `refbox/src/app/view_builders/power.rs:30`
-- **SCR-POWER-04** · "BACK" `back` (red) · Leaves the page · Always · Game Information (not the Settings
-  page it was opened from) · `refbox/src/app/view_builders/power.rs:41`
+- **SCR-POWER-04** · "BACK" `back` (red) · Leaves the page · Always · The Settings main page it was
+  opened from (the Main screen if no Settings edit is open) · `refbox/src/app/view_builders/power.rs:41`,
+  handler `refbox/src/app/mod.rs:6053`
 
 ## Group (b): Settings
 

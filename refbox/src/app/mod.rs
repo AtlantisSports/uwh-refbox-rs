@@ -5356,7 +5356,10 @@ impl RefBoxApp {
                 let uncapped = changed_time(old, increase, secs, max, None);
                 *dur = new;
                 if let Some(limit) = cap_secs.filter(|_| new != uncapped) {
-                    info!("TIME EDIT: held a team timeout at its configured length ({limit} s)");
+                    info!(
+                        "TIME EDIT: held a team timeout at {} s (configured length {limit} s)",
+                        new.as_secs()
+                    );
                 }
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()

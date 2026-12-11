@@ -4,11 +4,11 @@
 
 **Goal:** In Hockey 3v3 the player-number grid shows every player on a roster of up to 12, laid out from the top exactly like 6v6.
 
-**Architecture:** One constant changes: `grid_cells(Mode::Hockey3V3)` goes from 6 to 12. `grid_rows` and `make_player_grid` already lay a 12-cell hockey grid out as four fixed-height rows directly under the panel title (the 6v6 layout), so 3v3 inherits it with no layout code change. Tests and doc comments that assume 6 follow.
+**Architecture:** One constant changes: `grid_cells(Mode::Hockey3V3)` goes from 6 to 12. `grid_rows` and `make_player_grid` already lay a 12-cell hockey grid out as four fixed-height rows that take all but about 10px of the panel below its title (the 6v6 layout), so 3v3 inherits it with no layout code change. Tests and doc comments that assume 6 follow.
 
 **Tech Stack:** Rust 2024, iced 0.13, refbox crate only.
 
-**Spec:** PO rulings, 2026-12-11 (coordination/handovers/roster.md and the roster lane chat):
+**Spec:** the PO's rulings of 2026-12-11, quoted here as their only record:
 - "the fix I want is to have the player numbers top justified, like in 6v6 mode, and yes do not drop any"
 - "hockey will never have more than 12, so we do not need to accommodate 13+ or create any special rules"
 - The game-end roster re-check is PARKED (docs/backlog/recheck-rosters-at-game-end/NOTE.md), not in this plan.

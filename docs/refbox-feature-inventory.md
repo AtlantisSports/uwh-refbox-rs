@@ -556,8 +556,8 @@ banner and the timeout ribbon.
   the number pad, when all of these hold: keypad not forced; the chosen team has a roster from the
   game site (between games the roster for the next game is read live; during a game the copy taken at
   kick-off is used); and the number already entered, if any, is on that roster. Otherwise the number
-  pad is shown · — · `refbox/src/app/view_builders/keypad_pages/player_grid.rs:114`,
-  `player_grid.rs:393`, size limit `player_grid.rs:88`, roster choice `refbox/src/app/mod.rs:9481`
+  pad is shown · — · `refbox/src/app/view_builders/keypad_pages/player_grid.rs:115`,
+  `player_grid.rs:394`, size limit `player_grid.rs:89`, roster choice `refbox/src/app/mod.rs:9481`
 - **SCR-KEYPAD-04** · Tapping a team button clears the number · Tapping either team button on a player
   page (the chosen one included) resets the number to none, because a number means a different person
   on each roster · Player pages · — ·
@@ -3897,16 +3897,16 @@ none was run.
   `refbox/src/app/mod.rs:4806`, revert `refbox/src/app/mod.rs:4816`, title `refbox/src/main.rs:708`
 
 - **BEH-MODE-02** · Changing between Hockey 6v6 and Hockey 3v3. APPLY on App Options saves the change
-  at once, with no confirmation and no restart, during a game too. From then on the penalty buttons,
-  the length a new penalty starts on (BEH-PENALTY-01) follow the new mode; the player grid
-  (SCR-KEYPAD-03) is 12 cells in both. Penalties already given keep their length. The game and its clock, the event
-  link and live updates (BEH-PORTAL-20) carry on unchanged, as both modes use the UWH Portal · 6v6 /
-  3v3 · SCR-APPOPTS-01, SCR-APPOPTS-11, SCR-KEYPAD-03 · same Portal
+  at once, with no confirmation and no restart, during a game too. From then on the penalty buttons
+  and the length a new penalty starts on (BEH-PENALTY-01) follow the new mode; the player grid
+  (SCR-KEYPAD-03) is 12 cells in both. Penalties already given keep their length. The game and its
+  clock, the event link and live updates (BEH-PORTAL-20) carry on unchanged, as both modes use the
+  UWH Portal · 6v6 / 3v3 · SCR-APPOPTS-01, SCR-APPOPTS-11, SCR-KEYPAD-03 · same Portal
   `refbox/src/app/view_builders/shared_elements.rs:459`, saved `refbox/src/app/mod.rs:3652`, penalty
   buttons `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:27`, new penalty
   `refbox/src/app/view_builders/penalties.rs:24`, kept length
   `refbox/src/tournament_manager/penalty.rs:49`, grid
-  `refbox/src/app/view_builders/keypad_pages/player_grid.rs:72`
+  `refbox/src/app/view_builders/keypad_pages/player_grid.rs:73`
 
 - **BEH-MODE-03** · Changing to or from Rugby, or to Beep Test, on App Options. APPLY first makes the
   site checks of SCR-APPOPTS-11: with the Portal as source, a change to or from Rugby moves the refbox
@@ -3968,7 +3968,7 @@ none was run.
   defaults are the same in Hockey and Rugby · all · SCR-KEYPAD-03, SCR-BANNER-08, SCR-BANNER-09,
   SCR-GITABLE-08, SCR-APPOPTS-08 · penalties
   `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:27`, grid
-  `refbox/src/app/view_builders/keypad_pages/player_grid.rs:56`, `player_grid.rs:72`, Portal name
+  `refbox/src/app/view_builders/keypad_pages/player_grid.rs:56`, `player_grid.rs:73`, Portal name
   `refbox/src/app/view_builders/shared_elements.rs:452`, logo `shared_elements.rs:526`, play/pause
   `shared_elements.rs:987`, Stop Clock `refbox/src/app/view_builders/game_info_table.rs:211`, live
   updates `refbox/src/config.rs:519`, Beep Test clock `refbox/src/app/mod.rs:9799`, game settings with

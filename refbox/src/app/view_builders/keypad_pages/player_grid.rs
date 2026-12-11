@@ -64,10 +64,11 @@ fn grid_fills_height(mode: Mode) -> bool {
 
 /// Cells the grid shows for a mode: the largest roster that mode carries.
 /// A hockey roster never exceeds 12 players in either 6v6 or 3v3 (PO,
-/// 2026-12-11), so both share the 12-cell grid and lay it out the same way,
-/// from the top of the panel. 3v3 once had 6 cells, and a 7-player 3v3 roster
-/// at a live event lost its highest number. `BeepTest` has no player
-/// attribution at all, so it has no grid.
+/// 2026-12-11), so both share the 12-cell grid and look identical: four rows
+/// that fill the panel below its title, numbers packed from the top-left cell.
+/// 3v3 once had 6 cells, two rows at the bottom of the panel, and a 7-player
+/// 3v3 roster at a live event lost its highest number. `BeepTest` has no
+/// player attribution at all, so it has no grid.
 pub(super) fn grid_cells(mode: Mode) -> usize {
     match mode {
         Mode::Hockey3V3 => 12,
@@ -149,6 +150,18 @@ mod tests {
         let rows = grid_rows(&[15, 2, 3, 6, 11, 13, 14], Mode::Hockey3V3);
         let shown: Vec<u8> = rows.iter().flatten().flatten().copied().collect();
         assert_eq!(shown, vec![2, 3, 6, 11, 13, 14, 15]);
+    }
+
+    /// Pins the PO's ruling that a hockey roster runs to 12 in 3v3 as in 6v6:
+    /// a full 3v3 roster takes every cell, so a smaller 3v3 grid cannot come
+    /// back while `cells_per_mode` is edited to match it.
+    #[test]
+    fn twelve_player_3v3_roster_fills_the_grid() {
+        let numbers: Vec<u8> = (1..=12).collect();
+        let rows = grid_rows(&numbers, Mode::Hockey3V3);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[3], vec![Some(10), Some(11), Some(12)]);
+        assert!(rows.iter().flatten().all(Option::is_some));
     }
 
     #[test]

@@ -161,16 +161,16 @@ brightness = { $brightness ->
 
 waiting = WAITING
 add = ADD
-half-length = HALF LEN
-half-time-lenght = HALF TIME LEN
+half-length = HALF LENGTH
+half-time-lenght = HALF TIME LENGTH
 game-block = GAME BLOCK
 game-block-full = GAME BLOCK:
 game-block-too-short = Too short to fit the game plus the minimum break
 game-block-tight = Tight — team timeouts could push games past their slot
-min-break = MIN BREAK
+min-break = MINIMUM BREAK
 pre-ot-break-abreviated = PRE OT BREAK
-ot-half-len = OT HALF LEN
-ot-half-tm-len = OT HLF TM LEN
+ot-half-len = OVERTIME HALF LENGTH
+ot-half-tm-len = OVERTIME HALF TIME LENGTH
 pre-sd-break = PRE SD BREAK
 language = LANGUAGE
 portal-login-code = CODE
@@ -467,7 +467,7 @@ portal-advisory-at-game-end = Connection issue detected. Score will still be que
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 HALVES
 one-period = 1 PERIOD
-game-len = GAME LEN
+game-len = GAME LENGTH
 
 # Self-update / Updates page
 check-version = Check Version

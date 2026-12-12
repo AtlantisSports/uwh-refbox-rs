@@ -175,9 +175,9 @@ min-break = DESCANSO MÍNIMO
 pre-ot-break-abreviated = DESCANSO PREVIO
     A LA PRORROGA
 ot-half-len = DURACIÓN DE LA
-    MITAD DEL T/E
-ot-half-tm-len = DURACIÓN DEL MEDIO
-    TIEMPO DEL T/E
+    MITAD DEL TIEMPO EXTRA
+ot-half-tm-len = DURACIÓN DEL MEDIO TIEMPO
+    DEL TIEMPO EXTRA
 pre-sd-break = DESCANSO PREVIO
     A MUERTE SÚBITA
 language = IDIOMA

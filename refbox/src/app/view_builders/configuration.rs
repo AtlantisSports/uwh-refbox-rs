@@ -2138,6 +2138,27 @@ fn page_apply_enabled(
         && !config_has_too_short_length(config, uses_remote)
 }
 
+/// The length-edit page's title, in full words. Lifted out of the view so a test
+/// can pin it.
+fn length_editor_title(param: LengthParameter, single_half: bool) -> String {
+    match param {
+        LengthParameter::Half => {
+            if single_half {
+                fl!("game-len")
+            } else {
+                fl!("half-length")
+            }
+        }
+        LengthParameter::HalfTime => fl!("half-time-lenght"),
+        LengthParameter::GameBlock => fl!("game-block"),
+        LengthParameter::MinimumBetweenGame => fl!("min-break"),
+        LengthParameter::PreOvertime => fl!("pre-ot-break-full"),
+        LengthParameter::OvertimeHalf => fl!("ot-half-len"),
+        LengthParameter::OvertimeHalfTime => fl!("ot-half-tm-len"),
+        LengthParameter::PreSuddenDeath => fl!("pre-sudden-death-break"),
+    }
+}
+
 pub(in super::super) fn build_game_parameter_editor<'a>(
     data: ViewData<'_, '_>,
     param: LengthParameter,
@@ -2153,22 +2174,7 @@ pub(in super::super) fn build_game_parameter_editor<'a>(
         ..
     } = data;
 
-    let title = match param {
-        LengthParameter::Half => {
-            if single_half {
-                fl!("game-len")
-            } else {
-                fl!("half-length")
-            }
-        }
-        LengthParameter::HalfTime => fl!("half-time-lenght"),
-        LengthParameter::GameBlock => fl!("game-block"),
-        LengthParameter::MinimumBetweenGame => fl!("min-break"),
-        LengthParameter::PreOvertime => fl!("pre-ot-break-abreviated"),
-        LengthParameter::OvertimeHalf => fl!("ot-half-len"),
-        LengthParameter::OvertimeHalfTime => fl!("ot-half-tm-len"),
-        LengthParameter::PreSuddenDeath => fl!("pre-sd-break"),
-    };
+    let title = length_editor_title(param, single_half);
 
     // Live Game Block validation: build a staged copy of the config with the
     // value currently being edited (and the staged 2-halves/1-period choice)
@@ -4407,5 +4413,37 @@ mod tests {
                 } if (show_countdown, audible_countdown) == expected
             ));
         }
+    }
+
+    #[test]
+    fn length_editor_titles_are_spelled_out() {
+        use LengthParameter::*;
+        assert_eq!(length_editor_title(Half, false), "HALF LENGTH");
+        assert_eq!(length_editor_title(Half, true), "GAME LENGTH");
+        assert_eq!(length_editor_title(HalfTime, false), "HALF TIME LENGTH");
+        assert_eq!(length_editor_title(GameBlock, false), "GAME BLOCK");
+        assert_eq!(
+            length_editor_title(MinimumBetweenGame, false),
+            "MINIMUM BREAK"
+        );
+        assert_eq!(
+            length_editor_title(PreOvertime, false),
+            "PRE OVERTIME BREAK"
+        );
+        assert_eq!(
+            length_editor_title(OvertimeHalf, false),
+            "OVERTIME HALF LENGTH"
+        );
+        assert_eq!(
+            length_editor_title(OvertimeHalfTime, false),
+            "OVERTIME HALF TIME LENGTH"
+        );
+        assert_eq!(
+            length_editor_title(PreSuddenDeath, false),
+            "PRE SUDDEN DEATH BREAK"
+        );
+        // The top bar keeps its short names (PO 2026-12-12).
+        assert_eq!(fl!("pre-ot-break-abreviated"), "PRE OT BREAK");
+        assert_eq!(fl!("pre-sd-break"), "PRE SD BREAK");
     }
 }

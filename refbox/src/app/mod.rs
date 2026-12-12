@@ -1602,6 +1602,72 @@ impl PageEntrySnapshot {
     }
 }
 
+/// The page-entry snapshot of `page` taken from `edited`: the fields that page
+/// owns, as `edited` holds them now. `None` for Main and User, which own none.
+fn page_snapshot(page: ConfigPage, edited: &EditableSettings) -> Option<PageEntrySnapshot> {
+    let snapshot = match page {
+        ConfigPage::CustomSite(_) => PageEntrySnapshot::CustomSite {
+            custom_site: edited.custom_site.clone(),
+        },
+        ConfigPage::Game => PageEntrySnapshot::Game {
+            config: edited.config.clone(),
+            game_number: edited.game_number.clone(),
+            courts: edited.courts,
+            source: edited.source,
+            current_event_id: edited.current_event_id.clone(),
+            current_court: edited.current_court.clone(),
+            schedule: edited.schedule.clone(),
+        },
+        ConfigPage::App => PageEntrySnapshot::App {
+            source: edited.source,
+            current_event_id: edited.current_event_id.clone(),
+            current_court: edited.current_court.clone(),
+            schedule: edited.schedule.clone(),
+            mode: edited.mode,
+            collect_scorer_cap_num: edited.collect_scorer_cap_num,
+            track_fouls_and_warnings: edited.track_fouls_and_warnings,
+            force_keypad_numbers: edited.force_keypad_numbers,
+            show_behind_schedule_time: edited.show_behind_schedule_time,
+            confirm_score: edited.confirm_score,
+            hide_time: edited.hide_time,
+            audible_countdown: edited.audible_countdown,
+            live_updates: edited.live_updates,
+        },
+        ConfigPage::Display => PageEntrySnapshot::Display {
+            white_on_right: edited.white_on_right,
+            brightness: edited.brightness,
+            front_display_layout: edited.front_display_layout,
+        },
+        ConfigPage::Sound => PageEntrySnapshot::Sound {
+            sound: edited.sound.clone(),
+        },
+        ConfigPage::Remotes(_, _) => PageEntrySnapshot::Remotes {
+            remotes: edited.sound.remotes.clone(),
+        },
+        ConfigPage::Language => PageEntrySnapshot::Language {
+            original_language: edited.original_language,
+            pending_language: edited.pending_language,
+        },
+        ConfigPage::Buzzer => PageEntrySnapshot::Buzzer {
+            buzzer_sound: edited.sound.buzzer_sound,
+        },
+        ConfigPage::Main | ConfigPage::User => return None,
+    };
+    Some(snapshot)
+}
+
+/// Whether `page`'s fields in `edited` all equal the live (applied) settings
+/// `live`. The page-entry snapshot cannot answer this: returning from a
+/// sub-page or a source switch re-takes it from edits that are not yet applied.
+/// DONE leaves Settings and drops the edit buffer, so it may only show when
+/// this holds. False for a page that owns no fields.
+fn page_matches_live(page: ConfigPage, edited: &EditableSettings, live: &EditableSettings) -> bool {
+    match page_snapshot(page, live) {
+        Some(snapshot) => !page_has_changes(page, edited, Some(&snapshot)),
+        None => false,
+    }
+}
+
 /// Which automatic sound the end of `period` calls for: `(end_starts_play,
 /// end_stops_play)`. A break ends by starting play and a half ends by stopping it.
 /// A sudden death stops play at 0:00 only when it has a maximum and so counts down
@@ -4511,53 +4577,8 @@ impl RefBoxApp {
         let Some(edited) = self.edited_settings.as_ref() else {
             return;
         };
-        let snapshot = match page {
-            ConfigPage::CustomSite(_) => PageEntrySnapshot::CustomSite {
-                custom_site: edited.custom_site.clone(),
-            },
-            ConfigPage::Game => PageEntrySnapshot::Game {
-                config: edited.config.clone(),
-                game_number: edited.game_number.clone(),
-                courts: edited.courts,
-                source: edited.source,
-                current_event_id: edited.current_event_id.clone(),
-                current_court: edited.current_court.clone(),
-                schedule: edited.schedule.clone(),
-            },
-            ConfigPage::App => PageEntrySnapshot::App {
-                source: edited.source,
-                current_event_id: edited.current_event_id.clone(),
-                current_court: edited.current_court.clone(),
-                schedule: edited.schedule.clone(),
-                mode: edited.mode,
-                collect_scorer_cap_num: edited.collect_scorer_cap_num,
-                track_fouls_and_warnings: edited.track_fouls_and_warnings,
-                force_keypad_numbers: edited.force_keypad_numbers,
-                show_behind_schedule_time: edited.show_behind_schedule_time,
-                confirm_score: edited.confirm_score,
-                hide_time: edited.hide_time,
-                audible_countdown: edited.audible_countdown,
-                live_updates: edited.live_updates,
-            },
-            ConfigPage::Display => PageEntrySnapshot::Display {
-                white_on_right: edited.white_on_right,
-                brightness: edited.brightness,
-                front_display_layout: edited.front_display_layout,
-            },
-            ConfigPage::Sound => PageEntrySnapshot::Sound {
-                sound: edited.sound.clone(),
-            },
-            ConfigPage::Remotes(_, _) => PageEntrySnapshot::Remotes {
-                remotes: edited.sound.remotes.clone(),
-            },
-            ConfigPage::Language => PageEntrySnapshot::Language {
-                original_language: edited.original_language,
-                pending_language: edited.pending_language,
-            },
-            ConfigPage::Buzzer => PageEntrySnapshot::Buzzer {
-                buzzer_sound: edited.sound.buzzer_sound,
-            },
-            ConfigPage::Main | ConfigPage::User => return,
+        let Some(snapshot) = page_snapshot(page, edited) else {
+            return;
         };
         self.page_entry_snapshot = Some(snapshot);
     }
@@ -4575,6 +4596,45 @@ impl RefBoxApp {
     fn persist_config(&self) {
         if let Err(e) = confy::store(APP_NAME, None, &self.config) {
             error!("Failed to persist config: {e}");
+        }
+    }
+
+    /// The settings as they are live (applied) right now, in the editor's
+    /// shape. Locks `self.tm` for the game config, so never call it while a
+    /// `tm` guard is held.
+    fn live_editable_settings(&self, uwhportal_token_valid: Option<bool>) -> EditableSettings {
+        EditableSettings {
+            config: self.tm.lock().config().clone(),
+            game_number: if self.snapshot.current_period == GamePeriod::BetweenGames {
+                self.snapshot.next_game_number.clone()
+            } else {
+                self.snapshot.game_number.clone()
+            },
+            white_on_right: self.config.hardware.white_on_right,
+            brightness: self.config.hardware.brightness,
+            front_display_layout: self.config.front_display_layout,
+            source: self.source,
+            remembered_remote: self.config.remembered_remote,
+            custom_site: self.config.custom_site.clone(),
+            uwhportal_token_valid,
+            current_event_id: self.current_event_id.clone(),
+            current_court: self.current_court.clone(),
+            schedule: self.schedule.clone(),
+            sound: self.config.sound.clone(),
+            mode: self.config.mode,
+            hide_time: self.config.hide_time,
+            courts: self.config.courts_in_use(),
+            collect_scorer_cap_num: self.config.collect_scorer_cap_num,
+            track_fouls_and_warnings: self.config.track_fouls_and_warnings,
+            force_keypad_numbers: self.config.force_keypad_numbers,
+            show_behind_schedule_time: self.config.show_behind_schedule_time,
+            confirm_score: self.config.confirm_score,
+            audible_countdown: self.config.audible_countdown,
+            live_updates: self.config.live_updates,
+            pending_language: None,
+            original_language: None,
+            beep_test_levels: None,
+            selected_level: 0,
         }
     }
 
@@ -4610,39 +4670,7 @@ impl RefBoxApp {
             Some(false)
         };
 
-        let edited_settings = EditableSettings {
-            config: self.tm.lock().config().clone(),
-            game_number: if self.snapshot.current_period == GamePeriod::BetweenGames {
-                self.snapshot.next_game_number.clone()
-            } else {
-                self.snapshot.game_number.clone()
-            },
-            white_on_right: self.config.hardware.white_on_right,
-            brightness: self.config.hardware.brightness,
-            front_display_layout: self.config.front_display_layout,
-            source: self.source,
-            remembered_remote: self.config.remembered_remote,
-            custom_site: self.config.custom_site.clone(),
-            uwhportal_token_valid,
-            current_event_id: self.current_event_id.clone(),
-            current_court: self.current_court.clone(),
-            schedule: self.schedule.clone(),
-            sound: self.config.sound.clone(),
-            mode: self.config.mode,
-            hide_time: self.config.hide_time,
-            courts: self.config.courts_in_use(),
-            collect_scorer_cap_num: self.config.collect_scorer_cap_num,
-            track_fouls_and_warnings: self.config.track_fouls_and_warnings,
-            force_keypad_numbers: self.config.force_keypad_numbers,
-            show_behind_schedule_time: self.config.show_behind_schedule_time,
-            confirm_score: self.config.confirm_score,
-            audible_countdown: self.config.audible_countdown,
-            live_updates: self.config.live_updates,
-            pending_language: None,
-            original_language: None,
-            beep_test_levels: None,
-            selected_level: 0,
-        };
+        let edited_settings = self.live_editable_settings(uwhportal_token_valid);
 
         self.edited_settings = Some(edited_settings);
 
@@ -9688,18 +9716,36 @@ impl RefBoxApp {
             }
             AppState::WarningsSummaryPage => build_warnings_summary_page(data),
             AppState::PowerPage => build_power_page(data),
-            AppState::EditGameConfig(page) => build_game_config_edit_page(
-                data,
-                self.edited_settings.as_ref().unwrap(),
-                &self.events,
-                page,
-                self.page_entry_snapshot.as_ref(),
-                self.power_controls_visible(),
-                site_serves(
-                    self.current_site.kind,
-                    self.edited_settings.as_ref().unwrap().source,
-                ),
-            ),
+            AppState::EditGameConfig(page) => {
+                let edited = self.edited_settings.as_ref().unwrap();
+                // DONE drops the edit buffer, so it may show only while the page's
+                // edits equal the live settings (see `page_matches_live`).
+                // `live_editable_settings` locks `self.tm`; the only other guard in
+                // this function is scoped to the `clock_running` block above and is
+                // already dropped here.
+                let done_allowed = match page {
+                    ConfigPage::Game
+                    | ConfigPage::App
+                    | ConfigPage::Display
+                    | ConfigPage::Sound => {
+                        page_matches_live(page, edited, &self.live_editable_settings(None))
+                    }
+                    // Language has no sub-page, so its entry snapshot (the language
+                    // the app runs in) is never re-taken from unapplied edits.
+                    ConfigPage::Language => true,
+                    _ => false,
+                };
+                build_game_config_edit_page(
+                    data,
+                    edited,
+                    &self.events,
+                    page,
+                    self.page_entry_snapshot.as_ref(),
+                    self.power_controls_visible(),
+                    site_serves(self.current_site.kind, edited.source),
+                    done_allowed,
+                )
+            }
             AppState::ParameterEditor(param, dur, single_half) => build_game_parameter_editor(
                 data,
                 param,
@@ -15930,5 +15976,67 @@ mod untag_tests {
             changed_time(Duration::from_millis(500), false, 60, max, None),
             Duration::from_micros(1)
         );
+    }
+}
+
+#[cfg(test)]
+mod done_gate_tests {
+    use super::*;
+
+    /// Live settings, in the editor's shape, as `live_editable_settings` builds them.
+    fn live() -> EditableSettings {
+        EditableSettings::default()
+    }
+
+    #[test]
+    fn unapplied_sound_edit_hides_done() {
+        let live = live();
+        let mut edited = live.clone();
+        edited.sound.whistle_enabled = !live.sound.whistle_enabled;
+        // Returning from Remotes or Buzzer re-takes Sound's entry snapshot from
+        // the unapplied edit, so the page reports no changes...
+        let entry = page_snapshot(ConfigPage::Sound, &edited);
+        assert!(!page_has_changes(
+            ConfigPage::Sound,
+            &edited,
+            entry.as_ref()
+        ));
+        // ...yet the whistle change is not live, so DONE must not show.
+        assert!(!page_matches_live(ConfigPage::Sound, &edited, &live));
+    }
+
+    #[test]
+    fn untouched_page_matches_live() {
+        let live = live();
+        let edited = live.clone();
+        for page in [
+            ConfigPage::Game,
+            ConfigPage::App,
+            ConfigPage::Display,
+            ConfigPage::Sound,
+        ] {
+            assert!(page_matches_live(page, &edited, &live), "{page:?}");
+        }
+    }
+
+    #[test]
+    fn unapplied_game_edit_hides_done() {
+        let live = live();
+        let mut edited = live.clone();
+        edited.current_court = Some(String::from("Court 2"));
+        assert_ne!(edited.current_court, live.current_court);
+        // Returning from the custom site page re-takes Game's entry snapshot
+        // from the unapplied edit.
+        let entry = page_snapshot(ConfigPage::Game, &edited);
+        assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
+        assert!(!page_matches_live(ConfigPage::Game, &edited, &live));
+    }
+
+    #[test]
+    fn pages_without_fields_never_match_live() {
+        let live = live();
+        for page in [ConfigPage::Main, ConfigPage::User] {
+            assert!(!page_matches_live(page, &live, &live), "{page:?}");
+        }
     }
 }

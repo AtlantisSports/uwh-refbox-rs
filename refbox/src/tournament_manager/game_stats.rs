@@ -87,7 +87,7 @@ impl GameStats {
     }
 
     pub(crate) fn add_penalty(&mut self, penalty: &Penalty, color: Color) {
-        self.events.push(penalty_event(penalty, color));
+        self.push_distinct(penalty_event(penalty, color));
     }
 
     pub(crate) fn add_foul(&mut self, details: &InfractionDetails, color: Option<Color>) {
@@ -99,6 +99,27 @@ impl GameStats {
             occurred_on: calculate_timestamp(details.start_instant),
             called: details.infraction,
         };
+        self.push_distinct(event);
+    }
+
+    /// Records `event`, first moving its `occurredOn` later until no recorded event with the same
+    /// portal key (type, cap number, side) lies within a millisecond of it.
+    ///
+    /// The portal refuses the whole upload when two events match on that key and `occurredOn`.
+    /// Items added in one APPLY on an overview page share one instant, so two numberless fouls
+    /// for a team, two equal fouls, or two penalties for one player would otherwise reach it
+    /// nanoseconds apart and may collide. A millisecond is far below anything shown or meant.
+    fn push_distinct(&mut self, mut event: Event) {
+        let one_ms = time::Duration::milliseconds(1);
+        while let Some(clash) = self
+            .events
+            .iter()
+            .filter(|e| portal_key(e) == portal_key(&event))
+            .map(occurred_on)
+            .find(|t| (*t - occurred_on(&event)).abs() < one_ms)
+        {
+            set_occurred_on(&mut event, clash + one_ms);
+        }
         self.events.push(event);
     }
 
@@ -237,6 +258,44 @@ enum Event {
     },
 }
 
+/// The fields besides `occurredOn` the portal compares to call an event a duplicate: its type,
+/// cap number and side.
+fn portal_key(event: &Event) -> (&'static str, Option<u8>, Option<&str>) {
+    match event {
+        Event::Goal {
+            player_cap_number,
+            side,
+            ..
+        } => ("goal", Some(*player_cap_number), Some(side.as_str())),
+        Event::Penalty {
+            player_cap_number,
+            side,
+            ..
+        } => ("penalty", Some(*player_cap_number), Some(side.as_str())),
+        Event::Foul {
+            player_cap_number,
+            side,
+            ..
+        } => ("foul", *player_cap_number, side.as_deref()),
+    }
+}
+
+fn occurred_on(event: &Event) -> OffsetDateTime {
+    match event {
+        Event::Goal { occurred_on, .. }
+        | Event::Penalty { occurred_on, .. }
+        | Event::Foul { occurred_on, .. } => *occurred_on,
+    }
+}
+
+fn set_occurred_on(event: &mut Event, time: OffsetDateTime) {
+    match event {
+        Event::Goal { occurred_on, .. }
+        | Event::Penalty { occurred_on, .. }
+        | Event::Foul { occurred_on, .. } => *occurred_on = time,
+    }
+}
+
 fn calculate_timestamp(instant: Instant) -> OffsetDateTime {
     let now = Instant::now();
     let mut timestamp = OffsetDateTime::now_utc();
@@ -304,6 +363,53 @@ mod tests {
         let neither = fouls.iter().find(|e| e["side"].is_null()).unwrap();
         assert!(neither["playerCapNumber"].is_null());
         assert_eq!(neither["called"], "DelayOfGame");
+    }
+
+    /// The portal refuses a whole upload when two of its events share type, cap number, side and
+    /// `occurredOn`. Fouls (and penalties) added in one APPLY on an overview page share one
+    /// instant, so two numberless fouls for a team, two equal fouls, or two penalties for one
+    /// player must still reach the wire at least a millisecond apart.
+    #[test]
+    fn events_alike_from_one_instant_get_distinct_occurred_on() {
+        let now = Instant::now();
+        let foul = |player| InfractionDetails {
+            player_number: player,
+            start_period: GamePeriod::FirstHalf,
+            start_time: Duration::from_secs(880),
+            start_instant: now,
+            infraction: Infraction::FreeArm,
+        };
+        let penalty = Penalty {
+            kind: PenaltyKind::OneMinute,
+            player_number: 4,
+            start_period: GamePeriod::FirstHalf,
+            start_time: Duration::from_secs(880),
+            start_instant: now,
+            infraction: Infraction::FreeArm,
+        };
+
+        let mut stats = GameStats::new("1");
+        stats.add_foul(&foul(None), Some(Color::Black));
+        stats.add_foul(&foul(None), Some(Color::Black));
+        stats.add_foul(&foul(None), Some(Color::Black));
+        stats.add_foul(&foul(None), None);
+        stats.add_foul(&foul(None), None);
+        stats.add_penalty(&penalty, Color::White);
+        stats.add_penalty(&penalty, Color::White);
+
+        let one_ms = time::Duration::milliseconds(1);
+        for (i, a) in stats.events.iter().enumerate() {
+            for b in &stats.events[i + 1..] {
+                if portal_key(a) == portal_key(b) {
+                    let gap = (occurred_on(a) - occurred_on(b)).abs();
+                    assert!(gap >= one_ms, "{a:?} and {b:?} are only {gap} apart");
+                }
+            }
+        }
+        // Events that differ in any key field keep their own time untouched.
+        let black = occurred_on(&stats.events[0]);
+        let equal = occurred_on(&stats.events[3]);
+        assert!((black - equal).abs() < one_ms);
     }
 
     /// Two events from one instant get `occurredOn`s that jitter against each other from build

@@ -5937,6 +5937,18 @@ impl RefBoxApp {
                         0
                     }
                 };
+                if let KeypadPage::WarningAdd {
+                    origin,
+                    ref mut team_warning,
+                    ..
+                } = page
+                {
+                    *team_warning = initial_team_warning(
+                        *team_warning,
+                        origin.is_none(),
+                        self.config.collect_scorer_cap_num,
+                    );
+                }
                 self.app_state = AppState::KeypadPage(page, init_val);
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
@@ -7415,7 +7427,10 @@ impl RefBoxApp {
                             _,
                         ) = self.app_state
                         {
-                            *team_warning ^= true
+                            // A tap queued before the button greyed must not switch it.
+                            if team_warning_toggle_allowed(self.config.collect_scorer_cap_num) {
+                                *team_warning ^= true
+                            }
                         } else {
                             unreachable!()
                         }
@@ -9691,12 +9706,11 @@ impl RefBoxApp {
                     data,
                     page,
                     player_num,
-                    self.config.fouls_tracked(),
+                    &self.config,
                     self.edited_settings
                         .as_ref()
                         .map(|e| (e.game_number.clone(), e.courts)),
                     &rosters,
-                    self.config.keypad_numbers_forced(),
                 )
             }
             AppState::GameDetailsPage(is_refreshing) => {

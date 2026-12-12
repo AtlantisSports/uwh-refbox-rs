@@ -3,6 +3,7 @@ use super::{
     theme::{MEDIUM_TEXT, MIN_BUTTON_SIZE, PADDING, SPACING},
     *,
 };
+use crate::config::Config;
 use iced::{
     Length,
     alignment::{Horizontal, Vertical},
@@ -35,6 +36,7 @@ use foul_add::*;
 
 mod warning_add;
 use warning_add::*;
+pub(crate) use warning_add::{initial_team_warning, team_warning_toggle_allowed};
 
 mod player_grid;
 use player_grid::*;
@@ -46,11 +48,14 @@ pub(in super::super) fn build_keypad_page<'a>(
     data: ViewData<'_, '_>,
     page: KeypadPage,
     player_num: u32,
-    track_fouls_and_warnings: bool,
+    config: &Config,
     original_game: Option<(String, u8)>,
     rosters: &BlackWhiteBundle<Vec<u8>>,
-    force_keypad_numbers: bool,
 ) -> Element<'a, Message> {
+    let track_fouls_and_warnings = config.fouls_tracked();
+    let force_keypad_numbers = config.keypad_numbers_forced();
+    let collect_scorer_cap_num = config.collect_scorer_cap_num;
+
     let ViewData {
         snapshot,
         mode,
@@ -61,7 +66,7 @@ pub(in super::super) fn build_keypad_page<'a>(
     } = data;
 
     // Single source of truth for every question the panel asks about this page.
-    let role = panel_role(&page);
+    let role = panel_role(&page, collect_scorer_cap_num);
     let enabled = role.is_enabled();
 
     // The team-timeout settings page does not use the shared number pad; it
@@ -162,6 +167,7 @@ pub(in super::super) fn build_keypad_page<'a>(
                     team_warning,
                     ret_to_overview,
                     player_num,
+                    team_warning_toggle_allowed(collect_scorer_cap_num),
                 ),
                 KeypadPage::PortalLogin(id, requested) => {
                     make_portal_login_page(id, requested, mode, source)
@@ -253,7 +259,10 @@ fn widest_panel_value(page: &KeypadPage) -> String {
     page.max_val().to_string()
 }
 
-fn panel_role(page: &KeypadPage) -> PanelRole {
+/// With cap numbers off (`collect_scorer_cap_num == false`) fouls and warnings
+/// name no player, so their panel greys like an equal foul's. Goals and
+/// penalties are not affected.
+fn panel_role(page: &KeypadPage, collect_scorer_cap_num: bool) -> PanelRole {
     match page {
         // A team goal names no individual, so it takes the same greyed panel an
         // equal foul and a team warning do.
@@ -265,6 +274,9 @@ fn panel_role(page: &KeypadPage) -> PanelRole {
             }
         }
         KeypadPage::Penalty(_, color, _, _) => PanelRole::Player(*color),
+        KeypadPage::FoulAdd { .. } | KeypadPage::WarningAdd { .. } if !collect_scorer_cap_num => {
+            PanelRole::TeamEntry
+        }
         KeypadPage::FoulAdd { color, .. } => match color {
             Some(color) => PanelRole::Player(*color),
             None => PanelRole::TeamEntry,
@@ -546,7 +558,64 @@ mod tests {
         ];
 
         for (page, expected) in cases {
-            assert_eq!(panel_role(page), *expected, "wrong role for {page:?}");
+            assert_eq!(panel_role(page, true), *expected, "wrong role for {page:?}");
+        }
+
+        // With cap numbers off, fouls and warnings name no player, so their
+        // panel greys like an equal foul's. Goals and penalties are unchanged.
+        let cap_off_cases: &[(KeypadPage, PanelRole)] = &[
+            (
+                KeypadPage::FoulAdd {
+                    origin: None,
+                    color: Some(GameColor::Black),
+                    infraction: Infraction::Unknown,
+                    ret_to_overview: false,
+                },
+                PanelRole::TeamEntry,
+            ),
+            (
+                KeypadPage::FoulAdd {
+                    origin: None,
+                    color: None,
+                    infraction: Infraction::Unknown,
+                    ret_to_overview: false,
+                },
+                PanelRole::TeamEntry,
+            ),
+            (
+                KeypadPage::WarningAdd {
+                    origin: None,
+                    color: GameColor::White,
+                    infraction: Infraction::Unknown,
+                    team_warning: false,
+                    ret_to_overview: false,
+                },
+                PanelRole::TeamEntry,
+            ),
+            (
+                KeypadPage::Penalty(
+                    None,
+                    GameColor::White,
+                    PenaltyKind::OneMinute,
+                    Infraction::Unknown,
+                ),
+                PanelRole::Player(GameColor::White),
+            ),
+            (
+                KeypadPage::AddScore {
+                    color: GameColor::Black,
+                    team_score: false,
+                },
+                PanelRole::Player(GameColor::Black),
+            ),
+        ];
+
+        for (page, expected) in cap_off_cases {
+            assert_eq!(
+                panel_role(page, false),
+                *expected,
+                "wrong role with cap numbers off for {page:?}"
+            );
         }
     }
 
@@ -610,7 +679,7 @@ mod tests {
                 reserved.chars().all(|character| character.is_ascii_digit()),
                 "reserved value {reserved:?} is not digits for {page:?}"
             );
-            let role = panel_role(&page);
+            let role = panel_role(&page, true);
             // Lengths grow with the value, so the cap is the case to check; 0
             // covers the no-player glyph and 1 a single digit.
             for value in [0, 1, page.max_val()] {

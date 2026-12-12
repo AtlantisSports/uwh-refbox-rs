@@ -2152,6 +2152,8 @@ fn length_editor_title(param: LengthParameter, single_half: bool) -> String {
         LengthParameter::HalfTime => fl!("half-time-lenght"),
         LengthParameter::GameBlock => fl!("game-block"),
         LengthParameter::MinimumBetweenGame => fl!("min-break"),
+        // These two share their text with the full period name shown during the break
+        // (shared_elements.rs): changing either key changes both screens.
         LengthParameter::PreOvertime => fl!("pre-ot-break-full"),
         LengthParameter::OvertimeHalf => fl!("ot-half-len"),
         LengthParameter::OvertimeHalfTime => fl!("ot-half-tm-len"),
@@ -4418,32 +4420,52 @@ mod tests {
     #[test]
     fn length_editor_titles_are_spelled_out() {
         use LengthParameter::*;
-        assert_eq!(length_editor_title(Half, false), "HALF LENGTH");
-        assert_eq!(length_editor_title(Half, true), "GAME LENGTH");
-        assert_eq!(length_editor_title(HalfTime, false), "HALF TIME LENGTH");
-        assert_eq!(length_editor_title(GameBlock, false), "GAME BLOCK");
+        // Which text each title uses. Compared through `fl!` so the test passes whatever
+        // language the machine running it is set to.
+        assert_eq!(length_editor_title(Half, false), fl!("half-length"));
+        assert_eq!(length_editor_title(Half, true), fl!("game-len"));
+        assert_eq!(
+            length_editor_title(HalfTime, false),
+            fl!("half-time-lenght")
+        );
+        assert_eq!(length_editor_title(GameBlock, false), fl!("game-block"));
         assert_eq!(
             length_editor_title(MinimumBetweenGame, false),
-            "MINIMUM BREAK"
+            fl!("min-break")
         );
         assert_eq!(
             length_editor_title(PreOvertime, false),
-            "PRE OVERTIME BREAK"
+            fl!("pre-ot-break-full")
         );
-        assert_eq!(
-            length_editor_title(OvertimeHalf, false),
-            "OVERTIME HALF LENGTH"
-        );
+        assert_eq!(length_editor_title(OvertimeHalf, false), fl!("ot-half-len"));
         assert_eq!(
             length_editor_title(OvertimeHalfTime, false),
-            "OVERTIME HALF TIME LENGTH"
+            fl!("ot-half-tm-len")
         );
         assert_eq!(
             length_editor_title(PreSuddenDeath, false),
-            "PRE SUDDEN DEATH BREAK"
+            fl!("pre-sudden-death-break")
         );
-        // The top bar keeps its short names (PO 2026-12-12).
-        assert_eq!(fl!("pre-ot-break-abreviated"), "PRE OT BREAK");
-        assert_eq!(fl!("pre-sd-break"), "PRE SD BREAK");
+        // The English wording, read from the file itself. The top bar keeps its short
+        // names (PO 2026-12-12).
+        let en_us = include_str!("../../../translations/en-US/refbox.ftl");
+        for line in [
+            "half-length = HALF LENGTH",
+            "game-len = GAME LENGTH",
+            "half-time-lenght = HALF TIME LENGTH",
+            "game-block = GAME BLOCK",
+            "min-break = MINIMUM BREAK",
+            "pre-ot-break-full = PRE OVERTIME BREAK",
+            "ot-half-len = OVERTIME HALF LENGTH",
+            "ot-half-tm-len = OVERTIME HALF TIME LENGTH",
+            "pre-sudden-death-break = PRE SUDDEN DEATH BREAK",
+            "pre-ot-break-abreviated = PRE OT BREAK",
+            "pre-sd-break = PRE SD BREAK",
+        ] {
+            assert!(
+                en_us.lines().any(|l| l == line),
+                "en-US is missing `{line}`"
+            );
+        }
     }
 }

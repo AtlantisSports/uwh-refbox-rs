@@ -148,6 +148,15 @@ on one line or wrapped onto two. A cut-off title: drop one word in that language
 The method (Xvfb capture vs the PO's walk) is settled with the coordinator when the GO is asked; the PO's leg-2 walk of
 the English page is owed either way.
 
+## Result of Task 2 (2026-12-12)
+
+All 15 languages PASS: every title on one line, nothing cut off, every script drawn (no blank glyphs).
+Taken headlessly (Xvfb, the docs lane's rcore.py, display :95, ports 29540/29541, private config, sound off) at the
+standard 945x691 window. All four long titles (pre-OT, pre-SD, OT half, OT half time) were shot per language and the
+editor box measured; the widest is ms-MY "PANJANG REHAT SEPARUH MASA TAMBAHAN" (box 835 of 945 px), then pt-PT (807),
+fr (757). ja/ko/th/tr/zh titles are narrower than the keypad row.
+
 ## Deviations
 
-(none yet)
+- Task 2 shot all four long titles per language instead of one: character count is a poor guide to pixel width
+  (e.g. id-ID pre-OT is wider than its OT half). Same launch, no extra cost.

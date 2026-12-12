@@ -6051,6 +6051,21 @@ impl RefBoxApp {
                         unreachable!()
                     }
                 }
+                // The number was just cleared; with cap numbers off it cannot be
+                // re-entered, so the warning must become a team warning to be saved.
+                if let AppState::KeypadPage(
+                    KeypadPage::WarningAdd {
+                        ref mut team_warning,
+                        ..
+                    },
+                    _,
+                ) = self.app_state
+                {
+                    *team_warning = team_warning_after_team_tap(
+                        *team_warning,
+                        self.config.collect_scorer_cap_num,
+                    );
+                }
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }

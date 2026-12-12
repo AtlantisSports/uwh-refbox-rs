@@ -1678,7 +1678,8 @@ NUMBER is NO.
   it on does not clear a number already entered: the number stays in the panel's title row, greyed,
   and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always
   shown. When TRACK CAP NUMBER is NO it cannot be tapped, and a new warning opens with it already on;
-  a warning being edited keeps what it was saved as, its number included ·
+  a warning being edited keeps what it was saved as, its number included. Tapping a team button
+  clears the number (SCR-KEYPAD-04) and, when TRACK CAP NUMBER is NO, makes it a team warning ·
   — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:79`, handler
   `refbox/src/app/mod.rs:7263`, saved without a number `refbox/src/app/mod.rs:5695`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,

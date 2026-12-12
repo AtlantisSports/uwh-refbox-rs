@@ -1342,6 +1342,62 @@ pub(super) fn cancel_or_back_label(has_changes: bool) -> String {
     }
 }
 
+/// What a settings page's green footer button is: `APPLY` (enabled when it
+/// carries a message, grey when it does not) or `DONE`, which leaves Settings.
+#[derive(Debug, Clone)]
+pub(super) enum ConfirmButton {
+    Apply(Option<Message>),
+    Done(Message),
+}
+
+impl ConfirmButton {
+    /// The label in the app's current language.
+    pub(super) fn label(&self) -> String {
+        match self {
+            Self::Apply(_) => fl!("apply"),
+            Self::Done(_) => fl!("done"),
+        }
+    }
+
+    /// The label in `lang`, for the language pickers, which draw their footer
+    /// in the *previewed* language.
+    pub(super) fn label_in(&self, lang: Language) -> &'static str {
+        match self {
+            Self::Apply(_) => lang.apply_text(),
+            Self::Done(_) => lang.done_text(),
+        }
+    }
+
+    /// The message the button sends, or `None` for a grey APPLY.
+    pub(super) fn message(self) -> Option<Message> {
+        match self {
+            Self::Apply(apply) => apply,
+            Self::Done(done) => Some(done),
+        }
+    }
+}
+
+/// Decides a settings page's green footer button. A page with pending changes
+/// shows `APPLY` carrying `apply` (`None` when Apply refuses the changes, which
+/// keeps a grey APPLY rather than offering DONE). A page with nothing pending
+/// shows `DONE` sending `done`; a page with no `done` keeps a grey APPLY.
+/// Like `cancel_or_back_label`, driven off the page's *has-changes* predicate,
+/// NOT its Apply-enabled flag.
+pub(super) fn confirm_button(
+    has_changes: bool,
+    apply: Option<Message>,
+    done: Option<Message>,
+) -> ConfirmButton {
+    if has_changes {
+        ConfirmButton::Apply(apply)
+    } else {
+        match done {
+            Some(done) => ConfirmButton::Done(done),
+            None => ConfirmButton::Apply(None),
+        }
+    }
+}
+
 /// A button that keeps `MIN_BUTTON_SIZE` whatever room the page has.
 ///
 /// Two kinds of caller, and the second is easy to misread as a tile:
@@ -2215,6 +2271,52 @@ mod tests {
         assert_eq!(cancel_or_back_label(true), fl!("cancel"));
         assert_eq!(cancel_or_back_label(false), fl!("back"));
         assert_ne!(cancel_or_back_label(true), cancel_or_back_label(false));
+    }
+
+    #[test]
+    fn changes_show_apply_with_its_message() {
+        let button = confirm_button(
+            true,
+            Some(Message::ConfigEditComplete),
+            Some(Message::NoAction),
+        );
+        assert!(matches!(
+            button,
+            ConfirmButton::Apply(Some(Message::ConfigEditComplete))
+        ));
+        assert_eq!(button.label(), fl!("apply"));
+    }
+
+    #[test]
+    fn refused_change_keeps_grey_apply() {
+        // Pending changes that Apply refuses must NOT turn into DONE.
+        let button = confirm_button(true, None, Some(Message::ConfigEditComplete));
+        assert!(matches!(button, ConfirmButton::Apply(None)));
+        assert_eq!(button.label(), fl!("apply"));
+        assert!(button.message().is_none());
+    }
+
+    #[test]
+    fn no_change_shows_done() {
+        let button = confirm_button(false, None, Some(Message::ConfigEditComplete));
+        assert!(matches!(
+            button,
+            ConfirmButton::Done(Message::ConfigEditComplete)
+        ));
+        assert_eq!(button.label(), fl!("done"));
+        assert_eq!(button.label_in(Language::Spanish), "HECHO");
+        assert!(matches!(
+            button.message(),
+            Some(Message::ConfigEditComplete)
+        ));
+    }
+
+    #[test]
+    fn no_change_without_done_stays_grey_apply() {
+        let button = confirm_button(false, None, None);
+        assert!(matches!(button, ConfirmButton::Apply(None)));
+        assert_eq!(button.label(), fl!("apply"));
+        assert_eq!(button.label_in(Language::English), "APPLY");
     }
 
     #[test]

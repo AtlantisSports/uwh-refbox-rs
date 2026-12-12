@@ -302,23 +302,75 @@ mod tests {
 
     #[test]
     fn done_text_matches_ftl_done() {
-        for (lang, expected) in [
-            (Language::English, "DONE"),
-            (Language::French, "TERMINÉ"),
-            (Language::Spanish, "HECHO"),
-            (Language::Mandarin, "完成"),
-            (Language::Korean, "완료"),
-            (Language::Italian, "FATTO"),
-            (Language::German, "FERTIG"),
-            (Language::Tagalog, "TAPOS"),
-            (Language::Indonesian, "SELESAI"),
-            (Language::Dutch, "KLAAR"),
-            (Language::Japanese, "完了"),
-            (Language::Malay, "SELESAI"),
-            (Language::Portuguese, "CONCLUÍDO"),
-            (Language::Thai, "เสร็จสิ้น"),
-            (Language::Turkish, "TAMAM"),
+        // Each language's `done` key, read from its translation file, so the
+        // hard-coded `done_text()` cannot drift from the .ftl.
+        for (lang, ftl) in [
+            (
+                Language::English,
+                include_str!("../../translations/en-US/refbox.ftl"),
+            ),
+            (
+                Language::French,
+                include_str!("../../translations/fr/refbox.ftl"),
+            ),
+            (
+                Language::Spanish,
+                include_str!("../../translations/es/refbox.ftl"),
+            ),
+            (
+                Language::Mandarin,
+                include_str!("../../translations/zh-CN/refbox.ftl"),
+            ),
+            (
+                Language::Korean,
+                include_str!("../../translations/ko-KR/refbox.ftl"),
+            ),
+            (
+                Language::Italian,
+                include_str!("../../translations/it-IT/refbox.ftl"),
+            ),
+            (
+                Language::German,
+                include_str!("../../translations/de-DE/refbox.ftl"),
+            ),
+            (
+                Language::Tagalog,
+                include_str!("../../translations/tl-PH/refbox.ftl"),
+            ),
+            (
+                Language::Indonesian,
+                include_str!("../../translations/id-ID/refbox.ftl"),
+            ),
+            (
+                Language::Dutch,
+                include_str!("../../translations/nl-NL/refbox.ftl"),
+            ),
+            (
+                Language::Japanese,
+                include_str!("../../translations/ja-JP/refbox.ftl"),
+            ),
+            (
+                Language::Malay,
+                include_str!("../../translations/ms-MY/refbox.ftl"),
+            ),
+            (
+                Language::Portuguese,
+                include_str!("../../translations/pt-PT/refbox.ftl"),
+            ),
+            (
+                Language::Thai,
+                include_str!("../../translations/th-TH/refbox.ftl"),
+            ),
+            (
+                Language::Turkish,
+                include_str!("../../translations/tr-TR/refbox.ftl"),
+            ),
         ] {
+            let expected = ftl
+                .lines()
+                .find_map(|line| line.strip_prefix("done = "))
+                .map(str::trim)
+                .unwrap_or_else(|| panic!("{lang:?}: no `done = ` line in its .ftl"));
             assert_eq!(lang.done_text(), expected, "{lang:?} done text");
             // Done must read differently from Apply in every language.
             assert_ne!(lang.done_text(), lang.apply_text(), "{lang:?}");

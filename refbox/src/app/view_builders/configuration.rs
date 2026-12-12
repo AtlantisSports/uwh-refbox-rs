@@ -382,6 +382,8 @@ pub(in super::super) fn page_has_changes(
     }
 }
 
+// Same situation as make_event_config_page — view builder accumulates app-state slices. Context-struct refactor filed as Findings-Backlog.
+#[allow(clippy::too_many_arguments)]
 pub(in super::super) fn build_game_config_edit_page<'a>(
     data: ViewData<'_, '_>,
     settings: &EditableSettings,
@@ -393,6 +395,11 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
     // — see `site_serves` in `mod.rs`, which built this from `self.current_site`
     // (not available to view builders). Only the Game page needs it.
     client_serves_staged: bool,
+    // Whether DONE may stand in for a grey APPLY on this page: true only while
+    // the page's edits equal the live settings (`page_matches_live` in
+    // `mod.rs`). DONE drops the edit buffer, so it must never show over edits
+    // that are not yet applied.
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     let ViewData {
         snapshot,
@@ -426,6 +433,7 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
             page_entry_snapshot,
             portal_indicator,
             client_serves_staged,
+            done_allowed,
         ),
         ConfigPage::Sound => make_sound_config_page(
             snapshot,
@@ -434,6 +442,7 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
             clock,
             page_entry_snapshot,
             portal_indicator,
+            done_allowed,
         ),
         ConfigPage::Display => make_display_config_page(
             snapshot,
@@ -443,6 +452,7 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
             page_entry_snapshot,
             portal_indicator,
             has_led_panel,
+            done_allowed,
         ),
         ConfigPage::App => make_app_config_page(
             mode,
@@ -451,6 +461,7 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
             clock,
             page_entry_snapshot,
             portal_indicator,
+            done_allowed,
         ),
         ConfigPage::User => {
             make_user_config_page(snapshot, settings, mode, clock, portal_indicator)
@@ -472,6 +483,7 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
             clock,
             page_entry_snapshot,
             portal_indicator,
+            done_allowed,
         ),
         ConfigPage::Buzzer => make_buzzer_select_page(
             snapshot,
@@ -597,6 +609,7 @@ fn make_cancel_apply_footer<'a>(
     page: ConfigPage,
     edited: &EditableSettings,
     snapshot: Option<&PageEntrySnapshot>,
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     // Apply is enabled when there are pending changes. The pages that use this
     // footer (App, Display, Sound, Remotes) have no committability gate; the
@@ -610,11 +623,14 @@ fn make_cancel_apply_footer<'a>(
         .on_press(Message::CancelConfigPage(page));
 
     // With nothing pending, App, Display and Sound show DONE, which leaves
-    // Settings. Remotes sits under Sound: leaving Settings from it would drop
-    // Sound-page edits not yet applied, so it keeps a grey APPLY.
+    // Settings -- but only while their edits equal the live settings
+    // (`done_allowed`): returning from a sub-page re-takes the entry snapshot,
+    // so "nothing pending" alone can hide unapplied edits that DONE would drop.
+    // Remotes sits under Sound: leaving Settings from it would drop Sound-page
+    // edits not yet applied, so it always keeps a grey APPLY.
     let done = match page {
         ConfigPage::App | ConfigPage::Display | ConfigPage::Sound => {
-            Some(Message::ConfigEditComplete)
+            done_allowed.then_some(Message::ConfigEditComplete)
         }
         _ => None,
     };
@@ -736,6 +752,8 @@ fn make_event_config_page<'a>(
     // hit alone is not proof the selection came from this site — event ids
     // collide across sites).
     client_serves_staged: bool,
+    // See `build_game_config_edit_page`.
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     let EditableSettings {
         config,
@@ -1250,12 +1268,15 @@ fn make_event_config_page<'a>(
         game_btn_msg,
     );
 
-    // With nothing pending, DONE leaves Settings. A change Apply refuses keeps
-    // a grey APPLY (the rule follows `has_changes`, not `apply_enabled`).
+    // With nothing pending, DONE leaves Settings -- but only while the page's
+    // edits equal the live settings (`done_allowed`): returning from the custom
+    // site page or a source switch re-takes the entry snapshot from unapplied
+    // edits, which DONE would drop. A change Apply refuses keeps a grey APPLY
+    // (the rule follows `has_changes`, not `apply_enabled`).
     let confirm = confirm_button(
         has_changes,
         apply_enabled.then_some(Message::ApplyConfigPage(ConfigPage::Game)),
-        Some(Message::ConfigEditComplete),
+        done_allowed.then_some(Message::ConfigEditComplete),
     );
     let apply_btn = make_chrome_button(confirm.label())
         .style(green_button)
@@ -1294,6 +1315,7 @@ fn make_app_config_page<'a>(
     clock: GameClockFlags,
     page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     let EditableSettings {
         collect_scorer_cap_num,
@@ -1405,7 +1427,7 @@ fn make_app_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::Fill),
-        make_cancel_apply_footer(ConfigPage::App, settings, page_entry_snapshot),
+        make_cancel_apply_footer(ConfigPage::App, settings, page_entry_snapshot, done_allowed),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
@@ -1500,6 +1522,8 @@ fn layout_preview_handle(layout: FrontDisplayLayout, white_on_right: bool) -> im
     image::Handle::from_bytes(bytes)
 }
 
+// Same situation as make_event_config_page — view builder accumulates app-state slices. Context-struct refactor filed as Findings-Backlog.
+#[allow(clippy::too_many_arguments)]
 fn make_display_config_page<'a>(
     snapshot: &GameSnapshot,
     settings: &EditableSettings,
@@ -1508,6 +1532,7 @@ fn make_display_config_page<'a>(
     page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
     has_led_panel: bool,
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     let EditableSettings {
         white_on_right,
@@ -1636,7 +1661,12 @@ fn make_display_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::FillPortion(2)),
-        make_cancel_apply_footer(ConfigPage::Display, settings, page_entry_snapshot),
+        make_cancel_apply_footer(
+            ConfigPage::Display,
+            settings,
+            page_entry_snapshot,
+            done_allowed,
+        ),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
@@ -1650,6 +1680,7 @@ fn make_sound_config_page<'a>(
     clock: GameClockFlags,
     page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     let EditableSettings { sound, .. } = settings;
 
@@ -1783,7 +1814,12 @@ fn make_sound_config_page<'a>(
         ]
         .spacing(SPACING)
         .height(Length::Fill),
-        make_cancel_apply_footer(ConfigPage::Sound, settings, page_entry_snapshot),
+        make_cancel_apply_footer(
+            ConfigPage::Sound,
+            settings,
+            page_entry_snapshot,
+            done_allowed,
+        ),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
@@ -1906,6 +1942,7 @@ fn make_remote_config_page<'a>(
             ConfigPage::Remotes(index, listening),
             settings,
             page_entry_snapshot,
+            false,
         ),
     ]
     .spacing(SPACING)
@@ -2608,10 +2645,13 @@ fn make_language_select_page<'a>(
     clock: GameClockFlags,
     page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
+    done_allowed: bool,
 ) -> Element<'a, Message> {
     let selected = settings.pending_language.unwrap_or(Language::English);
     let original = settings.original_language.unwrap_or(Language::English);
-    let apply_enabled = page_has_changes(ConfigPage::Language, settings, page_entry_snapshot);
+    let has_changes = page_has_changes(ConfigPage::Language, settings, page_entry_snapshot);
+    // The Language page has no extra Apply gate.
+    let apply_enabled = has_changes;
 
     // Font to apply to Cancel/Apply/Restart text so they render in the target language's script
     // regardless of the app's current default font. Without an explicit Latin arm, Turkish text
@@ -2644,10 +2684,7 @@ fn make_language_select_page<'a>(
                 container(t).center(Length::Fill)
             };
 
-            // `apply_enabled` here is exactly page_has_changes(ConfigPage::Language, …)
-            // (the Language page has no extra Apply gate), so it doubles as the
-            // has-changes signal for the Cancel/Back swap.
-            let footer_label = if apply_enabled {
+            let footer_label = if has_changes {
                 selected.cancel_text()
             } else {
                 selected.back_text()
@@ -2672,9 +2709,9 @@ fn make_language_select_page<'a>(
             } else {
                 // With nothing pending, DONE (in the previewed language) leaves Settings.
                 let confirm = confirm_button(
-                    apply_enabled,
+                    has_changes,
                     confirm_msg,
-                    Some(Message::ConfigEditComplete),
+                    done_allowed.then_some(Message::ConfigEditComplete),
                 );
                 button(make_label(confirm.label_in(selected), selected_font))
                     .padding(PADDING)

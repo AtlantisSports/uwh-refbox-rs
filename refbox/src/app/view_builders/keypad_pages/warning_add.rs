@@ -120,6 +120,16 @@ pub(crate) fn initial_team_warning(
     team_warning || (is_new && !collect_scorer_cap_num)
 }
 
+/// Whether the warning is a team warning after a team button is tapped. The
+/// tap clears the player number; with cap numbers off no number can be entered
+/// again, so the warning becomes a team warning or it could never be saved.
+pub(crate) fn team_warning_after_team_tap(
+    team_warning: bool,
+    collect_scorer_cap_num: bool,
+) -> bool {
+    team_warning || !collect_scorer_cap_num
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,6 +177,25 @@ mod tests {
     fn new_warning_is_a_team_warning_when_cap_numbers_off() {
         assert!(initial_team_warning(false, true, false));
         assert!(!initial_team_warning(false, true, true));
+    }
+
+    #[test]
+    fn team_tap_with_cap_numbers_off_leaves_a_savable_team_warning() {
+        // An existing individual warning, cap numbers off: the team tap clears
+        // the number to 0, and DONE must still work once an infraction is picked.
+        let team_warning = team_warning_after_team_tap(false, false);
+        assert!(team_warning);
+        assert!(warning_add_can_commit(
+            Infraction::StickInfringement,
+            team_warning,
+            0
+        ));
+    }
+
+    #[test]
+    fn team_tap_with_cap_numbers_on_keeps_the_warning_kind() {
+        assert!(!team_warning_after_team_tap(false, true));
+        assert!(team_warning_after_team_tap(true, true));
     }
 
     #[test]

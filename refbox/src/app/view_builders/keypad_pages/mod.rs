@@ -36,7 +36,9 @@ use foul_add::*;
 
 mod warning_add;
 use warning_add::*;
-pub(crate) use warning_add::{initial_team_warning, team_warning_toggle_allowed};
+pub(crate) use warning_add::{
+    initial_team_warning, team_warning_after_team_tap, team_warning_toggle_allowed,
+};
 
 mod player_grid;
 use player_grid::*;

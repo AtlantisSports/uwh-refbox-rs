@@ -183,6 +183,29 @@ impl Language {
         }
     }
 
+    /// The `done` label in this language, for the language pickers' footer,
+    /// which is drawn in the *previewed* language. Mirrors `done` in each
+    /// language's `refbox.ftl`.
+    pub fn done_text(self) -> &'static str {
+        match self {
+            Self::English => "DONE",
+            Self::French => "TERMINÉ",
+            Self::Spanish => "HECHO",
+            Self::Mandarin => "完成",
+            Self::Korean => "완료",
+            Self::Italian => "FATTO",
+            Self::German => "FERTIG",
+            Self::Tagalog => "TAPOS",
+            Self::Indonesian => "SELESAI",
+            Self::Dutch => "KLAAR",
+            Self::Japanese => "完了",
+            Self::Malay => "SELESAI",
+            Self::Portuguese => "CONCLUÍDO",
+            Self::Thai => "เสร็จสิ้น",
+            Self::Turkish => "TAMAM",
+        }
+    }
+
     pub fn restart_text(self) -> &'static str {
         match self {
             Self::English => "RESTART TO APPLY",
@@ -274,6 +297,31 @@ mod tests {
         ] {
             assert!(!lang.back_text().is_empty());
             assert_ne!(lang.back_text(), lang.cancel_text());
+        }
+    }
+
+    #[test]
+    fn done_text_matches_ftl_done() {
+        for (lang, expected) in [
+            (Language::English, "DONE"),
+            (Language::French, "TERMINÉ"),
+            (Language::Spanish, "HECHO"),
+            (Language::Mandarin, "完成"),
+            (Language::Korean, "완료"),
+            (Language::Italian, "FATTO"),
+            (Language::German, "FERTIG"),
+            (Language::Tagalog, "TAPOS"),
+            (Language::Indonesian, "SELESAI"),
+            (Language::Dutch, "KLAAR"),
+            (Language::Japanese, "完了"),
+            (Language::Malay, "SELESAI"),
+            (Language::Portuguese, "CONCLUÍDO"),
+            (Language::Thai, "เสร็จสิ้น"),
+            (Language::Turkish, "TAMAM"),
+        ] {
+            assert_eq!(lang.done_text(), expected, "{lang:?} done text");
+            // Done must read differently from Apply in every language.
+            assert_ne!(lang.done_text(), lang.apply_text(), "{lang:?}");
         }
     }
 }

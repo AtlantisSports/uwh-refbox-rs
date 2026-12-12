@@ -7442,7 +7442,8 @@ impl RefBoxApp {
                             _,
                         ) = self.app_state
                         {
-                            // A tap queued before the button greyed must not switch it.
+                            // Defense in depth: the view already greys the button with
+                            // cap numbers off; the handler keeps the same rule.
                             if team_warning_toggle_allowed(self.config.collect_scorer_cap_num) {
                                 *team_warning ^= true
                             }

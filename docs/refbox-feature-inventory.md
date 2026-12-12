@@ -48,7 +48,7 @@ source list.
 example TRACK FOULS `track-fouls-and-warnings`. Fouls and warnings are tracked when TRACK FOULS is
 on, whatever TRACK CAP NUMBER `track-cap-number` says (`refbox/src/config.rs:509`); this is written
 "fouls tracked" below. Two settings do combine: the number pad is forced in place of the player grid
-when FORCE KEYPAD `force-keypad-numbers` is on or TRACK CAP NUMBER is off (`refbox/src/config.rs:549`);
+when FORCE KEYPAD `force-keypad-numbers` is on or TRACK CAP NUMBER is off (`refbox/src/config.rs:514`);
 this is written "keypad forced" below.
 
 **Game source.** "Remote source" means the game source is the Portal or a custom site (anything but
@@ -550,7 +550,7 @@ banner and the timeout ribbon.
   number 9999, Portal login code 999999) · Shown when the player grid is not shown (SCR-KEYPAD-03).
   Greyed and not pressable when the entry names no player: a team goal, an "equal" foul, or a team
   warning; and on the Add Foul and Add Warning pages whenever TRACK CAP NUMBER is NO · — ·
-  `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:255`, digit
+  `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:267`, digit
   handling `refbox/src/app/mod.rs:5857`, maximums `refbox/src/app/message.rs:1347`,
   Portal login `refbox/src/app/message.rs:1355`
 - **SCR-KEYPAD-03** · Player grid: the team's cap numbers as buttons in the team's colour, in rows of
@@ -1163,7 +1163,8 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   the score (SCR-SCORECONFIRM) · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:1309`
 - **SCR-APPOPTS-03** · "TRACK CAP NUMBER" `track-cap-number` with YES / NO · Whether a goal records the
-  scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS · Always · — · `refbox/src/app/view_builders/configuration.rs:1321`
+  scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS · Always ·
+  — · `refbox/src/app/view_builders/configuration.rs:1338`
 - **SCR-APPOPTS-04** · "LAST 10 SECONDS COUNTDOWN" `last-10-seconds-countdown` with two lines, "VISUAL:
   { YES/NO }" `countdown-visual-value` and "AUDIO: { YES/NO }" `countdown-audio-value` · Shows the two
   countdown choices and opens the page that sets them · Always · Countdown page (SCR-COUNTDOWN) ·
@@ -1677,11 +1678,13 @@ NUMBER is NO.
   tap again to turn it off. Highlighted while on. Note: unlike TEAM SCORE (SCR-ADDSCORE-02), turning
   it on does not clear a number already entered: the number stays in the panel's title row, greyed,
   and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always
-  shown. When TRACK CAP NUMBER is NO it cannot be tapped, and a new warning opens with it already on;
-  a warning being edited keeps what it was saved as, its number included. Tapping a team button
-  clears the number (SCR-KEYPAD-04) and, when TRACK CAP NUMBER is NO, makes it a team warning ·
-  — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:79`, handler
-  `refbox/src/app/mod.rs:7263`, saved without a number `refbox/src/app/mod.rs:5695`
+  shown. When TRACK CAP NUMBER is NO it cannot be tapped (it still shows highlighted while on), and a
+  new warning opens with it already on; a warning being edited keeps what it was saved as, its number
+  included. Tapping a team button clears the number (SCR-KEYPAD-04) and, when TRACK CAP NUMBER is NO,
+  makes it a team warning · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:83`, style
+  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7408`, no toggling without cap numbers
+  `refbox/src/app/mod.rs:7419`, opens as a team warning `refbox/src/app/mod.rs:5912`, team tap
+  `refbox/src/app/mod.rs:6028`, saved without a number `refbox/src/app/mod.rs:5695`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
   reading "Infraction: Make selection" `select-infraction` until one is chosen; then two rows of six
   picture buttons, one per infraction, in the order Unknown ("?"), Stick Foul, Illegal Advance, Sub
@@ -3037,7 +3040,7 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
   picker. Turning tracking off hides the controls only: warnings and fouls already recorded stay in the
   game, and its fouls are still recorded when it ends (BEH-WARN-FOUL-05) · 6v6 / 3v3 / Rugby ·
   SCR-APPOPTS-07, SCR-MAIN-02, SCR-MAIN-03, SCR-MAIN-09, SCR-PENALTYEDIT-02 ·
-  `refbox/src/config.rs:509`, defaults `refbox/src/config.rs:407`, `refbox/src/config.rs:414`, controls
+  `refbox/src/config.rs:509`, defaults `refbox/src/config.rs:407`, `refbox/src/config.rs:412`, controls
   `refbox/src/app/view_builders/main_view.rs:71`, `main_view.rs:84`, `main_view.rs:238`, no check at
   game end `refbox/src/tournament_manager/mod.rs:2259`
 

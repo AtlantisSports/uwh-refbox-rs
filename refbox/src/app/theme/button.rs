@@ -310,6 +310,13 @@ pub fn blue_selected_button(theme: &Theme, status: Status) -> Style {
     select_in_high_contrast(style, status)
 }
 
+/// Like `blue_selected_button`, but always renders in the selected look even when
+/// the button cannot be pressed. Marks a choice that is locked on: a disabled
+/// selected button otherwise draws exactly like a disabled unselected one.
+pub fn blue_selected_button_locked(theme: &Theme, _status: Status) -> Style {
+    blue_selected_button(theme, Status::Active)
+}
+
 pub fn blue_with_border_button(theme: &Theme, status: Status) -> Style {
     let mut style = blue_button(theme, status);
     style.border.width = BORDER_WIDTH;
@@ -346,6 +353,32 @@ mod high_contrast_tests {
                 blue_button(&Theme::default(), Status::Disabled)
             );
         }
+    }
+
+    /// A disabled selected button draws exactly like a disabled unselected one,
+    /// so a choice locked on needs the locked style to show it is on.
+    #[test]
+    fn locked_style_keeps_the_selected_look_when_disabled() {
+        let _guard = crate::app::theme::DISPLAY_MODE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        for mode in [
+            DisplayMode::Light,
+            DisplayMode::Dark,
+            DisplayMode::HighContrast,
+        ] {
+            set_display_mode(mode);
+            let theme = Theme::default();
+            assert_eq!(
+                blue_selected_button(&theme, Status::Disabled),
+                blue_button(&theme, Status::Disabled),
+                "premise: disabled selected and unselected look the same in {mode:?}"
+            );
+            let locked = blue_selected_button_locked(&theme, Status::Disabled);
+            assert_eq!(locked, blue_selected_button(&theme, Status::Active));
+            assert_ne!(locked, blue_button(&theme, Status::Disabled));
+        }
+        set_display_mode(DisplayMode::Light);
     }
 
     #[test]

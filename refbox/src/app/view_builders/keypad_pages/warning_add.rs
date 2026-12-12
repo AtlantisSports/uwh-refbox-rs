@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::theme::button::blue_selected_button_locked;
 use iced::{
     Length, Theme,
     widget::{
@@ -25,10 +26,12 @@ pub(super) fn make_warning_add_page<'a>(
         GameColor::White => (black_button, white_selected_button),
     };
 
-    let team_warning_style = if team_warning {
-        blue_selected_button
-    } else {
-        blue_button
+    // Locked on (cap numbers off) it still has to read as selected: a disabled
+    // selected button otherwise looks just like a disabled unselected one.
+    let team_warning_style: StyleFn = match (team_warning, team_warning_toggle) {
+        (true, true) => blue_selected_button,
+        (true, false) => blue_selected_button_locked,
+        (false, _) => blue_button,
     };
 
     let mut exit_row = row![

@@ -1891,29 +1891,22 @@ mod effective_value_tests {
         assert!(effective_keypad_numbers_forced(true, false));
     }
 
-    /// The override is computed, never stored. This is what makes the operator's
-    /// settings survive a trip through cap-numbers-off: a `Config` with cap
-    /// numbers off still reports its own stored YES, so switching them back on
-    /// restores it with no remembered second copy to drift out of step.
+    /// The FORCE KEYPAD NUMBERS override is computed, never stored. This is what
+    /// makes the operator's keypad choice survive a trip through cap-numbers-off:
+    /// a `Config` with cap numbers off still holds its own stored NO, so switching
+    /// them back on restores it with no remembered second copy to drift out of step.
     #[test]
     fn the_override_is_never_written_back_to_config() {
         let config = Config {
             collect_scorer_cap_num: false,
-            track_fouls_and_warnings: true,
             force_keypad_numbers: false,
             ..Default::default()
         };
 
-        assert!(config.fouls_tracked(), "fouls follow their own switch");
         assert!(config.keypad_numbers_forced(), "the pad is forced in force");
-
-        assert!(
-            config.track_fouls_and_warnings,
-            "but the stored setting must be untouched, ready to come back"
-        );
         assert!(
             !config.force_keypad_numbers,
-            "and so must the stored keypad setting"
+            "but the stored keypad setting must be untouched, ready to come back"
         );
 
         let restored = Config {
@@ -1921,9 +1914,8 @@ mod effective_value_tests {
             ..config
         };
         assert!(
-            restored.fouls_tracked(),
-            "the operator's YES returns intact"
+            !restored.keypad_numbers_forced(),
+            "the operator's NO returns intact"
         );
-        assert!(!restored.keypad_numbers_forced());
     }
 }

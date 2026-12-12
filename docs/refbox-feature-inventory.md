@@ -3024,13 +3024,13 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
 Scope: warnings and fouls: recording, editing and when they are tracked.
 
 - **BEH-WARN-FOUL-01** · When they are tracked. Warnings and fouls can be recorded only when fouls are
-  tracked: TRACK FOULS AND WARNINGS `track-fouls-and-warnings` (default NO) and TRACK CAP NUMBER
-  `track-cap-number` (default YES) both on. Otherwise ADD WARNING, ADD FOUL and the FOULS AND WARNINGS
+  tracked: TRACK FOULS AND WARNINGS `track-fouls-and-warnings` (default NO) is on, whatever TRACK CAP
+  NUMBER says. Otherwise ADD WARNING, ADD FOUL and the FOULS AND WARNINGS
   panel are not drawn, so none of their screens can be reached, and the penalty page has no infraction
   picker. Turning tracking off hides the controls only: warnings and fouls already recorded stay in the
   game, and its fouls are still recorded when it ends (BEH-WARN-FOUL-05) · 6v6 / 3v3 / Rugby ·
-  SCR-APPOPTS-03, SCR-APPOPTS-07, SCR-MAIN-02, SCR-MAIN-03, SCR-MAIN-09, SCR-PENALTYEDIT-02 ·
-  `refbox/src/config.rs:490`, defaults `refbox/src/config.rs:407`, `refbox/src/config.rs:414`, controls
+  SCR-APPOPTS-07, SCR-MAIN-02, SCR-MAIN-03, SCR-MAIN-09, SCR-PENALTYEDIT-02 ·
+  `refbox/src/config.rs:509`, defaults `refbox/src/config.rs:407`, `refbox/src/config.rs:414`, controls
   `refbox/src/app/view_builders/main_view.rs:71`, `main_view.rs:84`, `main_view.rs:238`, no check at
   game end `refbox/src/tournament_manager/mod.rs:2259`
 

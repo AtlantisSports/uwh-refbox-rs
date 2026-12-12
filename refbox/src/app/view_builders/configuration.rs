@@ -1289,14 +1289,10 @@ fn make_event_config_page<'a>(
 }
 
 impl EditableSettings {
-    /// See [`crate::config::effective_fouls_tracked`]. The App page shows this
-    /// rather than the stored field, so a greyed button never claims a
-    /// behaviour the app is not performing.
+    /// See [`crate::config::Config::fouls_tracked`]: the operator's own
+    /// setting, independent of TRACK CAP NUMBER.
     pub fn fouls_tracked(&self) -> bool {
-        crate::config::effective_fouls_tracked(
-            self.track_fouls_and_warnings,
-            self.collect_scorer_cap_num,
-        )
+        self.track_fouls_and_warnings
     }
 
     /// See [`crate::config::effective_keypad_numbers_forced`].
@@ -1329,18 +1325,17 @@ fn make_app_config_page<'a>(
     // game, so a tap shows the refusal screen instead.
     let game_in_progress = snapshot.current_period != GamePeriod::BetweenGames;
 
-    // TRACK CAP NUMBER is the master switch for the two buttons below it: with
-    // it off, neither FORCE KEYPAD NUMBERS nor TRACK FOULS AND WARNINGS has any
-    // effect, so neither may be tapped. `None` is how `make_value_button` greys
-    // a button -- there is no separate enabled flag.
+    // TRACK CAP NUMBER is the master switch for FORCE KEYPAD NUMBERS below it:
+    // with it off, FORCE KEYPAD NUMBERS has no effect, so it may not be tapped.
+    // `None` is how `make_value_button` greys a button -- there is no separate
+    // enabled flag. (TRACK FOULS AND WARNINGS is independent of it, PO ruling
+    // 2026-12-12.)
     //
-    // Those same two buttons -- and only those two, which sit in different rows
-    // below -- show the value that is IN FORCE, not the one stored. With cap
-    // numbers off FORCE KEYPAD NUMBERS reads YES because the pad is what the
-    // operator gets, while their own setting waits untouched in the config for
-    // cap numbers to come back. Greying alone would leave the page asserting a
-    // behaviour the app is not performing -- which for TRACK FOULS AND WARNINGS
-    // would read as "fouls are being recorded" while none were.
+    // That button shows the value that is IN FORCE, not the one stored. With
+    // cap numbers off FORCE KEYPAD NUMBERS reads YES because the pad is what
+    // the operator gets, while their own setting waits untouched in the config
+    // for cap numbers to come back. Greying alone would leave the page
+    // asserting a behaviour the app is not performing.
     let cap_num_gated = |message: Message| (*collect_scorer_cap_num).then_some(message);
 
     // LIVE UPDATES follows the same rule for the same reason: see
@@ -1409,12 +1404,11 @@ fn make_app_config_page<'a>(
         .spacing(SPACING)
         .height(Length::Fill),
         row![
-            // Effective value, not stored -- see `cap_num_gated` above.
             make_value_button(
                 fl!("track-fouls-and-warnings"),
                 bool_string(settings.fouls_tracked()),
                 (false, true),
-                cap_num_gated(Message::ToggleBoolParameter(
+                Some(Message::ToggleBoolParameter(
                     BoolGameParameter::FoulsAndWarnings,
                 )),
             ),
@@ -3588,13 +3582,12 @@ mod tests {
         assert!(page_has_changes(ConfigPage::App, &edited, Some(&snap)));
     }
 
-    /// The App page shows what is IN FORCE on the two cap-num-gated buttons,
-    /// while the operator's own choice stays put underneath. If these ever
-    /// diverge, a greyed button starts asserting a behaviour the app is not
-    /// performing -- for the fouls button, "fouls are being recorded" while
-    /// none are.
+    /// The App page shows what is IN FORCE on FORCE KEYPAD NUMBERS, the one
+    /// cap-num-gated button, while the operator's own choice stays put
+    /// underneath. TRACK FOULS AND WARNINGS is independent of cap numbers
+    /// (PO ruling 2026-12-12), so it always shows what was chosen.
     #[test]
-    fn gated_buttons_show_what_is_in_force_and_keep_what_was_chosen() {
+    fn force_keypad_shows_what_is_in_force_and_fouls_show_what_was_chosen() {
         let mut settings = EditableSettings {
             collect_scorer_cap_num: true,
             track_fouls_and_warnings: true,
@@ -3608,9 +3601,9 @@ mod tests {
 
         settings.collect_scorer_cap_num = false;
 
-        // Cap numbers off: fouls read NO and the pad reads YES, because that is
-        // what the app is doing.
-        assert!(!settings.fouls_tracked(), "fouls must read NO");
+        // Cap numbers off: fouls keep the operator's choice and the pad reads
+        // YES, because that is what the app is doing.
+        assert!(settings.fouls_tracked(), "fouls keep the operator's YES");
         assert!(settings.keypad_numbers_forced(), "the pad must read YES");
 
         // ...and neither stored choice was touched, so both come back.

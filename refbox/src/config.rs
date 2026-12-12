@@ -406,11 +406,9 @@ pub struct Config {
     pub hide_time: bool,
     #[derivative(Default(value = "true"))]
     pub collect_scorer_cap_num: bool,
-    /// The operator's stored preference only. `collect_scorer_cap_num` off
-    /// overrides it, so read through [`effective_fouls_tracked`] -- never this
-    /// field directly -- anywhere the answer drives behaviour. The direct reads
-    /// that remain are persistence (loading and saving the stored value), which
-    /// must see the operator's own setting rather than the effective one.
+    /// Whether fouls and warnings are recorded. Independent of
+    /// `collect_scorer_cap_num` (PO ruling 2026-12-12): read it through
+    /// [`Config::fouls_tracked`] anywhere the answer drives behaviour.
     pub track_fouls_and_warnings: bool,
     /// YES forces the plain 0-9 pad in place of the portal roster grid on every
     /// player picker. NO -- the default, and the only behaviour before this
@@ -458,42 +456,6 @@ pub struct Config {
     pub access_keys: Vec<AccessKey>,
 }
 
-/// Whether fouls and warnings are actually being tracked.
-///
-/// `collect_scorer_cap_num` off switches this off too, whatever
-/// `track_fouls_and_warnings` says. That is a deliberate product decision, not
-/// something derived from what the code needs: TRACK CAP NUMBER is the master
-/// switch for the App page's fouls-and-warnings setting. It was taken with the
-/// costs below stated and accepted, so do not quietly "fix" it back.
-///
-/// What it costs -- recorded here so a future reader does not re-derive it as a
-/// bug, because none of this follows from cap numbers being unavailable:
-/// - Team warnings and every foul go with it, and none of them needs a player
-///   number. `warning_add_can_commit` reads
-///   `!matches!(infraction, Infraction::Unknown) && (no_player || player_num > 0)`
-///   and `foul_add_can_commit` only `!matches!(infraction, Infraction::Unknown)`,
-///   so with an infraction chosen `warning_add_can_commit(i, true, 0)` and
-///   `foul_add_can_commit(i, _, 0)` are true at `player_num == 0`. (An infraction is
-///   still required, as `warning_needs_infraction` and `foul_needs_infraction`
-///   pin.) `main_view` gates the ADD FOUL and ADD WARNING buttons, the warnings
-///   panel and the warnings summary on this flag, so all of that disappears too.
-/// - Penalties still commit, needing only a player number
-///   (`penalty_edit_can_commit`, and the PENALTIES button is ungated), but
-///   their infraction picker is hidden -- so the REASON for a penalty stops
-///   being recordable. That half is not new: it is what the penalty page has
-///   always done with tracking off.
-///
-/// The override is computed here and never written back, which is the whole
-/// point: the operator's stored YES waits untouched in the config and returns
-/// the moment cap numbers do. Pinned by `cap_numbers_off_overrides_fouls_tracking`
-/// and `the_override_is_never_written_back_to_config`.
-pub fn effective_fouls_tracked(
-    track_fouls_and_warnings: bool,
-    collect_scorer_cap_num: bool,
-) -> bool {
-    track_fouls_and_warnings && collect_scorer_cap_num
-}
-
 /// Whether every player picker must show the plain 0-9 pad rather than the
 /// portal roster grid.
 ///
@@ -503,7 +465,8 @@ pub fn effective_fouls_tracked(
 /// so leaving the grid up with cap numbers off would strand the operator on the
 /// roster with no way to enter an unlisted number.
 ///
-/// Like [`effective_fouls_tracked`], this is computed and never stored.
+/// This is computed and never stored: the operator's own setting waits
+/// untouched in the config and returns the moment cap numbers do.
 pub fn effective_keypad_numbers_forced(
     force_keypad_numbers: bool,
     collect_scorer_cap_num: bool,
@@ -523,7 +486,7 @@ pub fn live_updates_possible(mode: Mode, source: GameSource) -> bool {
 /// Whether live updates are actually sent: the operator's stored preference,
 /// and only where [`live_updates_possible`] allows it.
 ///
-/// Like [`effective_fouls_tracked`], this is computed and never stored: a
+/// Like [`effective_keypad_numbers_forced`], this is computed and never stored: a
 /// stored YES waits untouched in the config while the mode or source rules
 /// live updates out, and returns the moment they allow it again.
 pub fn effective_live_updates(stored: bool, mode: Mode, source: GameSource) -> bool {
@@ -539,10 +502,12 @@ impl Config {
         self.courts.clamp(1, MAX_COURTS)
     }
 
-    /// See [`effective_fouls_tracked`]. Use this, not the raw field, anywhere
-    /// the answer drives behaviour.
+    /// Whether fouls and warnings are tracked: the operator's own setting.
+    /// TRACK CAP NUMBER does not override it -- the PO ruled on 2026-12-12
+    /// that the two switches are independent, since team warnings, fouls and
+    /// equal fouls need no player number.
     pub fn fouls_tracked(&self) -> bool {
-        effective_fouls_tracked(self.track_fouls_and_warnings, self.collect_scorer_cap_num)
+        self.track_fouls_and_warnings
     }
 
     /// See [`effective_keypad_numbers_forced`]. Use this, not the raw field.
@@ -1869,15 +1834,20 @@ mod test {
 mod effective_value_tests {
     use super::*;
 
-    /// Cap numbers off must silence fouls-and-warnings tracking, because
-    /// tracking one means naming a player the operator has just said they do
-    /// not record.
+    /// The two switches are independent (PO ruling 2026-12-12): cap numbers off
+    /// must leave fouls-and-warnings tracking exactly as the operator set it.
     #[test]
-    fn cap_numbers_off_overrides_fouls_tracking() {
-        assert!(effective_fouls_tracked(true, true));
-        assert!(!effective_fouls_tracked(false, true));
-        assert!(!effective_fouls_tracked(true, false));
-        assert!(!effective_fouls_tracked(false, false));
+    fn cap_numbers_off_leaves_fouls_tracking_alone() {
+        for cap in [true, false] {
+            for fouls in [true, false] {
+                let config = Config {
+                    collect_scorer_cap_num: cap,
+                    track_fouls_and_warnings: fouls,
+                    ..Default::default()
+                };
+                assert_eq!(config.fouls_tracked(), fouls, "cap {cap} fouls {fouls}");
+            }
+        }
     }
 
     /// Live updates exist only for hockey games run from the official Portal.
@@ -1934,7 +1904,7 @@ mod effective_value_tests {
             ..Default::default()
         };
 
-        assert!(!config.fouls_tracked(), "tracking is off in force");
+        assert!(config.fouls_tracked(), "fouls follow their own switch");
         assert!(config.keypad_numbers_forced(), "the pad is forced in force");
 
         assert!(

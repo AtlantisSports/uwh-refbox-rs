@@ -45,9 +45,9 @@ source list.
 6. **Source**: `path:line`, or `UNCONFIRMED: <what could not be checked>`.
 
 **Settings named in conditions.** Conditions name a setting by its on-screen label and key, for
-example TRACK FOULS `track-fouls-and-warnings`. Two of them combine: fouls and warnings are tracked
-only when both TRACK FOULS and TRACK CAP NUMBER `track-cap-number` are on (`refbox/src/config.rs:544`);
-this is written "fouls tracked" below. Likewise the number pad is forced in place of the player grid
+example TRACK FOULS `track-fouls-and-warnings`. Fouls and warnings are tracked when TRACK FOULS is
+on, whatever TRACK CAP NUMBER `track-cap-number` says (`refbox/src/config.rs:509`); this is written
+"fouls tracked" below. Two settings do combine: the number pad is forced in place of the player grid
 when FORCE KEYPAD `force-keypad-numbers` is on or TRACK CAP NUMBER is off (`refbox/src/config.rs:549`);
 this is written "keypad forced" below.
 
@@ -1163,8 +1163,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   the score (SCR-SCORECONFIRM) · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:1309`
 - **SCR-APPOPTS-03** · "TRACK CAP NUMBER" `track-cap-number` with YES / NO · Whether a goal records the
-  scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS and TRACK
-  FOULS AND WARNINGS · Always · — · `refbox/src/app/view_builders/configuration.rs:1321`
+  scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS · Always · — · `refbox/src/app/view_builders/configuration.rs:1321`
 - **SCR-APPOPTS-04** · "LAST 10 SECONDS COUNTDOWN" `last-10-seconds-countdown` with two lines, "VISUAL:
   { YES/NO }" `countdown-visual-value` and "AUDIO: { YES/NO }" `countdown-audio-value` · Shows the two
   countdown choices and opens the page that sets them · Always · Countdown page (SCR-COUNTDOWN) ·
@@ -1178,8 +1177,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   Main screen shows how far behind schedule play is (SCR-BANNER-05) · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:1343`
 - **SCR-APPOPTS-07** · "TRACK FOULS AND WARNINGS" `track-fouls-and-warnings` with YES / NO · Whether
-  fouls and warnings are recorded ("fouls tracked") · Always shown. Shows the value in force: NO
-  whenever TRACK CAP NUMBER is NO, and then greyed (the stored choice is kept) · — ·
+  fouls and warnings are recorded ("fouls tracked") · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:1356`
 - **SCR-APPOPTS-08** · "LIVE UPDATES" `live-updates` with YES / NO · Whether the game is sent to the
   Portal live as it is played. YES by default · Always shown. Shows the value in force: NO and greyed
@@ -1516,8 +1514,7 @@ use chosen. Built by `refbox/src/app/view_builders/configuration.rs:2636`; opene
 
 Every screen in this group is reached only from the Main screen's ADD WARNING, ADD FOUL and FOULS AND
 WARNINGS controls (SCR-MAIN-02, -03, -09), which are drawn only when fouls are tracked. So none of
-these screens can be opened unless TRACK FOULS `track-fouls-and-warnings` and TRACK CAP NUMBER
-`track-cap-number` are both on, and none exists in
+these screens can be opened unless TRACK FOULS `track-fouls-and-warnings` is on, and none exists in
 Beep Test mode. They work the same in Hockey 6v6, Hockey 3v3 and Rugby; the only difference by mode is
 the size of the player grid (SCR-KEYPAD-03). All of them show the time banner (short version, not
 locked) and the timeout ribbon (banner `refbox/src/app/view_builders/warnings.rs:33`, ribbon

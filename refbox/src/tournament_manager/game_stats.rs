@@ -368,7 +368,7 @@ mod tests {
     /// The portal refuses a whole upload when two of its events share type, cap number, side and
     /// `occurredOn`. Fouls (and penalties) added in one APPLY on an overview page share one
     /// instant, so two numberless fouls for a team, two equal fouls, or two penalties for one
-    /// player must still reach the wire at least a millisecond apart.
+    /// player must still reach the end-of-game upload at least a millisecond apart.
     #[test]
     fn events_alike_from_one_instant_get_distinct_occurred_on() {
         let now = Instant::now();
@@ -406,10 +406,32 @@ mod tests {
                 }
             }
         }
-        // Events that differ in any key field keep their own time untouched.
-        let black = occurred_on(&stats.events[0]);
-        let equal = occurred_on(&stats.events[3]);
-        assert!((black - equal).abs() < one_ms);
+    }
+
+    /// On fixed times, free of clock jitter: each further alike event moves 1 ms past the last,
+    /// and an event that differs in any key field keeps its own time.
+    #[test]
+    fn push_distinct_steps_alike_events_one_ms_and_leaves_others() {
+        let t = OffsetDateTime::UNIX_EPOCH;
+        let one_ms = time::Duration::milliseconds(1);
+        let foul = |side: Option<&str>| Event::Foul {
+            player_cap_number: None,
+            side: side.map(str::to_string),
+            game_period: GamePeriod::FirstHalf,
+            period_time: 880.0,
+            occurred_on: t,
+            called: Infraction::FreeArm,
+        };
+
+        let mut stats = GameStats::new("1");
+        stats.push_distinct(foul(Some("dark")));
+        stats.push_distinct(foul(Some("dark")));
+        stats.push_distinct(foul(Some("dark")));
+        stats.push_distinct(foul(Some("light")));
+        stats.push_distinct(foul(None));
+
+        let times: Vec<OffsetDateTime> = stats.events.iter().map(occurred_on).collect();
+        assert_eq!(times, vec![t, t + one_ms, t + one_ms * 2, t, t]);
     }
 
     /// Two events from one instant get `occurredOn`s that jitter against each other from build

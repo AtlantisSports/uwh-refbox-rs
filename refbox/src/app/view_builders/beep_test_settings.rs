@@ -293,6 +293,7 @@ pub(in super::super) fn build_beep_test_sound_settings_page<'a>(
         make_beep_test_cancel_apply_footer(
             Message::BeepTestSoundSettingsCancel,
             Message::BeepTestSoundSettingsSave,
+            Some(Message::BeepTestCloseSettings),
             has_changes,
         ),
     ]
@@ -449,6 +450,7 @@ pub(in super::super) fn build_beep_test_edit_levels_page<'a>(
         make_beep_test_cancel_apply_footer(
             Message::BeepTestEditLevelsCancel,
             Message::BeepTestEditLevelsSave,
+            Some(Message::BeepTestCloseSettings),
             has_changes,
         ),
     ]
@@ -949,12 +951,18 @@ pub(in super::super) fn build_beep_test_language_picker<'a>(
             .on_press_maybe(confirm_msg)
             .into()
     } else {
-        button(make_label(selected.apply_text(), selected_font))
+        // With nothing pending, DONE (in the previewed language) leaves Settings.
+        let confirm = confirm_button(
+            has_changes,
+            confirm_msg,
+            Some(Message::BeepTestCloseSettings),
+        );
+        button(make_label(confirm.label_in(selected), selected_font))
             .padding(PADDING)
             .height(Length::Fixed(MIN_BUTTON_SIZE))
             .style(green_button)
             .width(Length::Fill)
-            .on_press_maybe(confirm_msg)
+            .on_press_maybe(confirm.message())
             .into()
     };
 
@@ -1005,10 +1013,13 @@ fn beep_test_layout_preview_handle(layout: FrontDisplayLayout) -> image::Handle 
 /// on the left, green Apply on the right (using the existing `apply`
 /// translation key — the same label the game-mode editor sub-pages
 /// show). Apply omits its `on_press` when `has_changes` is false, which
-/// produces the disabled / grayed-out appearance per refbox convention.
+/// produces the disabled / grayed-out appearance per refbox convention,
+/// unless the page passes a `done_message`: then, with nothing pending, the
+/// button reads DONE and sends it.
 fn make_beep_test_cancel_apply_footer<'a>(
     cancel_message: Message,
     apply_message: Message,
+    done_message: Option<Message>,
     has_changes: bool,
 ) -> Element<'a, Message> {
     let cancel = make_chrome_button(cancel_or_back_label(has_changes))
@@ -1016,14 +1027,11 @@ fn make_beep_test_cancel_apply_footer<'a>(
         .width(Length::Fill)
         .on_press(cancel_message);
 
-    let apply = make_chrome_button(fl!("apply"))
+    let confirm = confirm_button(has_changes, Some(apply_message), done_message);
+    let apply = make_chrome_button(confirm.label())
         .style(green_button)
-        .width(Length::Fill);
-    let apply = if has_changes {
-        apply.on_press(apply_message)
-    } else {
-        apply
-    };
+        .width(Length::Fill)
+        .on_press_maybe(confirm.message());
 
     row![cancel, horizontal_space(), apply]
         .spacing(SPACING)

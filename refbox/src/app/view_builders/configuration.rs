@@ -609,14 +609,24 @@ fn make_cancel_apply_footer<'a>(
         .width(Length::Fill)
         .on_press(Message::CancelConfigPage(page));
 
-    let apply = make_chrome_button(fl!("apply"))
-        .style(green_button)
-        .width(Length::Fill);
-    let apply = if apply_enabled {
-        apply.on_press(Message::ApplyConfigPage(page))
-    } else {
-        apply
+    // With nothing pending, App, Display and Sound show DONE, which leaves
+    // Settings. Remotes sits under Sound: leaving Settings from it would drop
+    // Sound-page edits not yet applied, so it keeps a grey APPLY.
+    let done = match page {
+        ConfigPage::App | ConfigPage::Display | ConfigPage::Sound => {
+            Some(Message::ConfigEditComplete)
+        }
+        _ => None,
     };
+    let confirm = confirm_button(
+        has_changes,
+        apply_enabled.then_some(Message::ApplyConfigPage(page)),
+        done,
+    );
+    let apply = make_chrome_button(confirm.label())
+        .style(green_button)
+        .width(Length::Fill)
+        .on_press_maybe(confirm.message());
 
     if page == ConfigPage::App {
         // Blue "Check Version" button opens the self-update page, mid-game too:
@@ -1240,14 +1250,17 @@ fn make_event_config_page<'a>(
         game_btn_msg,
     );
 
-    let apply_btn = make_chrome_button(fl!("apply"))
+    // With nothing pending, DONE leaves Settings. A change Apply refuses keeps
+    // a grey APPLY (the rule follows `has_changes`, not `apply_enabled`).
+    let confirm = confirm_button(
+        has_changes,
+        apply_enabled.then_some(Message::ApplyConfigPage(ConfigPage::Game)),
+        Some(Message::ConfigEditComplete),
+    );
+    let apply_btn = make_chrome_button(confirm.label())
         .style(green_button)
-        .width(Length::Fill);
-    let apply_btn = if apply_enabled {
-        apply_btn.on_press(Message::ApplyConfigPage(ConfigPage::Game))
-    } else {
-        apply_btn
-    };
+        .width(Length::Fill)
+        .on_press_maybe(confirm.message());
 
     col = col.push(row![cancel_btn, game_picker_btn, apply_btn].spacing(SPACING));
 
@@ -2657,12 +2670,18 @@ fn make_language_select_page<'a>(
                     .on_press_maybe(confirm_msg)
                     .into()
             } else {
-                button(make_label(selected.apply_text(), selected_font))
+                // With nothing pending, DONE (in the previewed language) leaves Settings.
+                let confirm = confirm_button(
+                    apply_enabled,
+                    confirm_msg,
+                    Some(Message::ConfigEditComplete),
+                );
+                button(make_label(confirm.label_in(selected), selected_font))
                     .padding(PADDING)
                     .height(Length::Fixed(MIN_BUTTON_SIZE))
                     .style(green_button)
                     .width(Length::Fill)
-                    .on_press_maybe(confirm_msg)
+                    .on_press_maybe(confirm.message())
                     .into()
             };
 

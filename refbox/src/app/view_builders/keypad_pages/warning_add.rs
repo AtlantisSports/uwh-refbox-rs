@@ -18,6 +18,7 @@ pub(super) fn make_warning_add_page<'a>(
     team_warning: bool,
     ret_to_overview: bool,
     player_num: u32,
+    team_warning_toggle: bool,
 ) -> Element<'a, Message> {
     let (black_style, white_style): (StyleFn, StyleFn) = match color {
         GameColor::Black => (black_selected_button, white_button),
@@ -77,7 +78,10 @@ pub(super) fn make_warning_add_page<'a>(
             // Between the two teams, matching the foul page's "=" button and the
             // goal page's TEAM SCORE. Order only — no behaviour change.
             make_multi_label_button((fl!("team-warning-line-1"), fl!("team-warning-line-2")))
-                .on_press(Message::ToggleBoolParameter(BoolGameParameter::TeamWarning))
+                .on_press_maybe(
+                    team_warning_toggle
+                        .then_some(Message::ToggleBoolParameter(BoolGameParameter::TeamWarning))
+                )
                 .style(team_warning_style),
             make_chrome_button(fl!("light-team-name-caps"))
                 .style(white_style)
@@ -97,6 +101,23 @@ pub(super) fn make_warning_add_page<'a>(
 /// warning (`team_warning == true`) has no player, so it needs only the infraction.
 fn warning_add_can_commit(infraction: Infraction, team_warning: bool, player_num: u32) -> bool {
     !matches!(infraction, Infraction::Unknown) && (team_warning || player_num > 0)
+}
+
+/// Whether TEAM WARNING can be tapped: only with cap numbers on. With them off
+/// every new warning is a team warning, so there is nothing to switch.
+pub(crate) fn team_warning_toggle_allowed(collect_scorer_cap_num: bool) -> bool {
+    collect_scorer_cap_num
+}
+
+/// Whether the warning page opens with TEAM WARNING on. A new warning
+/// (`is_new`) starts as a team warning when cap numbers are off; an existing
+/// one keeps what it was saved as, number included.
+pub(crate) fn initial_team_warning(
+    team_warning: bool,
+    is_new: bool,
+    collect_scorer_cap_num: bool,
+) -> bool {
+    team_warning || (is_new && !collect_scorer_cap_num)
 }
 
 #[cfg(test)]
@@ -134,5 +155,26 @@ mod tests {
     #[test]
     fn warning_individual_with_number_still_needs_infraction() {
         assert!(!warning_add_can_commit(Infraction::Unknown, false, 7));
+    }
+
+    #[test]
+    fn team_warning_toggle_follows_cap_numbers() {
+        assert!(team_warning_toggle_allowed(true));
+        assert!(!team_warning_toggle_allowed(false));
+    }
+
+    #[test]
+    fn new_warning_is_a_team_warning_when_cap_numbers_off() {
+        assert!(initial_team_warning(false, true, false));
+        assert!(!initial_team_warning(false, true, true));
+    }
+
+    #[test]
+    fn existing_warning_keeps_its_number_when_cap_numbers_off() {
+        // An existing individual warning stays individual, so the number it was
+        // saved with is kept; `warning_individual_needs_number` shows it can
+        // still be saved with that number.
+        assert!(!initial_team_warning(false, false, false));
+        assert!(initial_team_warning(true, false, false));
     }
 }

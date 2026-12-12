@@ -549,7 +549,7 @@ banner and the timeout ribbon.
   removes the last digit. A digit that would go past the page's maximum is ignored (player 99, game
   number 9999, Portal login code 999999) · Shown when the player grid is not shown (SCR-KEYPAD-03).
   Greyed and not pressable when the entry names no player: a team goal, an "equal" foul, or a team
-  warning · — ·
+  warning; and on the Add Foul and Add Warning pages whenever TRACK CAP NUMBER is NO · — ·
   `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:255`, digit
   handling `refbox/src/app/mod.rs:5857`, maximums `refbox/src/app/message.rs:1347`,
   Portal login `refbox/src/app/message.rs:1355`
@@ -1664,7 +1664,8 @@ player (or TEAM WARNING on) and infraction. Built by
 `refbox/src/app/view_builders/keypad_pages/warning_add.rs:14`; close handler
 `refbox/src/app/mod.rs:5678`, starting number `refbox/src/app/mod.rs:5800`. Left panel: the keypad
 panel (SCR-KEYPAD), titled "PLAYER / NUMBER:" `player-number`; it shows the chosen team's player grid
-or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
+or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on or whenever TRACK CAP
+NUMBER is NO.
 
 - **SCR-ADDWARNING-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose the
   team; the chosen one is highlighted. Tapping a team button (even the chosen one) clears the player
@@ -1675,7 +1676,9 @@ or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on.
   the two team buttons) · Makes it a team warning, with no player. Turning it on greys the keypad panel;
   tap again to turn it off. Highlighted while on. Note: unlike TEAM SCORE (SCR-ADDSCORE-02), turning
   it on does not clear a number already entered: the number stays in the panel's title row, greyed,
-  and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always ·
+  and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always
+  shown. When TRACK CAP NUMBER is NO it cannot be tapped, and a new warning opens with it already on;
+  a warning being edited keeps what it was saved as, its number included ·
   — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:79`, handler
   `refbox/src/app/mod.rs:7263`, saved without a number `refbox/src/app/mod.rs:5695`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
@@ -1712,7 +1715,9 @@ chosen, no infraction); or, from the Fouls screen, NEW, an empty row, or a row t
 Built by `refbox/src/app/view_builders/keypad_pages/foul_add.rs:15`; close handler
 `refbox/src/app/mod.rs:5733`, starting number `refbox/src/app/mod.rs:5810`. Left panel: the keypad
 panel (SCR-KEYPAD), titled "PLAYER / NUMBER:" `player-number`; for a team foul it shows that team's
-player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul it is greyed.
+player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul it is greyed. When TRACK
+CAP NUMBER is NO it is greyed for every foul, so a new Black or White foul is saved with no player (a
+foul being edited keeps its number).
 
 - **SCR-ADDFOUL-01** · "BLACK" `dark-team-name-caps`, "=" (a fixed symbol, not translated, on blue) and
   "WHITE" `light-team-name-caps` · Choose who the foul is against: a team, or "=" for an equal foul
@@ -1733,8 +1738,9 @@ player grid or the number pad as SCR-KEYPAD-03 sets out, and for an equal foul i
   `refbox/src/penalty_editor.rs:247`
 - **SCR-ADDFOUL-05** · "DONE" `done` (green) · Opened from the Main screen: records the foul in the game
   at once. Opened from the Fouls screen: adds it to the list, or saves the edit, as an unsaved change
-  until APPLY · Greyed until an infraction other than "?" is chosen and, for a Black or White foul, a
-  player number is entered (an equal foul needs no number) · Main screen, or the Fouls screen
+  until APPLY · Greyed until an infraction other than "?" is chosen. No player number is needed: on a
+  Black or White foul it is optional (and greyed when TRACK CAP NUMBER is NO), and an equal foul has
+  none · Main screen, or the Fouls screen
   (SCR-FOULS) scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:53`, rule `foul_add.rs:93`,
   handler `refbox/src/app/mod.rs:5755`
 
@@ -3036,7 +3042,8 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
 
 - **BEH-WARN-FOUL-02** · Kinds. A warning always belongs to Black or White, and is either for a player
   (a number from 1 to 99) or a team warning with no player. A foul is against Black or White, and then
-  always names a player (1 to 99), or it is an equal foul, with no team and no player. Every warning
+  may name a player (1 to 99; the number is optional, and greyed when TRACK CAP NUMBER is NO), or it is
+  an equal foul, with no team and no player. Every warning
   and foul needs an infraction other than "?" · 6v6 / 3v3 / Rugby · SCR-ADDWARNING-02,
   SCR-ADDWARNING-06, SCR-ADDFOUL-01, SCR-ADDFOUL-05 · warning rule
   `refbox/src/app/view_builders/keypad_pages/warning_add.rs:98`, foul rule

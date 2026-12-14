@@ -2,7 +2,11 @@ use super::Mode;
 use super::view_builders::shared_elements::GameClockFlags;
 use crate::config::GameSource;
 use crate::portal_manager::PortalIndicatorState;
-use uwh_common::{game_snapshot::GameSnapshot, uwhportal::schedule::TeamList};
+use uwh_common::{
+    color::Color as GameColor,
+    game_snapshot::{GameSnapshot, InfractionSnapshot},
+    uwhportal::schedule::TeamList,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ViewData<'a, 'b> {
@@ -35,4 +39,8 @@ pub(super) struct ViewData<'a, 'b> {
     /// applied — or whose APPLY was refused — can never be mistaken for the
     /// address in use.
     pub(super) committed_site_url: &'a str,
+    /// Every foul in the engine's entry order, oldest first, with the team it
+    /// was called on (`None` for Equal). Read under the same lock as the clock
+    /// flags. Used only by the FOULS AND WARNINGS summary page.
+    pub(super) fouls_in_order: Vec<(Option<GameColor>, InfractionSnapshot)>,
 }

@@ -1549,13 +1549,16 @@ nothing is changed here. No title. Built by
 Layout: the time banner at the top, then two grey panels side by side (FOULS on the left, WARNINGS on
 the right), then a row of three buttons.
 
-- **SCR-WFSUMMARY-01** · "FOULS" `fouls` panel · Lists every foul of the current game, newest first, in
-  three lists: Black's and White's side by side, and the equal fouls below them. A team foul row shows
-  the infraction's short name and the player ("#7") in the team's colour; an equal foul row shows only
-  the infraction's name, centred, on blue. The names are those listed under SCR-MAIN-09. The panel
-  scrolls when the lists are long · Always · — ·
-  `refbox/src/app/view_builders/warnings_fouls_summary.rs:45`,
-  `warnings_fouls_summary.rs:66`, rows `refbox/src/app/view_builders/shared_elements.rs:1960`
+- **SCR-WFSUMMARY-01** · "FOULS" `fouls` panel · Lists every foul of the current game, Black's,
+  White's and equal fouls together, as one list in the order they were given, oldest at the top. The
+  list fills the first column top to bottom, then the second; when that is full a third column appears
+  and every row narrows so all three fit. Past three full columns a new band of columns starts below
+  the first and the panel scrolls. A team foul row shows the infraction's short name and the player
+  ("#7") in the team's colour; an equal foul row shows only the infraction's name, centred, on blue.
+  In a narrowed row a long name shrinks to fit. The names are those listed under SCR-MAIN-09 · Always
+  · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:49`, layout
+  `refbox/src/app/view_builders/foul_columns.rs:105`, rows
+  `refbox/src/app/view_builders/shared_elements.rs:2130`
 - **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, newest
   first, one list per team side by side, in the team's colour. Each row shows the infraction's short
   name and the player ("#7") or "T" `team-warning-abreviation` for a team warning. Unlike the Main

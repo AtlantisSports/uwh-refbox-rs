@@ -9675,9 +9675,13 @@ impl RefBoxApp {
             .as_ref()
             .and_then(|edits| edits.current_event_id.as_ref())
             .or(self.current_event_id.as_ref());
-        let (clock_running, sd_counts_down) = {
+        let (clock_running, sd_counts_down, fouls_in_order) = {
             let tm = self.tm.lock();
-            (tm.clock_is_running(), tm.sd_counts_down())
+            (
+                tm.clock_is_running(),
+                tm.sd_counts_down(),
+                tm.fouls_in_entry_order(),
+            )
         };
         let data = ViewData {
             snapshot: &self.snapshot,
@@ -9728,6 +9732,7 @@ impl RefBoxApp {
             },
             has_led_panel: self.has_led_panel,
             committed_site_url: &self.config.custom_site.url,
+            fouls_in_order,
         };
 
         let mut main_view = column![match self.app_state {

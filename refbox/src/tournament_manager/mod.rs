@@ -19,7 +19,7 @@ use uwh_common::{
     color::Color,
     config::Game as GameConfig,
     drawing_support::*,
-    game_snapshot::{GamePeriod, GameSnapshot, Infraction, TimeoutSnapshot},
+    game_snapshot::{GamePeriod, GameSnapshot, Infraction, InfractionSnapshot, TimeoutSnapshot},
     uwhportal::schedule::{GameNumber, TimingRule},
 };
 
@@ -1699,6 +1699,22 @@ impl TournamentManager {
 
     pub fn get_fouls(&self) -> &OptColorBundle<Vec<InfractionDetails>> {
         &self.fouls
+    }
+
+    /// Every foul of all three lists (Black, White, Equal) in the order it was entered, oldest
+    /// first. Editing a foul keeps its `start_instant`, so an edited foul keeps its place even
+    /// when its team changes. Equal instants keep the bundle's own order (stable sort).
+    pub fn fouls_in_entry_order(&self) -> Vec<(Option<Color>, InfractionSnapshot)> {
+        let mut fouls: Vec<(Option<Color>, &InfractionDetails)> = self
+            .fouls
+            .iter()
+            .flat_map(|(color, list)| list.iter().map(move |foul| (color, foul)))
+            .collect();
+        fouls.sort_by_key(|(_, foul)| foul.start_instant);
+        fouls
+            .into_iter()
+            .map(|(color, foul)| (color, foul.as_snapshot()))
+            .collect()
     }
 
     pub fn edit_warning(
@@ -5038,6 +5054,104 @@ mod test {
         tm.start_play_now(end + s(1)).unwrap();
         assert_eq!(tm.current_period(), GamePeriod::FirstHalf);
         assert_eq!(tm.running_stats().body, "[]");
+    }
+
+    fn four_fouls_in_entry_order() -> TournamentManager {
+        initialize();
+        let config = GameConfig {
+            half_play_duration: Duration::from_secs(900),
+            ..Default::default()
+        };
+        let mut tm = TournamentManager::new(config);
+        let g = Instant::now();
+        tm.start_play_now(g).unwrap();
+        tm.add_foul(
+            Some(Color::Black),
+            Some(4),
+            Infraction::StickInfringement,
+            g,
+        )
+        .unwrap();
+        tm.add_foul(
+            Some(Color::White),
+            Some(7),
+            Infraction::Obstruction,
+            g + Duration::from_secs(1),
+        )
+        .unwrap();
+        tm.add_foul(
+            None,
+            None,
+            Infraction::OutOfBounds,
+            g + Duration::from_secs(2),
+        )
+        .unwrap();
+        tm.add_foul(
+            Some(Color::Black),
+            Some(2),
+            Infraction::FreeArm,
+            g + Duration::from_secs(3),
+        )
+        .unwrap();
+        tm
+    }
+
+    fn order_of(tm: &TournamentManager) -> Vec<(Option<Color>, Option<u8>)> {
+        tm.fouls_in_entry_order()
+            .into_iter()
+            .map(|(color, foul)| (color, foul.player_number))
+            .collect()
+    }
+
+    #[test]
+    fn fouls_in_entry_order_merges_teams() {
+        let tm = four_fouls_in_entry_order();
+        assert_eq!(
+            order_of(&tm),
+            vec![
+                (Some(Color::Black), Some(4)),
+                (Some(Color::White), Some(7)),
+                (None, None),
+                (Some(Color::Black), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn edited_colour_keeps_entry_position() {
+        let mut tm = four_fouls_in_entry_order();
+        // The first Black foul (#4) becomes White: it must stay first.
+        tm.edit_foul(
+            Some(Color::Black),
+            0,
+            Some(Color::White),
+            Some(4),
+            Infraction::StickInfringement,
+        )
+        .unwrap();
+        assert_eq!(
+            order_of(&tm),
+            vec![
+                (Some(Color::White), Some(4)),
+                (Some(Color::White), Some(7)),
+                (None, None),
+                (Some(Color::Black), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn deleted_foul_leaves_the_rest_in_order() {
+        let mut tm = four_fouls_in_entry_order();
+        tm.delete_foul(Some(Color::White), 0).unwrap();
+        assert_eq!(
+            order_of(&tm),
+            vec![
+                (Some(Color::Black), Some(4)),
+                (None, None),
+                (Some(Color::Black), Some(2)),
+            ]
+        );
     }
 
     #[test]

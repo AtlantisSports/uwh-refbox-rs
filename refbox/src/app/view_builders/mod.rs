@@ -48,6 +48,8 @@ pub(super) use fouls::*;
 
 pub mod fit_text;
 
+pub mod foul_columns;
+
 pub mod score_edit;
 pub(super) use score_edit::*;
 

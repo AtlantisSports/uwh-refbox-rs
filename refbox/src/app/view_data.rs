@@ -41,6 +41,7 @@ pub(super) struct ViewData<'a, 'b> {
     pub(super) committed_site_url: &'a str,
     /// Every foul in the engine's entry order, oldest first, with the team it
     /// was called on (`None` for Equal). Read under the same lock as the clock
-    /// flags. Used only by the FOULS AND WARNINGS summary page.
+    /// flags. Used only by the FOULS AND WARNINGS summary page, and empty on
+    /// every other page.
     pub(super) fouls_in_order: Vec<(Option<GameColor>, InfractionSnapshot)>,
 }

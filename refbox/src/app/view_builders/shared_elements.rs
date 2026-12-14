@@ -2126,7 +2126,9 @@ pub fn make_warning_container<'a>(
 /// One foul in the FOULS AND WARNINGS summary's column layout. Looks like
 /// `make_warning_container(foul, color, true)`, except that it fills the size
 /// the column layout gives it, and the foul name shrinks to fit a narrowed
-/// third-column cell instead of being cropped.
+/// third-column cell. It shrinks only to `BANNER_MIN_TEXT`; a name still too
+/// long at that size is cut at its end (PO 2026-12-14: accepted, it needs a
+/// three-column game, and the colour and player number stay visible).
 pub fn make_foul_summary_cell<'a>(
     foul: &InfractionSnapshot,
     color: Option<GameColor>,

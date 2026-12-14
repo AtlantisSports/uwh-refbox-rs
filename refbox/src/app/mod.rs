@@ -9680,7 +9680,12 @@ impl RefBoxApp {
             (
                 tm.clock_is_running(),
                 tm.sd_counts_down(),
-                tm.fouls_in_entry_order(),
+                // Sorting and copying every foul is only worth it on the one page that shows them.
+                if matches!(self.app_state, AppState::WarningsSummaryPage) {
+                    tm.fouls_in_entry_order()
+                } else {
+                    Vec::new()
+                },
             )
         };
         let data = ViewData {

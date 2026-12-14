@@ -1555,12 +1555,13 @@ the right), then a row of three buttons.
   and every row narrows so all three fit. Past three full columns a new band of columns starts below
   the first and the panel scrolls. A team foul row shows the infraction's short name and the player
   ("#7") in the team's colour; an equal foul row shows only the infraction's name, centred, on blue.
-  In a narrowed row a long name shrinks, and a name still too long at the smallest size is cut off at
-  its end. Fouls added together in one EDIT FOULS visit share one time, so that group shows Black's,
+  Every foul name in the panel is drawn at one size: when the rows narrow, all the names shrink
+  together, and a name still too long at the smallest size is cut off at its end, never drawn under
+  the player number or past its row. Fouls added together in one EDIT FOULS visit share one time, so that group shows Black's,
   then White's, then equal fouls. The names are those listed under SCR-MAIN-09 · Always
-  · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:49`, layout
+  · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:57`, layout
   `refbox/src/app/view_builders/foul_columns.rs:105`, rows
-  `refbox/src/app/view_builders/shared_elements.rs:2132`
+  `refbox/src/app/view_builders/shared_elements.rs:2149`
 - **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, newest
   first, one list per team side by side, in the team's colour. Each row shows the infraction's short
   name and the player ("#7") or "T" `team-warning-abreviation` for a team warning. Unlike the Main

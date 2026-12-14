@@ -46,6 +46,14 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
+    // Every distinct foul name on the page, so all of them share one size.
+    let mut foul_names: Vec<String> = fouls_in_order
+        .iter()
+        .map(|(_, foul)| inf_short_name(foul.infraction))
+        .collect();
+    foul_names.sort_unstable();
+    foul_names.dedup();
+
     let fouls_container = container(column![
         text(fl!("fouls"))
             .size(SMALL_PLUS_TEXT)
@@ -55,7 +63,7 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
         container(foul_columns(
             fouls_in_order
                 .iter()
-                .map(|(color, foul)| make_foul_summary_cell(foul, *color).into())
+                .map(|(color, foul)| make_foul_summary_cell(foul, *color, &foul_names).into())
                 .collect()
         ))
         .padding(PADDING)

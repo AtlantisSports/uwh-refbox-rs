@@ -6,6 +6,20 @@ use iced::{
     alignment::{Horizontal, Vertical},
     widget::{column, container, row, text},
 };
+use uwh_common::{color::Color as GameColor, game_snapshot::InfractionSnapshot};
+
+/// Every distinct foul name the page shows, handed to each foul cell so that
+/// all the names are sized together (PO walk 2026-12-14). Every name shown must
+/// be in it: a name left out could be drawn larger than the rest.
+fn summary_foul_names(fouls: &[(Option<GameColor>, InfractionSnapshot)]) -> Vec<String> {
+    let mut names: Vec<String> = fouls
+        .iter()
+        .map(|(_, foul)| inf_short_name(foul.infraction))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
 
 pub(in super::super) fn build_warnings_summary_page<'a>(
     data: ViewData<'_, '_>,
@@ -46,13 +60,7 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    // Every distinct foul name on the page, so all of them share one size.
-    let mut foul_names: Vec<String> = fouls_in_order
-        .iter()
-        .map(|(_, foul)| inf_short_name(foul.infraction))
-        .collect();
-    foul_names.sort_unstable();
-    foul_names.dedup();
+    let foul_names = summary_foul_names(&fouls_in_order);
 
     let fouls_container = container(column![
         text(fl!("fouls"))
@@ -104,4 +112,37 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
     .spacing(SPACING)
     .height(Length::Fill)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uwh_common::game_snapshot::Infraction;
+
+    fn foul(infraction: Infraction) -> InfractionSnapshot {
+        InfractionSnapshot {
+            player_number: Some(7),
+            infraction,
+        }
+    }
+
+    #[test]
+    fn every_shown_foul_name_is_shared_once() {
+        let fouls = vec![
+            (Some(GameColor::Black), foul(Infraction::FreeArm)),
+            (None, foul(Infraction::DelayOfGame)),
+            (Some(GameColor::White), foul(Infraction::FreeArm)),
+            (Some(GameColor::White), foul(Infraction::GrabbingTheBarrier)),
+        ];
+        let names = summary_foul_names(&fouls);
+        assert_eq!(names.len(), 3);
+        for (_, f) in &fouls {
+            assert!(names.contains(&inf_short_name(f.infraction)));
+        }
+    }
+
+    #[test]
+    fn no_fouls_share_no_names() {
+        assert!(summary_foul_names(&[]).is_empty());
+    }
 }

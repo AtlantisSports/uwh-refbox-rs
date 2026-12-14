@@ -2123,6 +2123,42 @@ pub fn make_warning_container<'a>(
     .padding(0)
 }
 
+/// One foul in the FOULS AND WARNINGS summary's column layout. Looks like
+/// `make_warning_container(foul, color, true)`, except that it fills the size
+/// the column layout gives it, and the foul name shrinks to fit a narrowed
+/// third-column cell instead of being cropped.
+pub fn make_foul_summary_cell<'a>(
+    foul: &InfractionSnapshot,
+    color: Option<GameColor>,
+) -> Container<'a, Message> {
+    const HEIGHT: u16 = 23;
+
+    let name = fit_text(inf_short_name(foul.infraction))
+        .size(SMALL_TEXT)
+        .min_size(BANNER_MIN_TEXT)
+        .no_wrap();
+
+    container(if color.is_some() {
+        row![
+            Space::with_width(PADDING),
+            name.align_x(Horizontal::Left),
+            text(infraction_who(foul.player_number, true)).size(SMALL_TEXT),
+            Space::with_width(PADDING),
+        ]
+        .align_y(Alignment::Center)
+    } else {
+        row![name]
+    })
+    .width(Length::Fill)
+    .height(HEIGHT)
+    .style(match color {
+        Some(GameColor::Black) => black_container,
+        Some(GameColor::White) => white_container,
+        None => blue_container,
+    })
+    .padding(0)
+}
+
 pub fn inf_short_name(inf: Infraction) -> String {
     match inf {
         Infraction::Unknown => fl!("unknown"),

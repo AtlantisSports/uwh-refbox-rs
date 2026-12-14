@@ -1,3 +1,4 @@
+use super::foul_columns::foul_columns;
 use super::*;
 use iced::widget::scrollable;
 use iced::{
@@ -14,6 +15,7 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
         mode,
         clock,
         portal_indicator,
+        fouls_in_order,
         ..
     } = data;
 
@@ -44,38 +46,20 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let foul_lists: OptColorBundle<Option<Element<Message>>> = snapshot
-        .fouls
-        .iter()
-        .map(|(color, fouls)| {
-            (
-                color,
-                Some(
-                    column(
-                        fouls
-                            .iter()
-                            .rev()
-                            .map(|fouls| make_warning_container(fouls, color, true).into()),
-                    )
-                    .spacing(SPACING)
-                    .padding(PADDING)
-                    .into(),
-                ),
-            )
-        })
-        .collect();
-
     let fouls_container = container(column![
         text(fl!("fouls"))
             .size(SMALL_PLUS_TEXT)
             .align_y(Vertical::Top)
             .align_x(Horizontal::Center)
             .width(Length::Fill),
-        scrollable(column![
-            row![foul_lists.black.unwrap(), foul_lists.white.unwrap()].spacing(SPACING),
-            foul_lists.equal.unwrap()
-        ])
-        .style(scrollable_style)
+        container(foul_columns(
+            fouls_in_order
+                .iter()
+                .map(|(color, foul)| make_foul_summary_cell(foul, *color).into())
+                .collect()
+        ))
+        .padding(PADDING)
+        .width(Length::Fill)
         .height(Length::Fill)
     ])
     .style(light_gray_container)

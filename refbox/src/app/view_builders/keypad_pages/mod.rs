@@ -594,6 +594,27 @@ mod tests {
                 },
                 PanelRole::TeamEntry,
             ),
+            // Saved warnings, opened from the overview, are greyed too.
+            (
+                KeypadPage::WarningAdd {
+                    origin: Some((GameColor::Black, 0)),
+                    color: GameColor::Black,
+                    infraction: Infraction::Unknown,
+                    team_warning: true,
+                    ret_to_overview: true,
+                },
+                PanelRole::TeamEntry,
+            ),
+            (
+                KeypadPage::WarningAdd {
+                    origin: Some((GameColor::White, 0)),
+                    color: GameColor::White,
+                    infraction: Infraction::Unknown,
+                    team_warning: false,
+                    ret_to_overview: true,
+                },
+                PanelRole::TeamEntry,
+            ),
             (
                 KeypadPage::Penalty(
                     None,
@@ -681,15 +702,18 @@ mod tests {
                 reserved.chars().all(|character| character.is_ascii_digit()),
                 "reserved value {reserved:?} is not digits for {page:?}"
             );
-            let role = panel_role(&page, true);
-            // Lengths grow with the value, so the cap is the case to check; 0
-            // covers the no-player glyph and 1 a single digit.
-            for value in [0, 1, page.max_val()] {
-                let shown = panel_value(role, value);
-                assert!(
-                    shown.chars().count() <= reserved.chars().count(),
-                    "{page:?} can show {shown:?}, wider than the reserved {reserved:?}"
-                );
+            for collect_scorer_cap_num in [true, false] {
+                let role = panel_role(&page, collect_scorer_cap_num);
+                // Lengths grow with the value, so the cap is the case to check; 0
+                // covers the no-player glyph and 1 a single digit.
+                for value in [0, 1, page.max_val()] {
+                    let shown = panel_value(role, value);
+                    assert!(
+                        shown.chars().count() <= reserved.chars().count(),
+                        "{page:?} can show {shown:?}, wider than the reserved {reserved:?} \
+                         (cap numbers {collect_scorer_cap_num})"
+                    );
+                }
             }
         }
     }

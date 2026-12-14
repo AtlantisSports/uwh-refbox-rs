@@ -1164,7 +1164,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   `refbox/src/app/view_builders/configuration.rs:1309`
 - **SCR-APPOPTS-03** · "TRACK CAP NUMBER" `track-cap-number` with YES / NO · Whether a goal records the
   scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS · Always ·
-  — · `refbox/src/app/view_builders/configuration.rs:1338`
+  — · `refbox/src/app/view_builders/configuration.rs:1374`
 - **SCR-APPOPTS-04** · "LAST 10 SECONDS COUNTDOWN" `last-10-seconds-countdown` with two lines, "VISUAL:
   { YES/NO }" `countdown-visual-value` and "AUDIO: { YES/NO }" `countdown-audio-value` · Shows the two
   countdown choices and opens the page that sets them · Always · Countdown page (SCR-COUNTDOWN) ·
@@ -1682,9 +1682,9 @@ NUMBER is NO.
   new warning opens with it already on; a warning being edited keeps what it was saved as, its number
   included. Tapping a team button clears the number (SCR-KEYPAD-04) and, when TRACK CAP NUMBER is NO,
   makes it a team warning · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:83`, style
-  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7408`, no toggling without cap numbers
-  `refbox/src/app/mod.rs:7419`, opens as a team warning `refbox/src/app/mod.rs:5912`, team tap
-  `refbox/src/app/mod.rs:6028`, saved without a number `refbox/src/app/mod.rs:5695`
+  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7436`, no toggling without cap numbers
+  `refbox/src/app/mod.rs:7447`, opens as a team warning `refbox/src/app/mod.rs:5940`, team tap
+  `refbox/src/app/mod.rs:6056`, saved without a number `refbox/src/app/mod.rs:5695`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
   reading "Infraction: Make selection" `select-infraction` until one is chosen; then two rows of six
   picture buttons, one per infraction, in the order Unknown ("?"), Stick Foul, Illegal Advance, Sub

@@ -2123,33 +2123,72 @@ pub fn make_warning_container<'a>(
     .padding(0)
 }
 
+/// Width of the player-number slot at the right of a team foul row in the
+/// FOULS AND WARNINGS summary. Sized for the widest number the foul keypad
+/// accepts, "#99", at `SMALL_TEXT`: 33.2 px in Roboto and Noto Sans Thai and
+/// 34.2 px in WenQuanYi Zen Hei. Fixed, so every team row's name gets the same
+/// width whatever its number; a wider number shrinks inside the slot.
+const FOUL_NUMBER_SLOT: f32 = 36.0;
+/// Gap between a foul name and the player-number slot.
+const FOUL_NUMBER_GAP: f32 = 4.0;
+
 /// One foul in the FOULS AND WARNINGS summary's column layout. Looks like
 /// `make_warning_container(foul, color, true)`, except that it fills the size
-/// the column layout gives it, and the foul name shrinks to fit a narrowed
-/// third-column cell. It shrinks only to `BANNER_MIN_TEXT`; a name still too
-/// long at that size is cut at its end (PO 2026-12-14: accepted, it needs a
-/// three-column game, and the colour and player number stay visible).
+/// the column layout gives it.
+///
+/// Every foul name on the page is drawn at one size: `names` holds each name
+/// the page shows, and the name is sized so that all of them fit its box
+/// (PO walk 2026-12-14: names shrinking one by one gave a column of mixed
+/// sizes). That only works because every row's name box is the same width: a
+/// team row gives the player number a fixed slot, and an equal row, which has
+/// no number, gives the same room as margin split either side, so its name
+/// stays centred. Names shrink only to `BANNER_MIN_TEXT`; a name still too long
+/// at that size is cut at the edge of its box, never drawn under the number or
+/// past the cell (PO 2026-12-14: accepted, it needs a three-column game, and
+/// the colour and player number stay visible).
 pub fn make_foul_summary_cell<'a>(
     foul: &InfractionSnapshot,
     color: Option<GameColor>,
+    names: &[String],
 ) -> Container<'a, Message> {
     const HEIGHT: u16 = 23;
 
     let name = fit_text(inf_short_name(foul.infraction))
         .size(SMALL_TEXT)
         .min_size(BANNER_MIN_TEXT)
+        .shared_with(names.to_vec())
         .no_wrap();
+
+    // `fit_text` clips its own drawing to its box, but on the walk a name at
+    // the floor still ran under the number and out of the cell. A clipping
+    // container cuts it at the box edge for certain.
+    let name_box = |name: super::fit_text::FitText<'a, Theme>| {
+        container(name)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .clip(true)
+    };
 
     container(if color.is_some() {
         row![
             Space::with_width(PADDING),
-            name.align_x(Horizontal::Left),
-            text(infraction_who(foul.player_number, true)).size(SMALL_TEXT),
+            name_box(name.align_x(Horizontal::Left)),
+            Space::with_width(FOUL_NUMBER_GAP),
+            fit_text(infraction_who(foul.player_number, true))
+                .size(SMALL_TEXT)
+                .min_size(BANNER_MIN_TEXT)
+                .no_wrap()
+                .align_x(Horizontal::Right)
+                .width(Length::Fixed(FOUL_NUMBER_SLOT)),
             Space::with_width(PADDING),
         ]
-        .align_y(Alignment::Center)
     } else {
-        row![name]
+        let side = PADDING + (FOUL_NUMBER_GAP + FOUL_NUMBER_SLOT) / 2.0;
+        row![
+            Space::with_width(side),
+            name_box(name),
+            Space::with_width(side),
+        ]
     })
     .width(Length::Fill)
     .height(HEIGHT)

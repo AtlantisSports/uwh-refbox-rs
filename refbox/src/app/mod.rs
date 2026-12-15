@@ -5641,15 +5641,22 @@ impl RefBoxApp {
                     self.pen_edit.abort_session();
                     self.app_state = AppState::MainPage;
                 } else if let Err(e) = self.pen_edit.apply_changes(Instant::now()) {
-                    let err_string = match e {
-                        PenaltyEditorError::ListTooLong(lists) => penalty_list_too_long_text(lists),
-                        e => format!(
-                            "An error occurred while applying the changes to the penalties. \
-                            Some of the changes may have been applied. Please retry any remaining changes.\n\n\
-                            Error Message:\n{e}"
-                        ),
+                    let err_string = match &e {
+                        PenaltyEditorError::ListTooLong(lists) => {
+                            // Log the English form: the page text is in the operator's language.
+                            error!("{e}");
+                            penalty_list_too_long_text(*lists)
+                        }
+                        _ => {
+                            let text = format!(
+                                "An error occurred while applying the changes to the penalties. \
+                                Some of the changes may have been applied. Please retry any remaining changes.\n\n\
+                                Error Message:\n{e}"
+                            );
+                            error!("{text}");
+                            text
+                        }
                     };
-                    error!("{err_string}");
                     self.pen_edit.abort_session();
                     self.app_state =
                         AppState::ConfirmationPage(ConfirmationKind::Error(err_string));

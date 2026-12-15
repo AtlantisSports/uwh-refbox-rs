@@ -311,6 +311,9 @@ fn without_team_clock(t: LiveTimeout) -> LiveTimeout {
 /// table"), checked against the SERIALISED body exactly as the portal reads it.
 /// Returns one label per broken rule; empty means the portal would accept it.
 /// The portal rejects the WHOLE send on any one of these, live score included.
+///
+/// One entry runs ahead of the portal: as of 2026-12-16 it does not yet accept
+/// the kind `ThreeMinute`, and rejects a send that carries one.
 #[cfg(test)]
 pub(crate) fn portal_rule_violations(body: &serde_json::Value) -> Vec<&'static str> {
     use serde_json::Value;
@@ -1388,14 +1391,7 @@ mod tests {
         ];
         let mut every_kind = Vec::new();
         let mut given = 0;
-        for kind in [
-            ThirtySecond,
-            OneMinute,
-            TwoMinute,
-            ThreeMinute,
-            FourMinute,
-            FiveMinute,
-        ] {
+        for kind in enum_iterator::all::<PenaltyKind>().filter(|k| *k != TotalDismissal) {
             for secs in [0, 1, 83] {
                 given += 1;
                 every_kind.push(pen(

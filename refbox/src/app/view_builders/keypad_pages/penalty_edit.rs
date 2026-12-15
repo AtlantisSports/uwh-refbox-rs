@@ -24,27 +24,7 @@ pub(super) fn make_penalty_edit_page<'a>(
         GameColor::White => (black_button, white_selected_button),
     };
 
-    let (green, yellow, orange) = match mode {
-        Mode::Hockey6V6 => (
-            PenaltyKind::OneMinute,
-            PenaltyKind::TwoMinute,
-            PenaltyKind::FiveMinute,
-        ),
-
-        Mode::Hockey3V3 => (
-            PenaltyKind::ThirtySecond,
-            PenaltyKind::OneMinute,
-            PenaltyKind::TwoMinute,
-        ),
-
-        Mode::Rugby => (
-            PenaltyKind::TwoMinute,
-            PenaltyKind::FourMinute,
-            PenaltyKind::FiveMinute,
-        ),
-
-        Mode::BeepTest => unreachable!("BeepTest mode does not edit penalties"),
-    };
+    let (green, yellow, orange) = penalty_lengths(mode);
 
     let (green_style, yellow_style, orange_style, td_style): (StyleFn, StyleFn, StyleFn, StyleFn) =
         if kind == green {
@@ -163,6 +143,31 @@ pub(super) fn make_penalty_edit_page<'a>(
     content.into()
 }
 
+/// The three timed lengths offered in `mode`, in (green, yellow, orange) button order.
+fn penalty_lengths(mode: Mode) -> (PenaltyKind, PenaltyKind, PenaltyKind) {
+    match mode {
+        Mode::Hockey6V6 => (
+            PenaltyKind::OneMinute,
+            PenaltyKind::TwoMinute,
+            PenaltyKind::FiveMinute,
+        ),
+
+        Mode::Hockey3V3 => (
+            PenaltyKind::ThirtySecond,
+            PenaltyKind::OneMinute,
+            PenaltyKind::ThreeMinute,
+        ),
+
+        Mode::Rugby => (
+            PenaltyKind::TwoMinute,
+            PenaltyKind::FourMinute,
+            PenaltyKind::FiveMinute,
+        ),
+
+        Mode::BeepTest => unreachable!("BeepTest mode does not edit penalties"),
+    }
+}
+
 /// Returns true when the penalty entry can be saved. A player number is the
 /// only requirement — penalties are always individual, and a team is always
 /// selected on this page (`KeypadPage::Penalty` carries a plain `GameColor`,
@@ -218,5 +223,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn penalty_buttons_offer_the_lengths_for_each_mode() {
+        use PenaltyKind::*;
+        assert_eq!(
+            penalty_lengths(Mode::Hockey3V3),
+            (ThirtySecond, OneMinute, ThreeMinute)
+        );
+        assert_eq!(
+            penalty_lengths(Mode::Hockey6V6),
+            (OneMinute, TwoMinute, FiveMinute)
+        );
+        assert_eq!(
+            penalty_lengths(Mode::Rugby),
+            (TwoMinute, FourMinute, FiveMinute)
+        );
     }
 }

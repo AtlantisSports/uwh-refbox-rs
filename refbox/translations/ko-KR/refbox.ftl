@@ -23,6 +23,7 @@ penalty-kind = {$kind ->
     [thirty-seconds] 30초
     [one-minute] 1분
     [two-minutes] 2분
+    [three-minutes] 3분
     [four-minutes] 4분
     [five-minutes] 5분
     [total-dismissal] { total-dismissal }

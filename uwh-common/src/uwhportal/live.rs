@@ -145,6 +145,7 @@ pub enum TimedPenaltyLength {
     ThirtySecond,
     OneMinute,
     TwoMinute,
+    ThreeMinute,
     FourMinute,
     FiveMinute,
 }
@@ -254,6 +255,7 @@ mod tests {
             (timed(TimedPenaltyLength::ThirtySecond), "ThirtySecond"),
             (timed(TimedPenaltyLength::OneMinute), "OneMinute"),
             (timed(TimedPenaltyLength::TwoMinute), "TwoMinute"),
+            (timed(TimedPenaltyLength::ThreeMinute), "ThreeMinute"),
             (timed(TimedPenaltyLength::FourMinute), "FourMinute"),
             (timed(TimedPenaltyLength::FiveMinute), "FiveMinute"),
             (LivePenaltyTime::TotalDismissal, "TotalDismissal"),

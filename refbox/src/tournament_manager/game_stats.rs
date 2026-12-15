@@ -451,4 +451,19 @@ mod tests {
         assert_ne!(white_first.body, black_first.body, "the bodies are ordered");
         assert_eq!(white_first.key, black_first.key);
     }
+
+    #[test]
+    fn a_three_minute_penalty_is_sent_as_180_seconds() {
+        let penalty = Penalty {
+            kind: PenaltyKind::ThreeMinute,
+            player_number: 4,
+            start_period: GamePeriod::FirstHalf,
+            start_time: Duration::from_secs(300),
+            start_instant: Instant::now(),
+            infraction: Infraction::Unknown,
+        };
+        let event = serde_json::to_value(penalty_event(&penalty, Color::Black)).unwrap();
+        assert_eq!(event["duration"], serde_json::json!(180));
+        assert_eq!(event["isTotalDismissal"], serde_json::json!(false));
+    }
 }

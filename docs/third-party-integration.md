@@ -1581,7 +1581,7 @@ Fields specific to each kind:
 **`penalty`** adds:
 | Field | Type | Meaning |
 |---|---|---|
-| `duration` | integer seconds, or `null` | Whole seconds: `30`, `60`, `120`, `240`, or `300`, depending on the penalty's length. `null` only when `isTotalDismissal` is `true`. |
+| `duration` | integer seconds, or `null` | Whole seconds: `30`, `60`, `120`, `180`, `240`, or `300`, depending on the penalty's length. `null` only when `isTotalDismissal` is `true`. |
 | `isTotalDismissal` | bool | `true` for a Total Dismissal (no fixed duration — the player is out for the rest of the game) |
 
 **`foul`** adds:

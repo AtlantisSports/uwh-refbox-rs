@@ -191,7 +191,7 @@ game-configuration-can-not-be-changed = Konfigurasi perlawanan tidak boleh diuba
     Apakah yang anda ingin lakukan?
 apply-this-game-number-change = Bagaimana anda ingin menerapkan perubahan nombor perlawanan ini?
 apply-switch-to-manual = Bertukar ke mod manual akan memadam jadual yang dimuatkan dan menetapkan semula masa sebelum perlawanan seterusnya. Perlawanan sedang berlangsung.
-portal-enabled = Apabila { $portal }PORTAL diaktifkan, semua medan mesti diisi.
+portal-enabled = Apabila { $portal } PORTAL diaktifkan, semua medan mesti diisi.
 mode-switch-portal-tenant = Menukar mod aplikasi akan menyahaktifkan pautan ke { $from_portal } Portal dan anda perlu menyambung semula ke { $to_portal } Portal.
 mode-switch-custom-site = Menukar mod aplikasi memerlukan mula semula. Laman tersuai anda kekal bersambung.
 source-locked-game = Sumber perlawanan tidak boleh diubah semasa perlawanan sedang berlangsung.
@@ -441,7 +441,7 @@ one-period = 1 PERIOD
 game-len = PANJANG PERLAWANAN
 
 # Self-update / Updates page
-check-version = Semak Versi
+check-version = SEMAK VERSI
 updates-current-version = Versi semasa
 updates-check-for-updates = Semak Kemas Kini
 updates-install = Pasang

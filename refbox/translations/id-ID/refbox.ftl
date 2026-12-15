@@ -190,7 +190,7 @@ game-configuration-can-not-be-changed = Konfigurasi pertandingan tidak dapat diu
     Apa yang ingin Anda lakukan?
 apply-this-game-number-change = Bagaimana Anda ingin menerapkan perubahan nomor pertandingan ini?
 apply-switch-to-manual = Beralih ke mode manual akan menghapus jadwal yang dimuat dan mereset waktu sebelum pertandingan berikutnya. Pertandingan sedang berlangsung.
-portal-enabled = Saat { $portal }PORTAL diaktifkan, semua kolom harus diisi.
+portal-enabled = Saat { $portal } PORTAL diaktifkan, semua kolom harus diisi.
 mode-switch-portal-tenant = Mengubah mode aplikasi akan menonaktifkan tautan ke { $from_portal } Portal dan Anda harus menghubungkan kembali ke { $to_portal } Portal.
 mode-switch-custom-site = Mengubah mode aplikasi memerlukan mulai ulang. Situs khusus Anda tetap terhubung.
 source-locked-game = Sumber pertandingan tidak dapat diubah saat pertandingan sedang berlangsung.
@@ -440,7 +440,7 @@ one-period = 1 PERIODE
 game-len = DURASI PERTANDINGAN
 
 # Self-update / Updates page
-check-version = Periksa Versi
+check-version = PERIKSA VERSI
 updates-current-version = Versi saat ini
 updates-check-for-updates = Periksa Pembaruan
 updates-install = Pasang

@@ -194,7 +194,7 @@ game-configuration-can-not-be-changed = La configurazione della partita non può
     Cosa vuoi fare?
 apply-this-game-number-change = Come vuoi applicare questa modifica al numero di partita?
 apply-switch-to-manual = Il passaggio alla modalità manuale eliminerà il calendario caricato e resetterà il tempo prima della prossima partita. Una partita è in corso.
-portal-enabled = Quando { $portal }PORTAL è abilitato, tutti i campi devono essere compilati.
+portal-enabled = Quando { $portal } PORTAL è abilitato, tutti i campi devono essere compilati.
 mode-switch-portal-tenant = Cambiare la modalità dell'app disabiliterà il collegamento a { $from_portal } Portal e sarà necessario ricollegarsi a { $to_portal } Portal.
 mode-switch-custom-site = Cambiare la modalità dell'app richiede un riavvio. Il tuo sito personalizzato resta collegato.
 source-locked-game = L'origine delle partite non può essere modificata mentre una partita è in corso.
@@ -444,7 +444,7 @@ one-period = 1 PERIODO
 game-len = DURATA PARTITA
 
 # Self-update / Updates page
-check-version = Controlla versione
+check-version = CONTROLLA VERSIONE
 updates-current-version = Versione attuale
 updates-check-for-updates = Controlla aggiornamenti
 updates-install = Installa

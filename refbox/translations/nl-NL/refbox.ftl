@@ -193,7 +193,7 @@ game-configuration-can-not-be-changed = De wedstrijdconfiguratie kan niet worden
     Wat wilt u doen?
 apply-this-game-number-change = Hoe wilt u deze wijziging van het wedstrijdnummer toepassen?
 apply-switch-to-manual = Overschakelen naar handmatig wist het geladen schema en reset de tijd voor de volgende wedstrijd. Er is een wedstrijd bezig.
-portal-enabled = Als { $portal }PORTAL is ingeschakeld, moeten alle velden worden ingevuld.
+portal-enabled = Als { $portal } PORTAL is ingeschakeld, moeten alle velden worden ingevuld.
 mode-switch-portal-tenant = Het wijzigen van de app-modus verbreekt de verbinding met { $from_portal } Portal en u moet opnieuw verbinding maken met { $to_portal } Portal.
 mode-switch-custom-site = Het wijzigen van de app-modus vereist opnieuw opstarten. Uw eigen site blijft verbonden.
 source-locked-game = De wedstrijdbron kan niet worden gewijzigd terwijl een wedstrijd bezig is.
@@ -443,7 +443,7 @@ one-period = 1 PERIODE
 game-len = WEDSTRIJDDUUR
 
 # Self-update / Updates page
-check-version = Versie controleren
+check-version = VERSIE CONTROLEREN
 updates-current-version = Huidige versie
 updates-check-for-updates = Controleren op updates
 updates-install = Installeren

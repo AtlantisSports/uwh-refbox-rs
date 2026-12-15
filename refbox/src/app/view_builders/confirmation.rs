@@ -39,21 +39,11 @@ pub(in super::super) fn build_confirmation_page<'a>(
         ConfirmationKind::UwhPortalLinkFailed(PortalTokenResponse::Success(_)) => unreachable!(),
         ConfirmationKind::UwhPortalKeyUnusable => fl!("uwhportal-token-unusable-key"),
         ConfirmationKind::SwitchToManualFromApply => fl!("apply-switch-to-manual"),
-        // A custom site survives the restart with its address and token intact,
-        // so it gets a message that says so rather than one promising a lost
-        // link. Manual keeps the portal wording: a dormant link note is still
-        // invalidated by the tenant change.
         ConfirmationKind::PortalTenantSwitch {
-            source: GameSource::Custom,
-            ..
-        } => fl!("mode-switch-custom-site"),
-        ConfirmationKind::PortalTenantSwitch {
-            from_mode, to_mode, ..
-        } => fl!(
-            "mode-switch-portal-tenant",
-            from_portal = portal_name_for_mode(*from_mode),
-            to_portal = portal_name_for_mode(*to_mode)
-        ),
+            from_mode,
+            to_mode,
+            source,
+        } => tenant_switch_text(*source, *from_mode, *to_mode),
         ConfirmationKind::SiteLockedByGame(_) => fl!("source-locked-game"),
         ConfirmationKind::ResultsWaiting(_) => fl!("results-waiting-switch"),
         ConfirmationKind::LinkLockedByGame => fl!("link-locked-game"),
@@ -343,9 +333,78 @@ pub(in super::super) fn build_score_confirmation_page<'a>(
     .into()
 }
 
+/// The header text for a mode switch that crosses portals. Beep Test has no
+/// portal, so a switch into or out of it names only the side that has one.
+fn tenant_switch_text(source: GameSource, from_mode: Mode, to_mode: Mode) -> String {
+    match source {
+        // A custom site survives the restart with its address and token intact,
+        // so it gets a message that says so rather than one promising a lost
+        // link. Manual keeps the portal wording: a dormant link note is still
+        // invalidated by the tenant change.
+        GameSource::Custom => fl!("mode-switch-custom-site"),
+        _ if to_mode == Mode::BeepTest => fl!(
+            "mode-switch-into-beep-test",
+            portal = portal_name_for_mode(from_mode)
+        ),
+        _ if from_mode == Mode::BeepTest => fl!(
+            "mode-switch-out-of-beep-test",
+            portal = portal_name_for_mode(to_mode)
+        ),
+        _ => fl!(
+            "mode-switch-portal-tenant",
+            from_portal = portal_name_for_mode(from_mode),
+            to_portal = portal_name_for_mode(to_mode)
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hockey_to_beep_test_uses_into_text() {
+        assert_eq!(
+            tenant_switch_text(GameSource::Portal, Mode::Hockey6V6, Mode::BeepTest),
+            fl!("mode-switch-into-beep-test", portal = "UWH")
+        );
+    }
+
+    #[test]
+    fn rugby_to_beep_test_names_uwr() {
+        assert_eq!(
+            tenant_switch_text(GameSource::Portal, Mode::Rugby, Mode::BeepTest),
+            fl!("mode-switch-into-beep-test", portal = "UWR")
+        );
+    }
+
+    #[test]
+    fn beep_test_to_hockey_uses_out_of_text() {
+        assert_eq!(
+            tenant_switch_text(GameSource::Portal, Mode::BeepTest, Mode::Hockey3V3),
+            fl!("mode-switch-out-of-beep-test", portal = "UWH")
+        );
+    }
+
+    #[test]
+    fn hockey_to_rugby_keeps_tenant_text() {
+        assert_eq!(
+            tenant_switch_text(GameSource::Portal, Mode::Hockey6V6, Mode::Rugby),
+            fl!(
+                "mode-switch-portal-tenant",
+                from_portal = "UWH",
+                to_portal = "UWR"
+            )
+        );
+    }
+
+    #[test]
+    fn custom_source_keeps_custom_site_text() {
+        assert_eq!(
+            tenant_switch_text(GameSource::Custom, Mode::Hockey6V6, Mode::BeepTest),
+            fl!("mode-switch-custom-site")
+        );
+    }
 
     fn indicator(health: HealthState) -> Option<PortalIndicatorState> {
         Some(PortalIndicatorState {

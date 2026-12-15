@@ -2132,9 +2132,9 @@ const FOUL_NUMBER_SLOT: f32 = 36.0;
 /// Gap between a foul name and the player-number slot.
 const FOUL_NUMBER_GAP: f32 = 4.0;
 
-/// One foul in the FOULS AND WARNINGS summary's column layout. Looks like
-/// `make_warning_container(foul, color, true)`, except that it fills the size
-/// the column layout gives it.
+/// One foul in the FOULS AND WARNINGS summary's column layout: the foul's
+/// short name and, for a team foul, the player number, in the team's colour
+/// (blue for an equal foul). It fills the size the column layout gives it.
 ///
 /// Every foul name on the page is drawn at one size: `names` holds each name
 /// the page shows, and the name is sized so that all of them fit its box
@@ -2151,8 +2151,6 @@ pub fn make_foul_summary_cell<'a>(
     color: Option<GameColor>,
     names: &[String],
 ) -> Container<'a, Message> {
-    const HEIGHT: u16 = 23;
-
     let name = fit_text(inf_short_name(foul.infraction))
         .size(SMALL_TEXT)
         .min_size(BANNER_MIN_TEXT)
@@ -2188,7 +2186,7 @@ pub fn make_foul_summary_cell<'a>(
         ]
     })
     .width(Length::Fill)
-    .height(HEIGHT)
+    .height(super::foul_columns::CELL_HEIGHT)
     .style(match color {
         Some(GameColor::Black) => black_container,
         Some(GameColor::White) => white_container,

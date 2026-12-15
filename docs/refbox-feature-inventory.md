@@ -727,7 +727,8 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings main page ·
   `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3918`, landings
   `refbox/src/app/mod.rs:4111`, `refbox/src/app/mod.rs:4158`
-- **SCR-CONFIRM-03** · An error message (English text, not from the translation file) · Button: OK ·
+- **SCR-CONFIRM-03** · An error message (case (a) translated, `penalty-list-too-long`; case (b) English
+  text, not from the translation file) · Button: OK ·
   Raised after APPLY on the penalty, warning or foul list when (a) a team has more than 8 penalties
   still running: the changes ARE saved, and the message only warns that some penalties will not show
   on the Main screen (penalty list only); or (b) applying the changes failed part-way: the message says
@@ -735,7 +736,7 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   `refbox/src/app/mod.rs:5557`, `mod.rs:5579`, `mod.rs:5601`, OK `refbox/src/app/mod.rs:7763`; saved
   then warned `refbox/src/penalty_editor.rs:363`, too-long text `refbox/src/app/mod.rs:5544`, part-way
   text `refbox/src/app/mod.rs:5548`
-- **SCR-CONFIRM-04** · "When { UWH or UWR }PORTAL is enabled, all fields must be filled out."
+- **SCR-CONFIRM-04** · "When { UWH or UWR } PORTAL is enabled, all fields must be filled out."
   `portal-enabled` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES · Raised by the Game Options page APPLY when
   the Portal is on but the event, court or game is not all chosen · As SCR-CONFIRM-01 ·
   `refbox/src/app/view_builders/confirmation.rs:30`, raised `refbox/src/app/mod.rs:3790`
@@ -764,8 +765,10 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   "Changing the app mode needs a restart. Your custom site stays connected." `mode-switch-custom-site` ·
   Buttons: CANCEL (red), RESTART TO APPLY (blue) · Raised by the App Options page APPLY when the mode changes
   between Hockey and Rugby, or to or from Beep Test (not between Hockey 6v6 and 3v3). When Beep Test is
-  one side, its portal name is blank, so the message reads, for example, "...and you must re-connect
-  to  Portal." with no name · CANCEL: App Options page. RESTART TO APPLY: restarts the
+  one side and the source is not a custom site, the message names the other side's portal instead:
+  into Beep Test "Changing the app mode will disable the link to { UWH or UWR } Portal."
+  `mode-switch-into-beep-test`; out of Beep Test "Changing the app mode needs a restart. You must then
+  connect to { UWH or UWR } Portal." `mode-switch-out-of-beep-test` · CANCEL: App Options page. RESTART TO APPLY: restarts the
   app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3573`
   (`crosses_portal`, `refbox/src/app/view_builders/shared_elements.rs:459`), CANCEL landing
   `refbox/src/app/mod.rs:4020`
@@ -1190,7 +1193,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   including any made on the countdown page · Always pressable. Reads CANCEL once APP MODE, any switch
   or either countdown choice differs from when the page opened · Settings main page ·
   `refbox/src/app/view_builders/configuration.rs:588`, rule `configuration.rs:315`
-- **SCR-APPOPTS-10** · "Check Version" `check-version` (blue; mixed case in the en-US text) · Opens the
+- **SCR-APPOPTS-10** · "CHECK VERSION" `check-version` (blue) · Opens the
   Updates page. Held changes on this page are kept and are still there on return · Always pressable;
   while a game is in progress the Updates page's Install and Revert are refused · Updates page (SCR-UPDATES) ·
   `refbox/src/app/view_builders/configuration.rs:613`, handler `refbox/src/app/mod.rs:6573`
@@ -2763,9 +2766,10 @@ periods.
   its served penalties are removed, first in the list first (the order they were given in, except that
   a penalty moved from the other team sits at the end). If more than 8 remain (running penalties and
   total dismissals), all of them are kept and in force, and the Confirmation page error variant opens
-  with the English text "The { teams } penalty list(s) is/are too long. Some penalties will not be
-  visible on the main page." Note: { teams } is a code form such as "BlackWhiteBundle { black: true,
-  white: false }", not a team name · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · limit
+  with the translated text `penalty-list-too-long`: "The Black penalty list is too long.", "The White
+  penalty list is too long." or, when both teams are over in one APPLY, "The Black and White penalty
+  lists are too long.", each followed by "Some penalties will not be visible on the main page." The
+  log line stays in English · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · limit
   `refbox/src/penalty_editor.rs:425`, `refbox/src/tournament_manager/mod.rs:1556`, message
   `refbox/src/app/mod.rs:5542`, `refbox/src/penalty_editor.rs:391`
 

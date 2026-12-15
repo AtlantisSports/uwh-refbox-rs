@@ -671,6 +671,8 @@ impl Server {
             select! {
                 _ = flash_end => {
                     self.flash = false;
+                    // A timer left in the past is always ready, so the loop would spin
+                    flash_ends = None;
                 }
                 msg = self.rx.recv() => {
                     match msg {
@@ -2411,5 +2413,107 @@ mod test {
             Duration::from_secs(1),
             "reconnect attempts must never block the async runtime"
         );
+    }
+
+    /// Counts how often the wrapped future is polled, so a test can tell a
+    /// loop that is waiting from one that keeps waking itself up.
+    struct PollCounter<F> {
+        inner: Pin<Box<F>>,
+        polls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl<F: Future> Future for PollCounter<F> {
+        type Output = F::Output;
+
+        fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+            self.polls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner.as_mut().poll(cx)
+        }
+    }
+
+    // Moves time with `advance`, never `sleep`: paused time only moves by
+    // itself when every task is waiting, so if the loop spins again a `sleep`
+    // here would hang instead of failing.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn server_loop_rests_after_a_flash() {
+        const YIELDS: usize = 100;
+
+        let (tx, rx) = mpsc::channel(8);
+        let server = Server::new(rx, vec![], false, false, FrontDisplayLayout::Default);
+        let polls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let _join = task::spawn(PollCounter {
+            inner: Box::pin(server.run_loop()),
+            polls: polls.clone(),
+        });
+
+        tx.try_send(ServerMessage::TriggerFlash).unwrap();
+        task::yield_now().await;
+        assert_ge!(polls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        tokio::time::advance(FLASH_DURATION + Duration::from_millis(100)).await;
+
+        let before = polls.load(std::sync::atomic::Ordering::SeqCst);
+        for _ in 0..YIELDS {
+            task::yield_now().await;
+        }
+        let extra = polls.load(std::sync::atomic::Ordering::SeqCst) - before;
+
+        assert_lt!(
+            extra,
+            5,
+            "the server loop must wait for a message once the flash has ended"
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_second_flash_still_starts_and_ends() {
+        async fn next_flash(client: &mut tokio::io::DuplexStream) -> bool {
+            let mut buf = [0u8; SimFrame::ENCODED_LEN];
+            client.read_exact(&mut buf).await.unwrap();
+            SimFrame::decode(&buf).unwrap().data.flash
+        }
+
+        fn snapshot() -> ServerMessage {
+            ServerMessage::NewSnapshot(Box::default(), false, Brightness::Low)
+        }
+
+        let step = Duration::from_millis(200);
+        assert_lt!(step, FLASH_DURATION);
+        assert_gt!(step * 2, FLASH_DURATION);
+
+        let (tx, rx) = mpsc::channel(8);
+        let mut server = Server::new(rx, vec![], false, false, FrontDisplayLayout::Default);
+        let (mut client, server_end) = tokio::io::duplex(4096);
+        server.add_sender(SendType::Binary, server_end);
+        let _join = task::spawn(server.run_loop());
+
+        tx.try_send(ServerMessage::TriggerFlash).unwrap();
+        assert!(next_flash(&mut client).await, "the first flash starts");
+
+        tokio::time::advance(step).await;
+        tx.try_send(ServerMessage::TriggerFlash).unwrap();
+        assert!(next_flash(&mut client).await);
+
+        tokio::time::advance(step).await;
+        tx.try_send(snapshot()).unwrap();
+        assert!(
+            next_flash(&mut client).await,
+            "a trigger during a flash restarts its time"
+        );
+
+        tokio::time::advance(step).await;
+        task::yield_now().await;
+        tx.try_send(snapshot()).unwrap();
+        assert!(!next_flash(&mut client).await, "the flash ends");
+
+        tx.try_send(ServerMessage::TriggerFlash).unwrap();
+        assert!(
+            next_flash(&mut client).await,
+            "a later flash still starts after one has ended"
+        );
+
+        tokio::time::advance(step * 2).await;
+        task::yield_now().await;
+        tx.try_send(snapshot()).unwrap();
+        assert!(!next_flash(&mut client).await, "the later flash ends too");
     }
 }

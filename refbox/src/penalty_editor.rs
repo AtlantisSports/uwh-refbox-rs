@@ -18,14 +18,25 @@ use uwh_common::{
 
 pub trait ColorIndex: Debug + Default + PartialEq + Eq + Clone + Copy {
     type Structure<T: Default>;
+
+    /// The team a list belongs to; `None` for the equal list, which has no team.
+    fn team(self) -> Option<Color>;
 }
 
 impl ColorIndex for Color {
     type Structure<T: Default> = BlackWhiteBundle<T>;
+
+    fn team(self) -> Option<Color> {
+        Some(self)
+    }
 }
 
 impl ColorIndex for Option<Color> {
     type Structure<T: Default> = OptColorBundle<T>;
+
+    fn team(self) -> Option<Color> {
+        self
+    }
 }
 
 pub trait IterHelp<C: ColorIndex, T> {
@@ -387,8 +398,17 @@ where
 
         self.abort_session();
 
-        if too_long.iter().any(|(_, x)| *x) {
-            return Err(PenaltyEditorError::ListTooLong(format!("{too_long:?}")));
+        // Fouls and warnings use `MAX_LIST_LEN = usize::MAX`, so only the penalty lists can
+        // overflow here.
+        let overflowed = |team: Color| too_long.iter().any(|(c, x)| *x && c.team() == Some(team));
+        let lists = match (overflowed(Color::Black), overflowed(Color::White)) {
+            (true, true) => Some(TooLongLists::Both),
+            (true, false) => Some(TooLongLists::Dark),
+            (false, true) => Some(TooLongLists::Light),
+            (false, false) => None,
+        };
+        if let Some(lists) = lists {
+            return Err(PenaltyEditorError::ListTooLong(lists));
         };
 
         Ok(())
@@ -770,6 +790,14 @@ pub enum FormatHint {
     New,
 }
 
+/// Which team's penalty list(s) an APPLY left over the limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TooLongLists {
+    Dark,
+    Light,
+    Both,
+}
+
 #[derive(Debug, PartialEq, Eq, Error)]
 pub enum PenaltyEditorError {
     #[error("There is already a session in progress")]
@@ -778,8 +806,8 @@ pub enum PenaltyEditorError {
     NotInSession,
     #[error("No {0} penalty exists at the index {1}")]
     InvalidIndex(String, usize),
-    #[error("The {0} list(s) are too long")]
-    ListTooLong(String),
+    #[error("The {0:?} list(s) are too long")]
+    ListTooLong(TooLongLists),
     #[error(transparent)]
     TMError(#[from] TournamentManagerError),
 }
@@ -2955,6 +2983,63 @@ mod test {
                     }
                 ],
             }
+        );
+    }
+
+    /// Opens a session on a game in play, adds `count` penalties for each listed team, and
+    /// applies them. Every penalty is a total dismissal, so none has served its time and
+    /// `limit_pen_list_len` cannot make room by removing one.
+    fn apply_new_penalties(teams: &[Color], count: u8) -> Result<()> {
+        let config = GameConfig {
+            half_play_duration: Duration::from_secs(900),
+            ..Default::default()
+        };
+
+        let now = Instant::now();
+        let apply_time = now + Duration::from_secs(20);
+        let mut tm = TournamentManager::new(config);
+        tm.start_play_now(now).unwrap();
+
+        let tm = SharedGame::new(tm);
+        let mut pen_edit = ListEditor::<Penalty, Color>::new(tm);
+
+        pen_edit.start_session().unwrap();
+        for &color in teams {
+            for player_number in 1..=count {
+                pen_edit
+                    .add_item(
+                        color,
+                        player_number,
+                        PenaltyKind::TotalDismissal,
+                        Infraction::Unknown,
+                    )
+                    .unwrap();
+            }
+        }
+
+        pen_edit.apply_changes(apply_time)
+    }
+
+    #[test]
+    fn one_list_too_long_names_that_team() {
+        let max = u8::try_from(<Penalty as Editable<Color>>::MAX_LIST_LEN).unwrap();
+        assert_eq!(apply_new_penalties(&[Color::Black], max), Ok(()));
+        assert_eq!(
+            apply_new_penalties(&[Color::Black], max + 1),
+            Err(PenaltyEditorError::ListTooLong(TooLongLists::Dark))
+        );
+        assert_eq!(
+            apply_new_penalties(&[Color::White], max + 1),
+            Err(PenaltyEditorError::ListTooLong(TooLongLists::Light))
+        );
+    }
+
+    #[test]
+    fn both_lists_too_long_names_both() {
+        let max = u8::try_from(<Penalty as Editable<Color>>::MAX_LIST_LEN).unwrap();
+        assert_eq!(
+            apply_new_penalties(&[Color::Black, Color::White], max + 1),
+            Err(PenaltyEditorError::ListTooLong(TooLongLists::Both))
         );
     }
 }

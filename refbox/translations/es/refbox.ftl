@@ -271,6 +271,11 @@ light-score-line-2 = { light-team-name-caps }
 # Penalties
 black-penalties = EXPULSIONES E. NEGRO
 white-penalties = EXPULSIONES E. BLANCO
+penalty-list-too-long = { $team ->
+    [dark] La lista de expulsiones de { -dark-team-name } es demasiado larga.
+    [light] La lista de expulsiones de { -light-team-name } es demasiado larga.
+   *[both] Las listas de expulsiones de { -dark-team-name } y { -light-team-name } son demasiado largas.
+} Algunas expulsiones no se verán en la página principal.
 
 # Score edit
 final-score = Por favor ingrese la puntuación final

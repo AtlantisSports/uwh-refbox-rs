@@ -260,6 +260,11 @@ light-score-line-2 = { light-team-name-caps }
 # 페널티
 black-penalties = 검정 팀 페널티
 white-penalties = 흰 팀 페널티
+penalty-list-too-long = { $team ->
+    [dark] { -dark-team-name } 페널티 목록이 너무 깁니다.
+    [light] { -light-team-name } 페널티 목록이 너무 깁니다.
+   *[both] { -dark-team-name } 및 { -light-team-name } 페널티 목록이 너무 깁니다.
+} 일부 페널티는 메인 페이지에 표시되지 않습니다.
 
 # 점수 편집
 final-score = 최종 점수를 입력하세요

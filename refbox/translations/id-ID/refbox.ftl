@@ -257,6 +257,11 @@ light-score-line-2 = { light-team-name-caps }
 # Penalti
 black-penalties = PENALTI HITAM
 white-penalties = PENALTI PUTIH
+penalty-list-too-long = { $team ->
+    [dark] Daftar penalti { -dark-team-name } terlalu panjang.
+    [light] Daftar penalti { -light-team-name } terlalu panjang.
+   *[both] Daftar penalti { -dark-team-name } dan { -light-team-name } terlalu panjang.
+} Beberapa penalti tidak akan terlihat di halaman utama.
 
 # Edit Skor
 final-score = Masukkan skor akhir

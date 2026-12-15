@@ -260,6 +260,11 @@ light-score-line-2 = { light-team-name-caps }
 # Uitsluitingen
 black-penalties = UITSLUITINGEN DONKER
 white-penalties = UITSLUITINGEN LICHT
+penalty-list-too-long = { $team ->
+    [dark] De straflijst van { -dark-team-name } is te lang.
+    [light] De straflijst van { -light-team-name } is te lang.
+   *[both] De straflijsten van { -dark-team-name } en { -light-team-name } zijn te lang.
+} Sommige straffen zijn niet zichtbaar op de hoofdpagina.
 
 # Score bewerken
 final-score = Voer de eindstand in

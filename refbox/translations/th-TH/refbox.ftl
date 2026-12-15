@@ -257,6 +257,11 @@ light-score-line-2 = { light-team-name-caps }
 # โทษ
 black-penalties = โทษทีมดำ
 white-penalties = โทษทีมขาว
+penalty-list-too-long = { $team ->
+    [dark] รายการโทษของ{ -dark-team-name }ยาวเกินไป
+    [light] รายการโทษของ{ -light-team-name }ยาวเกินไป
+   *[both] รายการโทษของ{ -dark-team-name }และ{ -light-team-name }ยาวเกินไป
+} โทษบางรายการจะไม่แสดงในหน้าหลัก
 
 # แก้ไขคะแนน
 final-score = กรุณาป้อนคะแนนสุดท้าย

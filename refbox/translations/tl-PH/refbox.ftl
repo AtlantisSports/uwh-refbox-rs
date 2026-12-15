@@ -258,6 +258,11 @@ light-score-line-2 = { light-team-name-caps }
 # Mga Parusa
 black-penalties = MGA PARUSA NG ITIM
 white-penalties = MGA PARUSA NG PUTI
+penalty-list-too-long = { $team ->
+    [dark] Masyadong mahaba ang listahan ng parusa ng { -dark-team-name }.
+    [light] Masyadong mahaba ang listahan ng parusa ng { -light-team-name }.
+   *[both] Masyadong mahaba ang mga listahan ng parusa ng { -dark-team-name } at { -light-team-name }.
+} May mga parusa na hindi makikita sa pangunahing pahina.
 
 # Pag-edit ng Puntos
 final-score = Pakilagay ang panghuling puntos

@@ -195,7 +195,6 @@ portal-enabled = 启用{ $portal } PORTAL时，所有字段必须填写。
 mode-switch-portal-tenant = 更改应用模式将断开与 { $from_portal } Portal 的连接，您需要重新连接到 { $to_portal } Portal。
 mode-switch-custom-site = 更改应用模式需要重启。您的自定义站点将保持连接。
 mode-switch-into-beep-test = 更改应用模式将断开与 { $portal } Portal 的连接。
-mode-switch-out-of-beep-test = 更改应用模式需要重启。之后您需要连接到 { $portal } Portal。
 source-locked-game = 比赛进行中无法更改比赛来源。
 source-switch-clears-selection = 切换到 { $source } 将清除您已选择的赛事、球场和比赛。
 link-locked-game = 比赛进行中无法连接到比赛来源。
@@ -260,11 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # 罚时
 black-penalties = 黑队罚时记录
 white-penalties = 白队罚时记录
-penalty-list-too-long = { $team ->
-    [dark] { -dark-team-name }的罚时列表过长。
-    [light] { -light-team-name }的罚时列表过长。
-   *[both] { -dark-team-name }和{ -light-team-name }的罚时列表过长。
-}部分罚时将不会显示在主页面上。
 
 # 比分编辑
 final-score = 请输入最终比分

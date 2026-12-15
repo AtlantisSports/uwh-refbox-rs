@@ -198,7 +198,6 @@ portal-enabled = Wenn { $portal } PORTAL aktiviert ist, müssen alle Felder ausg
 mode-switch-portal-tenant = Wenn Sie den App-Modus wechseln, wird die Verbindung zu { $from_portal } Portal getrennt und Sie müssen sich erneut mit { $to_portal } Portal verbinden.
 mode-switch-custom-site = Das Wechseln des App-Modus erfordert einen Neustart. Ihre eigene Website bleibt verbunden.
 mode-switch-into-beep-test = Wenn Sie den App-Modus wechseln, wird die Verbindung zu { $portal } Portal getrennt.
-mode-switch-out-of-beep-test = Das Wechseln des App-Modus erfordert einen Neustart. Danach müssen Sie sich mit { $portal } Portal verbinden.
 source-locked-game = Die Spielquelle kann während eines laufenden Spiels nicht geändert werden.
 source-switch-clears-selection = Der Wechsel zu { $source } löscht die ausgewählte Veranstaltung, das Feld und das Spiel.
 link-locked-game = Während eines laufenden Spiels kann keine Verbindung zur Spielquelle hergestellt werden.
@@ -263,11 +262,6 @@ light-score-line-2 = { light-team-name-caps }
 # Strafzeiten
 black-penalties = STRAFZEITEN SCHWARZ
 white-penalties = STRAFZEITEN WEISS
-penalty-list-too-long = { $team ->
-    [dark] Die Strafzeitenliste von { -dark-team-name } ist zu lang.
-    [light] Die Strafzeitenliste von { -light-team-name } ist zu lang.
-   *[both] Die Strafzeitenlisten von { -dark-team-name } und { -light-team-name } sind zu lang.
-} Einige Strafzeiten sind auf der Hauptseite nicht sichtbar.
 
 # Spielstand bearbeiten
 final-score = Bitte Endergebnis eingeben

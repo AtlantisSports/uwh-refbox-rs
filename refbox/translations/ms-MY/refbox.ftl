@@ -195,7 +195,6 @@ portal-enabled = Apabila { $portal } PORTAL diaktifkan, semua medan mesti diisi.
 mode-switch-portal-tenant = Menukar mod aplikasi akan menyahaktifkan pautan ke { $from_portal } Portal dan anda perlu menyambung semula ke { $to_portal } Portal.
 mode-switch-custom-site = Menukar mod aplikasi memerlukan mula semula. Laman tersuai anda kekal bersambung.
 mode-switch-into-beep-test = Menukar mod aplikasi akan menyahaktifkan pautan ke { $portal } Portal.
-mode-switch-out-of-beep-test = Menukar mod aplikasi memerlukan mula semula. Selepas itu anda perlu menyambung ke { $portal } Portal.
 source-locked-game = Sumber perlawanan tidak boleh diubah semasa perlawanan sedang berlangsung.
 source-switch-clears-selection = Bertukar ke { $source } akan memadam acara, gelanggang dan perlawanan yang anda pilih.
 link-locked-game = Tidak boleh menyambung ke sumber perlawanan semasa perlawanan sedang berlangsung.
@@ -260,11 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalti
 black-penalties = PENALTI HITAM
 white-penalties = PENALTI PUTIH
-penalty-list-too-long = { $team ->
-    [dark] Senarai penalti { -dark-team-name } terlalu panjang.
-    [light] Senarai penalti { -light-team-name } terlalu panjang.
-   *[both] Senarai penalti { -dark-team-name } dan { -light-team-name } terlalu panjang.
-} Sesetengah penalti tidak akan kelihatan di halaman utama.
 
 # Edit Markah
 final-score = Sila masukkan markah akhir

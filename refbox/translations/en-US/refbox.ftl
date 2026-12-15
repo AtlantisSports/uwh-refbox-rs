@@ -196,7 +196,6 @@ portal-enabled = When { $portal } PORTAL is enabled, all fields must be filled o
 mode-switch-portal-tenant = Changing the app mode will disable the link to { $from_portal } Portal and you must re-connect to { $to_portal } Portal.
 mode-switch-custom-site = Changing the app mode needs a restart. Your custom site stays connected.
 mode-switch-into-beep-test = Changing the app mode will disable the link to { $portal } Portal.
-mode-switch-out-of-beep-test = Changing the app mode needs a restart. You must then connect to { $portal } Portal.
 source-locked-game = The game source can not be changed while a game is in progress.
 source-switch-clears-selection = Switching to { $source } will clear the event, court and game you have selected.
 link-locked-game = You can not connect to the game source while a game is in progress.
@@ -290,11 +289,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalties
 black-penalties = BLACK PENALTIES
 white-penalties = WHITE PENALTIES
-penalty-list-too-long = { $team ->
-    [dark] The { -dark-team-name } penalty list is too long.
-    [light] The { -light-team-name } penalty list is too long.
-   *[both] The { -dark-team-name } and { -light-team-name } penalty lists are too long.
-} Some penalties will not be visible on the main page.
 
 # Score edit
 final-score = Please enter the final score

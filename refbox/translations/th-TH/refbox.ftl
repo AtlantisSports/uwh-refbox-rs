@@ -194,7 +194,6 @@ portal-enabled = เมื่อเปิดใช้ { $portal } PORTAL ต้�
 mode-switch-portal-tenant = การเปลี่ยนโหมดแอปจะปิดใช้งานการเชื่อมต่อกับ { $from_portal } Portal และคุณต้องเชื่อมต่อใหม่กับ { $to_portal } Portal
 mode-switch-custom-site = การเปลี่ยนโหมดแอปต้องเริ่มโปรแกรมใหม่ เว็บไซต์ที่กำหนดเองของคุณยังเชื่อมต่ออยู่
 mode-switch-into-beep-test = การเปลี่ยนโหมดแอปจะปิดใช้งานการเชื่อมต่อกับ { $portal } Portal
-mode-switch-out-of-beep-test = การเปลี่ยนโหมดแอปต้องเริ่มโปรแกรมใหม่ จากนั้นคุณต้องเชื่อมต่อกับ { $portal } Portal
 source-locked-game = ไม่สามารถเปลี่ยนแหล่งที่มาของเกมได้ขณะที่เกมกำลังดำเนินอยู่
 source-switch-clears-selection = การเปลี่ยนไปยัง { $source } จะล้างกิจกรรม สนาม และเกมที่คุณเลือกไว้
 link-locked-game = ไม่สามารถเชื่อมต่อกับแหล่งที่มาของเกมได้ขณะที่เกมกำลังดำเนินอยู่
@@ -259,11 +258,6 @@ light-score-line-2 = { light-team-name-caps }
 # โทษ
 black-penalties = โทษทีมดำ
 white-penalties = โทษทีมขาว
-penalty-list-too-long = { $team ->
-    [dark] รายการโทษของ{ -dark-team-name }ยาวเกินไป
-    [light] รายการโทษของ{ -light-team-name }ยาวเกินไป
-   *[both] รายการโทษของ{ -dark-team-name }และ{ -light-team-name }ยาวเกินไป
-} โทษบางรายการจะไม่แสดงในหน้าหลัก
 
 # แก้ไขคะแนน
 final-score = กรุณาป้อนคะแนนสุดท้าย

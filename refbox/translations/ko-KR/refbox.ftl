@@ -197,7 +197,6 @@ portal-enabled = { $portal } PORTAL이 활성화된 경우 모든 필드를 입�
 mode-switch-portal-tenant = 앱 모드를 변경하면 { $from_portal } Portal 연결이 끊어지며 { $to_portal } Portal에 다시 연결해야 합니다.
 mode-switch-custom-site = 앱 모드를 변경하려면 재시작이 필요합니다. 사용자 지정 사이트 연결은 유지됩니다.
 mode-switch-into-beep-test = 앱 모드를 변경하면 { $portal } Portal 연결이 끊어집니다.
-mode-switch-out-of-beep-test = 앱 모드를 변경하려면 재시작이 필요합니다. 그런 다음 { $portal } Portal에 연결해야 합니다.
 source-locked-game = 경기 진행 중에는 경기 출처를 변경할 수 없습니다.
 source-switch-clears-selection = { $source }(으)로 전환하면 선택한 대회, 코트, 경기가 지워집니다.
 link-locked-game = 경기 진행 중에는 경기 출처에 연결할 수 없습니다.
@@ -262,11 +261,6 @@ light-score-line-2 = { light-team-name-caps }
 # 페널티
 black-penalties = 검정 팀 페널티
 white-penalties = 흰 팀 페널티
-penalty-list-too-long = { $team ->
-    [dark] { -dark-team-name } 페널티 목록이 너무 깁니다.
-    [light] { -light-team-name } 페널티 목록이 너무 깁니다.
-   *[both] { -dark-team-name } 및 { -light-team-name } 페널티 목록이 너무 깁니다.
-} 일부 페널티는 메인 페이지에 표시되지 않습니다.
 
 # 점수 편집
 final-score = 최종 점수를 입력하세요

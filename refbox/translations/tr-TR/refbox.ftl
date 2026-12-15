@@ -195,7 +195,6 @@ portal-enabled = { $portal } PORTAL etkinleştirildiğinde, tüm alanlar dolduru
 mode-switch-portal-tenant = Uygulama modunu değiştirmek { $from_portal } Portal bağlantısını devre dışı bırakacak ve { $to_portal } Portal'a yeniden bağlanmanız gerekecektir.
 mode-switch-custom-site = Uygulama modunu değiştirmek yeniden başlatma gerektirir. Özel siteniz bağlı kalır.
 mode-switch-into-beep-test = Uygulama modunu değiştirmek { $portal } Portal bağlantısını devre dışı bırakacaktır.
-mode-switch-out-of-beep-test = Uygulama modunu değiştirmek yeniden başlatma gerektirir. Ardından { $portal } Portal'a bağlanmanız gerekecektir.
 source-locked-game = Oyun kaynağı, bir oyun devam ederken değiştirilemez.
 source-switch-clears-selection = { $source } kaynağına geçmek seçtiğiniz etkinliği, sahayı ve oyunu temizleyecektir.
 link-locked-game = Bir oyun devam ederken oyun kaynağına bağlanılamaz.
@@ -260,11 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # Cezalar
 black-penalties = SİYAH CEZALAR
 white-penalties = BEYAZ CEZALAR
-penalty-list-too-long = { $team ->
-    [dark] { -dark-team-name } ceza listesi çok uzun.
-    [light] { -light-team-name } ceza listesi çok uzun.
-   *[both] { -dark-team-name } ve { -light-team-name } ceza listeleri çok uzun.
-} Bazı cezalar ana sayfada görünmeyecek.
 
 # Skor Düzenleme
 final-score = Lütfen final skorunu girin

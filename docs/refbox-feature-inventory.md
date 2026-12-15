@@ -727,14 +727,11 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   KEEP CURRENT GAME AND APPLY CHANGE and END CURRENT GAME AND APPLY CHANGE: Settings main page ·
   `refbox/src/app/view_builders/confirmation.rs:28`, raised `refbox/src/app/mod.rs:3918`, landings
   `refbox/src/app/mod.rs:4111`, `refbox/src/app/mod.rs:4158`
-- **SCR-CONFIRM-03** · An error message (case (a) translated, `penalty-list-too-long`; case (b) English
-  text, not from the translation file) · Button: OK ·
-  Raised after APPLY on the penalty, warning or foul list when (a) a team has more than 8 penalties
-  still running: the changes ARE saved, and the message only warns that some penalties will not show
-  on the Main screen (penalty list only); or (b) applying the changes failed part-way: the message says
-  some of the changes may have been applied · OK: Main screen · `refbox/src/app/view_builders/confirmation.rs:29`, raised
-  `refbox/src/app/mod.rs:5557`, `mod.rs:5579`, `mod.rs:5601`, OK `refbox/src/app/mod.rs:7763`; saved
-  then warned `refbox/src/penalty_editor.rs:363`, too-long text `refbox/src/app/mod.rs:5544`, part-way
+- **SCR-CONFIRM-03** · An error message (English text, not from the translation file) · Button: OK ·
+  Raised after APPLY on the penalty, warning or foul list when applying the changes failed part-way: the
+  message says some of the changes may have been applied. A penalty list with more than 8 penalties does
+  not raise it (BEH-PENALTY-06) · OK: Main screen · `refbox/src/app/view_builders/confirmation.rs:29`, raised
+  `refbox/src/app/mod.rs:5557`, `mod.rs:5579`, `mod.rs:5601`, OK `refbox/src/app/mod.rs:7763`, part-way
   text `refbox/src/app/mod.rs:5548`
 - **SCR-CONFIRM-04** · "When { UWH or UWR } PORTAL is enabled, all fields must be filled out."
   `portal-enabled` · Buttons: GO BACK TO EDITOR, DISCARD CHANGES · Raised by the Game Options page APPLY when
@@ -764,11 +761,10 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   re-connect to { UWR } Portal." `mode-switch-portal-tenant`, or, when the source is a custom site,
   "Changing the app mode needs a restart. Your custom site stays connected." `mode-switch-custom-site` ·
   Buttons: CANCEL (red), RESTART TO APPLY (blue) · Raised by the App Options page APPLY when the mode changes
-  between Hockey and Rugby, or to or from Beep Test (not between Hockey 6v6 and 3v3). When Beep Test is
-  one side and the source is not a custom site, the message names the other side's portal instead:
-  into Beep Test "Changing the app mode will disable the link to { UWH or UWR } Portal."
-  `mode-switch-into-beep-test`; out of Beep Test "Changing the app mode needs a restart. You must then
-  connect to { UWH or UWR } Portal." `mode-switch-out-of-beep-test` · CANCEL: App Options page. RESTART TO APPLY: restarts the
+  between Hockey and Rugby, or to Beep Test (not between Hockey 6v6 and 3v3). Into Beep Test, when the
+  source is not a custom site, the message is "Changing the app mode will disable the link to { UWH or
+  UWR } Portal." `mode-switch-into-beep-test`. Leaving Beep Test never raises it: RESTART TO APPLY on the
+  Beep Test settings page restarts at once · CANCEL: App Options page. RESTART TO APPLY: restarts the
   app · `refbox/src/app/view_builders/confirmation.rs:46`, raised `refbox/src/app/mod.rs:3573`
   (`crosses_portal`, `refbox/src/app/view_builders/shared_elements.rs:459`), CANCEL landing
   `refbox/src/app/mod.rs:4020`
@@ -2762,16 +2758,12 @@ periods.
   by the clock `refbox/src/tournament_manager/mod.rs:2615`, START NOW
   `refbox/src/tournament_manager/mod.rs:3273`, sleep `refbox/src/tournament_manager/mod.rs:2027`
 
-- **BEH-PENALTY-06** · At most 8 penalties per team. On APPLY, while a team's list holds more than 8,
-  its served penalties are removed, first in the list first (the order they were given in, except that
+- **BEH-PENALTY-06** · More than 8 penalties for one team. On APPLY, while a team's list holds more than
+  8, its served penalties are removed, first in the list first (the order they were given in, except that
   a penalty moved from the other team sits at the end). If more than 8 remain (running penalties and
-  total dismissals), all of them are kept and in force, and the Confirmation page error variant opens
-  with the translated text `penalty-list-too-long`: "The Black penalty list is too long.", "The White
-  penalty list is too long." or, when both teams are over in one APPLY, "The Black and White penalty
-  lists are too long.", each followed by "Some penalties will not be visible on the main page." The
-  log line stays in English · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06, SCR-CONFIRM-03 · limit
-  `refbox/src/penalty_editor.rs:425`, `refbox/src/tournament_manager/mod.rs:1556`, message
-  `refbox/src/app/mod.rs:5542`, `refbox/src/penalty_editor.rs:391`
+  total dismissals), all of them are kept and in force, and the Main screen opens as after any other
+  APPLY, with no message · 6v6 / 3v3 / Rugby · SCR-PENALTIES-06 · limit
+  `refbox/src/penalty_editor.rs:425`, `refbox/src/tournament_manager/mod.rs:1556`
 
 - **BEH-PENALTY-07** · Editing and deleting. An existing penalty can be changed to another player,
   length, infraction or team, or marked for deletion; nothing changes until APPLY, and BACK or CANCEL

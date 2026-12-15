@@ -195,7 +195,6 @@ portal-enabled = Kapag pinagana ang { $portal } PORTAL, dapat mapunan ang lahat 
 mode-switch-portal-tenant = Ang pagbabago ng mode ng app ay magpapatay ng koneksyon sa { $from_portal } Portal at kailangan mong muling kumonekta sa { $to_portal } Portal.
 mode-switch-custom-site = Ang pagbabago ng mode ng app ay nangangailangan ng restart. Mananatiling nakakonekta ang sarili mong site.
 mode-switch-into-beep-test = Ang pagbabago ng mode ng app ay magpapatay ng koneksyon sa { $portal } Portal.
-mode-switch-out-of-beep-test = Ang pagbabago ng mode ng app ay nangangailangan ng restart. Pagkatapos, kailangan mong kumonekta sa { $portal } Portal.
 source-locked-game = Hindi mababago ang pinagkukunan ng laro habang nagaganap ang laro.
 source-switch-clears-selection = Ang paglipat sa { $source } ay magtatanggal ng kaganapan, korte at larong napili mo.
 link-locked-game = Hindi makakakonekta sa pinagkukunan ng laro habang nagaganap ang laro.
@@ -260,11 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # Mga Parusa
 black-penalties = MGA PARUSA NG ITIM
 white-penalties = MGA PARUSA NG PUTI
-penalty-list-too-long = { $team ->
-    [dark] Masyadong mahaba ang listahan ng parusa ng { -dark-team-name }.
-    [light] Masyadong mahaba ang listahan ng parusa ng { -light-team-name }.
-   *[both] Masyadong mahaba ang mga listahan ng parusa ng { -dark-team-name } at { -light-team-name }.
-} May mga parusa na hindi makikita sa pangunahing pahina.
 
 # Pag-edit ng Puntos
 final-score = Pakilagay ang panghuling puntos

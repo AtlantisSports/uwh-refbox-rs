@@ -195,7 +195,6 @@ portal-enabled = { $portal } Portalが有効な場合、すべての項目を入
 mode-switch-portal-tenant = アプリのモードを変更すると、{ $from_portal } Portalへのリンクが無効になり、{ $to_portal } Portalに再接続する必要があります。
 mode-switch-custom-site = アプリのモードを変更するには再起動が必要です。カスタムサイトの接続は維持されます。
 mode-switch-into-beep-test = アプリのモードを変更すると、{ $portal } Portalへのリンクが無効になります。
-mode-switch-out-of-beep-test = アプリのモードを変更するには再起動が必要です。その後、{ $portal } Portalに接続する必要があります。
 source-locked-game = 試合進行中は試合データの取得元を変更できません。
 source-switch-clears-selection = { $source } に切り替えると、選択した大会、コート、試合が消去されます。
 link-locked-game = 試合進行中は試合データの取得元に接続できません。
@@ -260,11 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # 退水記録
 black-penalties = 黒チーム退水
 white-penalties = 白チーム退水
-penalty-list-too-long = { $team ->
-    [dark] { -dark-team-name }の退水リストが長すぎます。
-    [light] { -light-team-name }の退水リストが長すぎます。
-   *[both] { -dark-team-name }と{ -light-team-name }の退水リストが長すぎます。
-}一部の退水はメインページに表示されません。
 
 # 得点編集
 final-score = 最終スコアを入力してください

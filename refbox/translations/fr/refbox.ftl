@@ -199,7 +199,6 @@ portal-enabled = Lorsque { $portal } PORTAL est activé, tous les champs doivent
 mode-switch-portal-tenant = Changer le mode de l'application désactivera le lien vers { $from_portal } Portal et vous devrez vous reconnecter à { $to_portal } Portal.
 mode-switch-custom-site = Changer le mode de l'application nécessite un redémarrage. Votre site personnalisé reste connecté.
 mode-switch-into-beep-test = Changer le mode de l'application désactivera le lien vers { $portal } Portal.
-mode-switch-out-of-beep-test = Changer le mode de l'application nécessite un redémarrage. Vous devrez ensuite vous connecter à { $portal } Portal.
 source-locked-game = La source des matchs ne peut pas être modifiée pendant qu'un match est en cours.
 source-switch-clears-selection = Passer à { $source } effacera l'événement, le terrain et le match que vous avez sélectionnés.
 link-locked-game = Il n'est pas possible de se connecter à la source des matchs pendant qu'un match est en cours.
@@ -265,11 +264,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalties
 black-penalties = PÉNALITÉS NOIR
 white-penalties = PÉNALITÉS BLANC
-penalty-list-too-long = { $team ->
-    [dark] La liste des pénalités de { -dark-team-name } est trop longue.
-    [light] La liste des pénalités de { -light-team-name } est trop longue.
-   *[both] Les listes des pénalités de { -dark-team-name } et { -light-team-name } sont trop longues.
-} Certaines pénalités ne seront pas visibles sur la page principale.
 
 # Score edit
 final-score = Veuillez entrer le score final

@@ -258,6 +258,11 @@ light-score-line-2 = { light-team-name-caps }
 # 罚时
 black-penalties = 黑队罚时记录
 white-penalties = 白队罚时记录
+penalty-list-too-long = { $team ->
+    [dark] { -dark-team-name }的罚时列表过长。
+    [light] { -light-team-name }的罚时列表过长。
+   *[both] { -dark-team-name }和{ -light-team-name }的罚时列表过长。
+}部分罚时将不会显示在主页面上。
 
 # 比分编辑
 final-score = 请输入最终比分

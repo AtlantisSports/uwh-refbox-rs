@@ -847,6 +847,16 @@ fn login_site_name(kind: SiteKind, mode: Mode) -> String {
     }
 }
 
+/// The operator's message when an APPLY leaves a team's penalty list over the limit.
+fn penalty_list_too_long_text(lists: TooLongLists) -> String {
+    let team = match lists {
+        TooLongLists::Dark => "dark",
+        TooLongLists::Light => "light",
+        TooLongLists::Both => "both",
+    };
+    fl!("penalty-list-too-long", team = team)
+}
+
 /// File a login answer's access key against the site and event it was issued to.
 ///
 /// Returns `false` when the answer is stale — the refbox has moved to another site since the login
@@ -5632,10 +5642,7 @@ impl RefBoxApp {
                     self.app_state = AppState::MainPage;
                 } else if let Err(e) = self.pen_edit.apply_changes(Instant::now()) {
                     let err_string = match e {
-                        PenaltyEditorError::ListTooLong(colors) => format!(
-                            "The {colors} penalty list(s) \
-                            is/are too long. Some penalties will not be visible on the main page."
-                        ),
+                        PenaltyEditorError::ListTooLong(lists) => penalty_list_too_long_text(lists),
                         e => format!(
                             "An error occurred while applying the changes to the penalties. \
                             Some of the changes may have been applied. Please retry any remaining changes.\n\n\
@@ -16067,6 +16074,27 @@ mod done_gate_tests {
         let live = live();
         for page in [ConfigPage::Main, ConfigPage::User] {
             assert!(!page_matches_live(page, &live, &live), "{page:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod penalty_list_too_long_tests {
+    use super::*;
+
+    #[test]
+    fn penalty_list_too_long_text_is_translated() {
+        let dark = penalty_list_too_long_text(TooLongLists::Dark);
+        let light = penalty_list_too_long_text(TooLongLists::Light);
+        let both = penalty_list_too_long_text(TooLongLists::Both);
+
+        assert_ne!(dark, light);
+        assert_ne!(dark, both);
+        assert_ne!(light, both);
+        for text in [&dark, &light, &both] {
+            assert!(!text.contains('{'), "{text}");
+            assert!(!text.contains("black:"), "{text}");
+            assert!(!text.contains("white:"), "{text}");
         }
     }
 }

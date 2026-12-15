@@ -258,6 +258,11 @@ light-score-line-2 = { light-team-name-caps }
 # 退水記録
 black-penalties = 黒チーム退水
 white-penalties = 白チーム退水
+penalty-list-too-long = { $team ->
+    [dark] { -dark-team-name }の退水リストが長すぎます。
+    [light] { -light-team-name }の退水リストが長すぎます。
+   *[both] { -dark-team-name }と{ -light-team-name }の退水リストが長すぎます。
+}一部の退水はメインページに表示されません。
 
 # 得点編集
 final-score = 最終スコアを入力してください

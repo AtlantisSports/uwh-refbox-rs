@@ -258,6 +258,11 @@ light-score-line-2 = { light-team-name-caps }
 # Cezalar
 black-penalties = SİYAH CEZALAR
 white-penalties = BEYAZ CEZALAR
+penalty-list-too-long = { $team ->
+    [dark] { -dark-team-name } ceza listesi çok uzun.
+    [light] { -light-team-name } ceza listesi çok uzun.
+   *[both] { -dark-team-name } ve { -light-team-name } ceza listeleri çok uzun.
+} Bazı cezalar ana sayfada görünmeyecek.
 
 # Skor Düzenleme
 final-score = Lütfen final skorunu girin

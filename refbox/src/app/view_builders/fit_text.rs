@@ -198,6 +198,14 @@ fn line_left(align: Horizontal, box_width: f32, line_width: f32) -> f32 {
     }
 }
 
+/// Where a line's left edge goes, as `line_left`, except that a hard-clipped
+/// line too wide for its box starts at the box's left edge, so the clip cuts
+/// only its end. Centred, it would lose letters at both ends.
+fn placed_left(align: Horizontal, box_width: f32, line_width: f32, hard_clip: bool) -> f32 {
+    let left = line_left(align, box_width, line_width);
+    if hard_clip { left.max(0.0) } else { left }
+}
+
 /// Index of the first (largest) candidate at which **every** string in `shared`
 /// fits `max_width`.
 ///
@@ -753,7 +761,7 @@ where
                 // Each line's box is exactly as wide as the line, placed where
                 // the requested alignment wants it. Alignment is therefore a
                 // property of the layout, never of the paragraph.
-                let left = line_left(align, bounds.width, width);
+                let left = placed_left(align, bounds.width, width, self.hard_clip);
 
                 layout::Node::new(Size::new(width, line_height))
                     .move_to(Point::new(left, top + line_height * index as f32))
@@ -1099,6 +1107,17 @@ mod tests {
         // made German TEAM WARNING look left-aligned.
         assert_eq!(line_left(Horizontal::Center, 100.0, 40.0), 30.0);
         assert_eq!(line_left(Horizontal::Center, 100.0, 80.0), 10.0);
+    }
+
+    #[test]
+    fn a_hard_clipped_line_too_wide_for_its_box_keeps_its_start() {
+        // Centred, the overflow would be split and both ends cut off.
+        assert_eq!(placed_left(Horizontal::Center, 100.0, 140.0, true), 0.0);
+        assert_eq!(placed_left(Horizontal::Right, 100.0, 140.0, true), 0.0);
+        // A line that fits is placed exactly as without the clip.
+        assert_eq!(placed_left(Horizontal::Center, 100.0, 40.0, true), 30.0);
+        // Without the clip nothing changes, overflow included.
+        assert_eq!(placed_left(Horizontal::Center, 100.0, 140.0, false), -20.0);
     }
 
     #[test]

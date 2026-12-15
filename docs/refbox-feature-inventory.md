@@ -1562,8 +1562,8 @@ the right), then a row of three buttons.
   too long for its row, all the names shrink together, even in a one- or two-column game. A name still
   too long at the smallest size is cut off at its end, never drawn under the player number or past
   its row. Fouls added together in one EDIT FOULS visit share one time, so that group shows Black's,
-  then White's, then equal fouls. The names are those listed under SCR-MAIN-09 · Always
-  · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:64`, layout
+  then equal fouls, then White's. The names are those listed under SCR-MAIN-09 · Always
+  · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:65`, layout
   `refbox/src/app/view_builders/foul_columns.rs:105`, rows
   `refbox/src/app/view_builders/shared_elements.rs:2149`
 - **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, newest

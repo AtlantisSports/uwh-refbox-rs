@@ -1705,7 +1705,7 @@ impl TournamentManager {
     /// first. Editing a foul keeps its `start_instant`, so an edited foul keeps its place even
     /// when its team changes. Equal instants keep the bundle's own order (stable sort): fouls
     /// added together in one EDIT FOULS session share one instant, so that group shows Black's,
-    /// then White's, then Equal (PO 2026-12-14: accepted; the Portal gets one time for them too).
+    /// then Equal, then White's (PO 2026-12-15: kept as is; the Portal gets one time for them too).
     pub fn fouls_in_entry_order(&self) -> Vec<(Option<Color>, InfractionSnapshot)> {
         let mut fouls: Vec<(Option<Color>, &InfractionDetails)> = self
             .fouls

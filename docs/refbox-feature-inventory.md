@@ -506,7 +506,7 @@ banner and the timeout ribbon.
 - **SCR-PENALTIES-01** · "BLACK PENALTIES" `black-penalties` and "WHITE PENALTIES" `white-penalties`
   lists · One scrolling list per team, three rows visible. Each row reads, for example, "#7 - 1:23
   (1m)", "#7 - Pending (1m)", "#7 - Served (1m)" or "#7 - Dismissed" `penalty` (the length is
-  `penalty-kind`: "30s", "1m", "2m", "4m", "5m", "TD"). Tapping a row opens it for editing. Unsaved
+  `penalty-kind`: "30s", "1m", "2m", "3m", "4m", "5m", "TD"). Tapping a row opens it for editing. Unsaved
   changes are coloured: new green, edited orange, deleted red · Always · Penalty edit page
   (SCR-PENALTYEDIT) · `refbox/src/app/view_builders/penalties.rs:85`, row text `penalties.rs:115`,
   colours `penalties.rs:126`
@@ -608,7 +608,7 @@ the Penalties screen until its APPLY.
   `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:136`, picker
   `refbox/src/app/view_builders/shared_elements.rs:1885`
 - **SCR-PENALTYEDIT-03** · Penalty length buttons from `penalty-kind`: Hockey 6v6 "1m" "2m" "5m"; Hockey
-  3v3 "30s" "1m" "2m"; Rugby "2m" "4m" "5m"; then "TD" `total-dismissal` in every mode · Choose the
+  3v3 "30s" "1m" "3m"; Rugby "2m" "4m" "5m"; then "TD" `total-dismissal` in every mode · Choose the
   penalty length, or total dismissal; the chosen one is highlighted · Always · — ·
   `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:27`, `penalty_edit.rs:118`,
   `penalty_edit.rs:153`
@@ -2708,8 +2708,8 @@ Scope: penalties (timed and total dismissal): starting, running, serving and edi
 periods.
 
 - **BEH-PENALTY-01** · Penalty lengths by mode. Hockey 6v6 offers 1m, 2m and 5m; Hockey 3v3 30s, 1m
-  and 2m; Rugby 2m, 4m and 5m; every mode also offers TD (total dismissal), which has no length and
-  never runs out. The lengths are 30 s, 60 s, 120 s, 240 s and 300 s. A new penalty starts on 1m in
+  and 3m; Rugby 2m, 4m and 5m; every mode also offers TD (total dismissal), which has no length and
+  never runs out. The lengths are 30 s, 60 s, 120 s, 180 s, 240 s and 300 s. A new penalty starts on 1m in
   Hockey 6v6, 30s in Hockey 3v3 and 2m in Rugby. Beep Test has no penalties · 6v6 / 3v3 / Rugby ·
   SCR-PENALTYEDIT-03, SCR-PENALTIES-02, SCR-PENALTIES-05 · lengths
   `refbox/src/tournament_manager/penalty.rs:24`, buttons

@@ -1,4 +1,5 @@
 use derivative::Derivative;
+use enum_iterator::Sequence;
 use std::{cmp::Ordering, convert::TryInto};
 use thiserror::Error;
 use time::Duration as SignedDuration;
@@ -8,13 +9,14 @@ use uwh_common::{
     game_snapshot::{GamePeriod, Infraction, PenaltySnapshot, PenaltyTime},
 };
 
-#[derive(Derivative)]
+#[derive(Derivative, Sequence)]
 #[derivative(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum PenaltyKind {
     ThirtySecond,
     #[derivative(Default)]
     OneMinute,
     TwoMinute,
+    ThreeMinute,
     FourMinute,
     FiveMinute,
     TotalDismissal,
@@ -26,6 +28,7 @@ impl PenaltyKind {
             Self::ThirtySecond => Some(Duration::from_secs(30)),
             Self::OneMinute => Some(Duration::from_secs(60)),
             Self::TwoMinute => Some(Duration::from_secs(120)),
+            Self::ThreeMinute => Some(Duration::from_secs(180)),
             Self::FourMinute => Some(Duration::from_secs(240)),
             Self::FiveMinute => Some(Duration::from_secs(300)),
             Self::TotalDismissal => None,
@@ -37,6 +40,7 @@ impl PenaltyKind {
             Self::ThirtySecond => "thirty-seconds",
             Self::OneMinute => "one-minute",
             Self::TwoMinute => "two-minutes",
+            Self::ThreeMinute => "three-minutes",
             Self::FourMinute => "four-minutes",
             Self::FiveMinute => "five-minutes",
             Self::TotalDismissal => "total-dismissal",
@@ -145,6 +149,7 @@ impl Penalty {
             PenaltyKind::ThirtySecond
             | PenaltyKind::OneMinute
             | PenaltyKind::TwoMinute
+            | PenaltyKind::ThreeMinute
             | PenaltyKind::FourMinute
             | PenaltyKind::FiveMinute => self
                 .time_remaining(cur_per, cur_time, config)
@@ -527,6 +532,27 @@ mod test {
         );
         assert_eq!(
             penalty.is_complete(GamePeriod::SuddenDeath, Duration::from_secs(130), &config),
+            Ok(true)
+        );
+
+        let penalty = Penalty {
+            player_number: 0,
+            kind: PenaltyKind::ThreeMinute,
+            start_time: Duration::from_secs(5),
+            start_period: GamePeriod::SuddenDeath,
+            start_instant: Instant::now(),
+            infraction: Infraction::Unknown,
+        };
+        assert_eq!(
+            penalty.is_complete(GamePeriod::SuddenDeath, Duration::from_secs(180), &config),
+            Ok(false)
+        );
+        assert_eq!(
+            penalty.is_complete(GamePeriod::SuddenDeath, Duration::from_secs(185), &config),
+            Ok(true)
+        );
+        assert_eq!(
+            penalty.is_complete(GamePeriod::SuddenDeath, Duration::from_secs(190), &config),
             Ok(true)
         );
 

@@ -21,6 +21,7 @@ penalty-kind = {$kind ->
     [thirty-seconds] 30วิ
     [one-minute] 1น.
     [two-minutes] 2น.
+    [three-minutes] 3น.
     [four-minutes] 4น.
     [five-minutes] 5น.
     [total-dismissal] { total-dismissal }

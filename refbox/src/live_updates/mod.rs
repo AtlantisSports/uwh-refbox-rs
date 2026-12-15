@@ -97,6 +97,7 @@ fn live_penalty(p: &EnginePenalty) -> Option<LivePenalty> {
         PenaltyKind::ThirtySecond => Some(TimedPenaltyLength::ThirtySecond),
         PenaltyKind::OneMinute => Some(TimedPenaltyLength::OneMinute),
         PenaltyKind::TwoMinute => Some(TimedPenaltyLength::TwoMinute),
+        PenaltyKind::ThreeMinute => Some(TimedPenaltyLength::ThreeMinute),
         PenaltyKind::FourMinute => Some(TimedPenaltyLength::FourMinute),
         PenaltyKind::FiveMinute => Some(TimedPenaltyLength::FiveMinute),
         PenaltyKind::TotalDismissal => None,
@@ -366,13 +367,14 @@ pub(crate) fn portal_rule_violations(body: &serde_json::Value) -> Vec<&'static s
                             "ThirtySecond"
                                 | "OneMinute"
                                 | "TwoMinute"
+                                | "ThreeMinute"
                                 | "FourMinute"
                                 | "FiveMinute"
                         )
                     );
                     let dismissal = kind == Some("TotalDismissal");
                     if !timed && !dismissal {
-                        found.push("rule 3: kind not one of the six");
+                        found.push("rule 3: kind not one of the seven");
                     }
                     let secs = p.get("secondsLeft");
                     if dismissal && !is_null(secs) {
@@ -526,7 +528,7 @@ mod tests {
             (
                 "kind TenMinute",
                 |b| b["penalties"][0]["kind"] = json!("TenMinute"),
-                "rule 3: kind not one of the six",
+                "rule 3: kind not one of the seven",
             ),
             (
                 "secondsLeft 0",
@@ -1150,6 +1152,28 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_three_minute_penalty_is_sent() {
+        let penalty = pen(
+            Color::Black,
+            4,
+            PenaltyKind::ThreeMinute,
+            PenaltyTime::Seconds(175),
+            100,
+        );
+        assert_eq!(
+            live_penalty(&penalty),
+            Some(LivePenalty {
+                team: Color::Black,
+                cap: 4,
+                time: LivePenaltyTime::Timed {
+                    length: TimedPenaltyLength::ThreeMinute,
+                    seconds_left: NonZeroU16::new(175).unwrap(),
+                },
+            })
+        );
+    }
+
     /// `as_snapshot` floors a sub-second remainder to `Seconds(0)`: it must be
     /// dropped, never sent as `secondsLeft: 0` (Review Focus 1).
     #[test]
@@ -1364,7 +1388,14 @@ mod tests {
         ];
         let mut every_kind = Vec::new();
         let mut given = 0;
-        for kind in [ThirtySecond, OneMinute, TwoMinute, FourMinute, FiveMinute] {
+        for kind in [
+            ThirtySecond,
+            OneMinute,
+            TwoMinute,
+            ThreeMinute,
+            FourMinute,
+            FiveMinute,
+        ] {
             for secs in [0, 1, 83] {
                 given += 1;
                 every_kind.push(pen(

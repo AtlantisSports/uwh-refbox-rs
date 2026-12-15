@@ -9,7 +9,10 @@
 //!
 //! `en-US` is the reference, matching `fallback_language` in `i18n.toml`.
 
-use fluent_syntax::ast::{Entry, Expression, InlineExpression, Pattern, PatternElement};
+use crate::tournament_manager::penalty::PenaltyKind;
+use fluent_syntax::ast::{
+    Entry, Expression, InlineExpression, Pattern, PatternElement, VariantKey,
+};
 use fluent_syntax::parser::parse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -253,5 +256,58 @@ fn every_reference_key_is_used() {
          referenced from another message, so all 15 locales are carrying dead \
          text:\n  {}",
         unused.join("\n  ")
+    );
+}
+
+/// The variant names of the top-level select in `message`, e.g. `one-minute`.
+fn select_variants(locale: &str, message: &str) -> BTreeSet<String> {
+    let path = translations_dir().join(locale).join("refbox.ftl");
+    let content = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()));
+    let resource = parse(content.as_str())
+        .unwrap_or_else(|(_, errors)| panic!("{}: {:?}", path.display(), errors.first()));
+
+    let mut found = BTreeSet::new();
+    for entry in &resource.body {
+        let Entry::Message(entry) = entry else {
+            continue;
+        };
+        if entry.id.name != message {
+            continue;
+        }
+        for element in entry.value.iter().flat_map(|pattern| &pattern.elements) {
+            if let PatternElement::Placeable {
+                expression: Expression::Select { variants, .. },
+            } = element
+            {
+                for variant in variants {
+                    if let VariantKey::Identifier { name } = &variant.key {
+                        found.insert(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// `penalty-kind` falls back to printing the raw name (`three-minutes`) when a
+/// length has no variant, and a missing variant is not a missing key, so no
+/// other check here sees it.
+#[test]
+fn every_penalty_length_has_a_label_in_every_locale() {
+    let mut problems = Vec::new();
+    for locale in locales() {
+        let variants = select_variants(&locale, "penalty-kind");
+        for kind in enum_iterator::all::<PenaltyKind>() {
+            if !variants.contains(kind.fluent()) {
+                problems.push(format!("{locale}: no [{}]", kind.fluent()));
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "penalty-kind is missing variants:\n{}",
+        problems.join("\n")
     );
 }

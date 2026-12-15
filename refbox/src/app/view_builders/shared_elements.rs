@@ -2157,16 +2157,13 @@ pub fn make_foul_summary_cell<'a>(
         .size(SMALL_TEXT)
         .min_size(BANNER_MIN_TEXT)
         .shared_with(names.to_vec())
-        .no_wrap();
+        .no_wrap()
+        .hard_clip();
 
-    // `fit_text` clips its own drawing to its box, but on the walk a name at
-    // the floor still ran under the number and out of the cell. A clipping
-    // container cuts it at the box edge for certain.
+    // On the walk a name at the floor ran under the number and out of the
+    // cell; `hard_clip` cuts it at the edge of this box instead.
     let name_box = |name: super::fit_text::FitText<'a, Theme>| {
-        container(name)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .clip(true)
+        container(name).width(Length::Fill).height(Length::Fill)
     };
 
     container(if color.is_some() {

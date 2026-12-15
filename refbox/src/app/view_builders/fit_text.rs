@@ -301,6 +301,8 @@ pub(super) struct FitText<'a, Theme> {
     /// Strings that are measured but not drawn, so that several widgets showing
     /// related values settle on one size instead of each fitting alone.
     shared: Vec<String>,
+    /// Whether to cut the text off at the edge of its box. See `hard_clip`.
+    hard_clip: bool,
 }
 
 impl<Theme> FitText<'_, Theme> {
@@ -374,6 +376,19 @@ impl<Theme> FitText<'_, Theme> {
         self.shared = shared;
         self
     }
+
+    /// Cuts the text off at the edge of its box, so a label still too long at
+    /// its floor size can never be drawn over its neighbours.
+    ///
+    /// Without this, the clip in `draw` only tells the text renderer which
+    /// region matters; it does not cut glyphs, and an over-long label still
+    /// runs past the box (seen on the fouls summary page, PO walk 2026-12-14).
+    /// Drawing inside a layer bounded by the box does cut it. Opt-in, so that
+    /// the many other labels built here keep drawing exactly as they did.
+    pub(super) fn hard_clip(mut self) -> Self {
+        self.hard_clip = true;
+        self
+    }
 }
 
 /// A label that shrinks to fit, wrapping at word gaps first.
@@ -403,6 +418,7 @@ pub(super) fn fit_text<'a, Theme>(line: impl IntoFragment<'a>) -> FitText<'a, Th
         align: Horizontal::Center,
         style: None,
         shared: Vec::new(),
+        hard_clip: false,
     }
 }
 
@@ -422,6 +438,7 @@ pub(super) fn fit_text_lines<'a, Theme>(
         align: Horizontal::Center,
         style: None,
         shared: Vec::new(),
+        hard_clip: false,
     }
 }
 
@@ -771,8 +788,16 @@ where
             return;
         };
 
-        for (paragraph, line) in state.paragraphs.iter().zip(layout.children()) {
-            draw_text(renderer, defaults, line, paragraph.raw(), appearance, &clip);
+        let draw_lines = |renderer: &mut Renderer| {
+            for (paragraph, line) in state.paragraphs.iter().zip(layout.children()) {
+                draw_text(renderer, defaults, line, paragraph.raw(), appearance, &clip);
+            }
+        };
+
+        if self.hard_clip {
+            renderer.with_layer(clip, draw_lines);
+        } else {
+            draw_lines(renderer);
         }
     }
 }

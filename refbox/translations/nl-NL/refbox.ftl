@@ -197,7 +197,6 @@ portal-enabled = Als { $portal } PORTAL is ingeschakeld, moeten alle velden word
 mode-switch-portal-tenant = Het wijzigen van de app-modus verbreekt de verbinding met { $from_portal } Portal en u moet opnieuw verbinding maken met { $to_portal } Portal.
 mode-switch-custom-site = Het wijzigen van de app-modus vereist opnieuw opstarten. Uw eigen site blijft verbonden.
 mode-switch-into-beep-test = Het wijzigen van de app-modus verbreekt de verbinding met { $portal } Portal.
-mode-switch-out-of-beep-test = Het wijzigen van de app-modus vereist opnieuw opstarten. Daarna moet u verbinding maken met { $portal } Portal.
 source-locked-game = De wedstrijdbron kan niet worden gewijzigd terwijl een wedstrijd bezig is.
 source-switch-clears-selection = Overschakelen naar { $source } wist het geselecteerde evenement, de baan en de wedstrijd.
 link-locked-game = Er kan geen verbinding met de wedstrijdbron worden gemaakt terwijl een wedstrijd bezig is.
@@ -262,11 +261,6 @@ light-score-line-2 = { light-team-name-caps }
 # Uitsluitingen
 black-penalties = UITSLUITINGEN DONKER
 white-penalties = UITSLUITINGEN LICHT
-penalty-list-too-long = { $team ->
-    [dark] De straflijst van { -dark-team-name } is te lang.
-    [light] De straflijst van { -light-team-name } is te lang.
-   *[both] De straflijsten van { -dark-team-name } en { -light-team-name } zijn te lang.
-} Sommige straffen zijn niet zichtbaar op de hoofdpagina.
 
 # Score bewerken
 final-score = Voer de eindstand in

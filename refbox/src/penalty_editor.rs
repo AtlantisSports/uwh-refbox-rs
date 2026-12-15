@@ -18,25 +18,14 @@ use uwh_common::{
 
 pub trait ColorIndex: Debug + Default + PartialEq + Eq + Clone + Copy {
     type Structure<T: Default>;
-
-    /// The team a list belongs to; `None` for the equal list, which has no team.
-    fn team(self) -> Option<Color>;
 }
 
 impl ColorIndex for Color {
     type Structure<T: Default> = BlackWhiteBundle<T>;
-
-    fn team(self) -> Option<Color> {
-        Some(self)
-    }
 }
 
 impl ColorIndex for Option<Color> {
     type Structure<T: Default> = OptColorBundle<T>;
-
-    fn team(self) -> Option<Color> {
-        self
-    }
 }
 
 pub trait IterHelp<C: ColorIndex, T> {
@@ -180,11 +169,6 @@ where
         + FromIterator<(C, Vec<EditableItem<T, C>>)>
         + IterHelp<C, Vec<EditableItem<T, C>>>,
     <C as ColorIndex>::Structure<Vec<T>>: IntoIterator<Item = (C, Vec<T>)> + IterHelp<C, Vec<T>>,
-    <C as ColorIndex>::Structure<bool>: Debug
-        + Default
-        + IntoIterator<Item = (C, bool)>
-        + IterHelp<C, bool>
-        + FromIterator<(C, bool)>,
     <C as ColorIndex>::Structure<Vec<T::PrintableSummary>>:
         FromIterator<(C, Vec<T::PrintableSummary>)>,
 {
@@ -382,34 +366,18 @@ where
             T::add_to_tm(&mut tm, color, player_number, kind, now, infraction)?;
         }
 
-        let too_long: C::Structure<bool> = Default::default();
-        let too_long = too_long
-            .into_iter()
-            .map(
-                |(c, _)| match T::limit_list_len(&mut tm, c, T::MAX_LIST_LEN, now) {
-                    Ok(()) => Ok((c, false)),
-                    Err(TournamentManagerError::TooManyPenalties(_)) => Ok((c, true)),
-                    Err(e) => Err(e.into()),
-                },
-            )
-            .collect::<Result<C::Structure<bool>>>()?;
+        for (color, _) in self.items.iter() {
+            match T::limit_list_len(&mut tm, color, T::MAX_LIST_LEN, now) {
+                // A list still over the limit holds only penalties that have not been served.
+                // They all stay in force, and the operator is not told.
+                Ok(()) | Err(TournamentManagerError::TooManyPenalties(_)) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
 
         std::mem::drop(tm);
 
         self.abort_session();
-
-        // Fouls and warnings use `MAX_LIST_LEN = usize::MAX`, so only the penalty lists can
-        // overflow here.
-        let overflowed = |team: Color| too_long.iter().any(|(c, x)| *x && c.team() == Some(team));
-        let lists = match (overflowed(Color::Black), overflowed(Color::White)) {
-            (true, true) => Some(TooLongLists::Both),
-            (true, false) => Some(TooLongLists::Dark),
-            (false, true) => Some(TooLongLists::Light),
-            (false, false) => None,
-        };
-        if let Some(lists) = lists {
-            return Err(PenaltyEditorError::ListTooLong(lists));
-        };
 
         Ok(())
     }
@@ -790,14 +758,6 @@ pub enum FormatHint {
     New,
 }
 
-/// Which team's penalty list(s) an APPLY left over the limit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TooLongLists {
-    Dark,
-    Light,
-    Both,
-}
-
 #[derive(Debug, PartialEq, Eq, Error)]
 pub enum PenaltyEditorError {
     #[error("There is already a session in progress")]
@@ -806,8 +766,6 @@ pub enum PenaltyEditorError {
     NotInSession,
     #[error("No {0} penalty exists at the index {1}")]
     InvalidIndex(String, usize),
-    #[error("The {0:?} list(s) are too long")]
-    ListTooLong(TooLongLists),
     #[error(transparent)]
     TMError(#[from] TournamentManagerError),
 }
@@ -2986,60 +2944,83 @@ mod test {
         );
     }
 
-    /// Opens a session on a game in play, adds `count` penalties for each listed team, and
-    /// applies them. Every penalty is a total dismissal, so none has served its time and
-    /// `limit_pen_list_len` cannot make room by removing one.
-    fn apply_new_penalties(teams: &[Color], count: u8) -> Result<()> {
+    /// A penalty editor on a game in play, and the time that game started.
+    fn editor_on_game_in_play() -> (ListEditor<Penalty, Color>, Instant) {
         let config = GameConfig {
             half_play_duration: Duration::from_secs(900),
             ..Default::default()
         };
 
         let now = Instant::now();
-        let apply_time = now + Duration::from_secs(20);
         let mut tm = TournamentManager::new(config);
         tm.start_play_now(now).unwrap();
 
-        let tm = SharedGame::new(tm);
-        let mut pen_edit = ListEditor::<Penalty, Color>::new(tm);
+        (ListEditor::new(SharedGame::new(tm)), now)
+    }
+
+    /// Adds one total dismissal per player number. None is ever served, so
+    /// `limit_pen_list_len` cannot make room by removing one.
+    fn add_dismissals(
+        pen_edit: &mut ListEditor<Penalty, Color>,
+        color: Color,
+        players: std::ops::RangeInclusive<u8>,
+    ) {
+        for player_number in players {
+            pen_edit
+                .add_item(
+                    color,
+                    player_number,
+                    PenaltyKind::TotalDismissal,
+                    Infraction::Unknown,
+                )
+                .unwrap();
+        }
+    }
+
+    fn players(pens: &[Penalty]) -> Vec<u8> {
+        pens.iter().map(|pen| pen.player_number).collect()
+    }
+
+    #[test]
+    fn more_unserved_penalties_than_the_limit_are_all_kept() {
+        assert_eq!(<Penalty as Editable<Color>>::MAX_LIST_LEN, 8);
+        let (mut pen_edit, now) = editor_on_game_in_play();
 
         pen_edit.start_session().unwrap();
-        for &color in teams {
-            for player_number in 1..=count {
-                pen_edit
-                    .add_item(
-                        color,
-                        player_number,
-                        PenaltyKind::TotalDismissal,
-                        Infraction::Unknown,
-                    )
-                    .unwrap();
-            }
-        }
+        add_dismissals(&mut pen_edit, Color::Black, 1..=9);
+        add_dismissals(&mut pen_edit, Color::White, 1..=10);
+        let applied = pen_edit.apply_changes(now + Duration::from_secs(20));
 
-        pen_edit.apply_changes(apply_time)
-    }
-
-    #[test]
-    fn one_list_too_long_names_that_team() {
-        let max = u8::try_from(<Penalty as Editable<Color>>::MAX_LIST_LEN).unwrap();
-        assert_eq!(apply_new_penalties(&[Color::Black], max), Ok(()));
+        assert_eq!(applied, Ok(()));
+        let tm = pen_edit.tm.lock();
         assert_eq!(
-            apply_new_penalties(&[Color::Black], max + 1),
-            Err(PenaltyEditorError::ListTooLong(TooLongLists::Dark))
+            players(&tm.get_penalties().black),
+            (1..=9).collect::<Vec<u8>>()
         );
         assert_eq!(
-            apply_new_penalties(&[Color::White], max + 1),
-            Err(PenaltyEditorError::ListTooLong(TooLongLists::Light))
+            players(&tm.get_penalties().white),
+            (1..=10).collect::<Vec<u8>>()
         );
     }
 
     #[test]
-    fn both_lists_too_long_names_both() {
-        let max = u8::try_from(<Penalty as Editable<Color>>::MAX_LIST_LEN).unwrap();
+    fn a_served_penalty_makes_room_when_over_the_limit() {
+        let (mut pen_edit, now) = editor_on_game_in_play();
+
+        pen_edit.start_session().unwrap();
+        pen_edit
+            .add_item(Color::White, 1, PenaltyKind::OneMinute, Infraction::Unknown)
+            .unwrap();
+        pen_edit.apply_changes(now).unwrap();
+
+        pen_edit.start_session().unwrap();
+        add_dismissals(&mut pen_edit, Color::White, 2..=9);
+        let applied = pen_edit.apply_changes(now + Duration::from_secs(120));
+
+        assert_eq!(applied, Ok(()));
         assert_eq!(
-            apply_new_penalties(&[Color::Black, Color::White], max + 1),
-            Err(PenaltyEditorError::ListTooLong(TooLongLists::Both))
+            players(&pen_edit.tm.lock().get_penalties().white),
+            (2..=9).collect::<Vec<u8>>()
         );
     }
 }

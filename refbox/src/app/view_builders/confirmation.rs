@@ -334,7 +334,8 @@ pub(in super::super) fn build_score_confirmation_page<'a>(
 }
 
 /// The header text for a mode switch that crosses portals. Beep Test has no
-/// portal, so a switch into or out of it names only the side that has one.
+/// portal, so a switch into it names only the portal being left. A switch out
+/// of Beep Test never gets here: its settings page restarts without asking.
 fn tenant_switch_text(source: GameSource, from_mode: Mode, to_mode: Mode) -> String {
     match source {
         // A custom site survives the restart with its address and token intact,
@@ -345,10 +346,6 @@ fn tenant_switch_text(source: GameSource, from_mode: Mode, to_mode: Mode) -> Str
         _ if to_mode == Mode::BeepTest => fl!(
             "mode-switch-into-beep-test",
             portal = portal_name_for_mode(from_mode)
-        ),
-        _ if from_mode == Mode::BeepTest => fl!(
-            "mode-switch-out-of-beep-test",
-            portal = portal_name_for_mode(to_mode)
         ),
         _ => fl!(
             "mode-switch-portal-tenant",
@@ -375,14 +372,6 @@ mod tests {
         assert_eq!(
             tenant_switch_text(GameSource::Portal, Mode::Rugby, Mode::BeepTest),
             fl!("mode-switch-into-beep-test", portal = "UWR")
-        );
-    }
-
-    #[test]
-    fn beep_test_to_hockey_uses_out_of_text() {
-        assert_eq!(
-            tenant_switch_text(GameSource::Portal, Mode::BeepTest, Mode::Hockey3V3),
-            fl!("mode-switch-out-of-beep-test", portal = "UWH")
         );
     }
 

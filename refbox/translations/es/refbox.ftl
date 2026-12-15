@@ -206,7 +206,6 @@ portal-enabled = Cuando { $portal } PORTAL está habilitado, todos los campos de
 mode-switch-portal-tenant = Cambiar el modo de la aplicación desactivará el enlace a { $from_portal } Portal y deberás volver a conectarte a { $to_portal } Portal.
 mode-switch-custom-site = Cambiar el modo de la aplicación requiere reiniciar. Tu sitio personalizado seguirá conectado.
 mode-switch-into-beep-test = Cambiar el modo de la aplicación desactivará el enlace a { $portal } Portal.
-mode-switch-out-of-beep-test = Cambiar el modo de la aplicación requiere reiniciar. Después deberás conectarte a { $portal } Portal.
 source-locked-game = La fuente de juegos no se puede cambiar mientras un juego está en progreso.
 source-switch-clears-selection = Cambiar a { $source } borrará el evento, la cancha y el juego que ha seleccionado.
 link-locked-game = No se puede conectar con la fuente de juegos mientras un juego está en progreso.
@@ -273,11 +272,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalties
 black-penalties = EXPULSIONES E. NEGRO
 white-penalties = EXPULSIONES E. BLANCO
-penalty-list-too-long = { $team ->
-    [dark] La lista de expulsiones de { -dark-team-name } es demasiado larga.
-    [light] La lista de expulsiones de { -light-team-name } es demasiado larga.
-   *[both] Las listas de expulsiones de { -dark-team-name } y { -light-team-name } son demasiado largas.
-} Algunas expulsiones no se verán en la página principal.
 
 # Score edit
 final-score = Por favor ingrese la puntuación final

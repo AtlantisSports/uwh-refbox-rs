@@ -191,7 +191,7 @@ game-configuration-can-not-be-changed = Oyun yapılandırması, bir oyun devam e
     Ne yapmak istersiniz?
 apply-this-game-number-change = Bu oyun numarası değişikliğini nasıl uygulamak istersiniz?
 apply-switch-to-manual = Manuel moda geçmek yüklenen programı temizleyecek ve bir sonraki oyun öncesi süreyi sıfırlayacaktır. Bir oyun devam etmektedir.
-portal-enabled = { $portal }PORTAL etkinleştirildiğinde, tüm alanlar doldurulmalıdır.
+portal-enabled = { $portal } PORTAL etkinleştirildiğinde, tüm alanlar doldurulmalıdır.
 mode-switch-portal-tenant = Uygulama modunu değiştirmek { $from_portal } Portal bağlantısını devre dışı bırakacak ve { $to_portal } Portal'a yeniden bağlanmanız gerekecektir.
 mode-switch-custom-site = Uygulama modunu değiştirmek yeniden başlatma gerektirir. Özel siteniz bağlı kalır.
 source-locked-game = Oyun kaynağı, bir oyun devam ederken değiştirilemez.
@@ -441,7 +441,7 @@ one-period = 1 PERİYOT
 game-len = OYUN SÜRESİ
 
 # Self-update / Updates page
-check-version = Sürümü Denetle
+check-version = SÜRÜMÜ DENETLE
 updates-current-version = Mevcut sürüm
 updates-check-for-updates = Güncellemeleri Denetle
 updates-install = Yükle

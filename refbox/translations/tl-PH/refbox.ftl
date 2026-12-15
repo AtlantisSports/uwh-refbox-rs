@@ -191,7 +191,7 @@ game-configuration-can-not-be-changed = Hindi mababago ang configuration ng laro
     Ano ang nais mong gawin?
 apply-this-game-number-change = Paano mo nais ilapat ang pagbabago ng numero ng larong ito?
 apply-switch-to-manual = Ang paglipat sa manual ay magtatanggal ng na-load na iskedyul at ire-reset ang oras bago ang susunod na laro. May laro na nagaganap.
-portal-enabled = Kapag pinagana ang { $portal }PORTAL, dapat mapunan ang lahat ng field.
+portal-enabled = Kapag pinagana ang { $portal } PORTAL, dapat mapunan ang lahat ng field.
 mode-switch-portal-tenant = Ang pagbabago ng mode ng app ay magpapatay ng koneksyon sa { $from_portal } Portal at kailangan mong muling kumonekta sa { $to_portal } Portal.
 mode-switch-custom-site = Ang pagbabago ng mode ng app ay nangangailangan ng restart. Mananatiling nakakonekta ang sarili mong site.
 source-locked-game = Hindi mababago ang pinagkukunan ng laro habang nagaganap ang laro.
@@ -441,7 +441,7 @@ one-period = 1 YUGTO
 game-len = HABA NG LARO
 
 # Self-update / Updates page
-check-version = Tingnan ang Bersyon
+check-version = TINGNAN ANG BERSYON
 updates-current-version = Kasalukuyang bersyon
 updates-check-for-updates = Maghanap ng Update
 updates-install = I-install

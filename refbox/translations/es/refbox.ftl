@@ -202,7 +202,7 @@ game-configuration-can-not-be-changed = La configuración del juego no se puede 
     ¿Qué te gustaría hacer?
 apply-this-game-number-change = ¿Cómo te gustaría aplicar este cambio de número de juego?
 apply-switch-to-manual = Cambiar al modo manual borrará el calendario cargado y restablecerá el tiempo antes del próximo juego. Un juego está en progreso.
-portal-enabled = Cuando { $portal }PORTAL está habilitado, todos los campos deben ser completados.
+portal-enabled = Cuando { $portal } PORTAL está habilitado, todos los campos deben ser completados.
 mode-switch-portal-tenant = Cambiar el modo de la aplicación desactivará el enlace a { $from_portal } Portal y deberás volver a conectarte a { $to_portal } Portal.
 mode-switch-custom-site = Cambiar el modo de la aplicación requiere reiniciar. Tu sitio personalizado seguirá conectado.
 source-locked-game = La fuente de juegos no se puede cambiar mientras un juego está en progreso.
@@ -455,7 +455,7 @@ one-period = 1 PERIODO
 game-len = DURACIÓN DEL JUEGO
 
 # Self-update / Updates page
-check-version = Comprobar versión
+check-version = COMPROBAR VERSIÓN
 updates-current-version = Versión actual
 updates-check-for-updates = Buscar actualizaciones
 updates-install = Instalar

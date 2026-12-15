@@ -195,7 +195,7 @@ game-configuration-can-not-be-changed = La configuration du match ne peut pas ê
     Que souhaitez-vous faire ?
 apply-this-game-number-change = Comment souhaitez-vous appliquer ce changement de numéro ?
 apply-switch-to-manual = Passer en mode manuel effacera le calendrier chargé et réinitialisera le temps avant le prochain match. Un match est en cours.
-portal-enabled = Lorsque { $portal }PORTAL est activé, tous les champs doivent être remplis.
+portal-enabled = Lorsque { $portal } PORTAL est activé, tous les champs doivent être remplis.
 mode-switch-portal-tenant = Changer le mode de l'application désactivera le lien vers { $from_portal } Portal et vous devrez vous reconnecter à { $to_portal } Portal.
 mode-switch-custom-site = Changer le mode de l'application nécessite un redémarrage. Votre site personnalisé reste connecté.
 source-locked-game = La source des matchs ne peut pas être modifiée pendant qu'un match est en cours.
@@ -447,7 +447,7 @@ one-period = 1 PÉRIODE
 game-len = DURÉE DU MATCH
 
 # Self-update / Updates page
-check-version = Vérifier la version
+check-version = VÉRIFIER LA VERSION
 updates-current-version = Version actuelle
 updates-check-for-updates = Rechercher des mises à jour
 updates-install = Installer

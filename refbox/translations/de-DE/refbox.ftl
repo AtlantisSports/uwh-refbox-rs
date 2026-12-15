@@ -194,7 +194,7 @@ game-configuration-can-not-be-changed = Die Spielkonfiguration kann während ein
     Was möchten Sie tun?
 apply-this-game-number-change = Wie möchten Sie diese Spielnummernänderung anwenden?
 apply-switch-to-manual = Das Wechseln in den manuellen Modus löscht den geladenen Spielplan und setzt die Zeit vor dem nächsten Spiel zurück. Ein Spiel ist im Gange.
-portal-enabled = Wenn { $portal }PORTAL aktiviert ist, müssen alle Felder ausgefüllt werden.
+portal-enabled = Wenn { $portal } PORTAL aktiviert ist, müssen alle Felder ausgefüllt werden.
 mode-switch-portal-tenant = Wenn Sie den App-Modus wechseln, wird die Verbindung zu { $from_portal } Portal getrennt und Sie müssen sich erneut mit { $to_portal } Portal verbinden.
 mode-switch-custom-site = Das Wechseln des App-Modus erfordert einen Neustart. Ihre eigene Website bleibt verbunden.
 source-locked-game = Die Spielquelle kann während eines laufenden Spiels nicht geändert werden.
@@ -444,7 +444,7 @@ one-period = 1 PERIODE
 game-len = SPIELDAUER
 
 # Self-update / Updates page
-check-version = Version prüfen
+check-version = VERSION PRÜFEN
 updates-current-version = Aktuelle Version
 updates-check-for-updates = Nach Updates suchen
 updates-install = Installieren

@@ -194,7 +194,7 @@ game-configuration-can-not-be-changed = A configuração do jogo não pode ser a
     O que pretende fazer?
 apply-this-game-number-change = Como pretende aplicar esta alteração ao número de jogo?
 apply-switch-to-manual = Mudar para modo manual irá limpar o calendário carregado e repor o tempo antes do próximo jogo. Um jogo está em curso.
-portal-enabled = Quando o { $portal }PORTAL está ativado, todos os campos têm de ser preenchidos.
+portal-enabled = Quando o { $portal } PORTAL está ativado, todos os campos têm de ser preenchidos.
 mode-switch-portal-tenant = Alterar o modo da aplicação desativará a ligação ao { $from_portal } Portal e terá de se ligar novamente ao { $to_portal } Portal.
 mode-switch-custom-site = Alterar o modo da aplicação exige reiniciar. O seu site personalizado permanece ligado.
 source-locked-game = A origem dos jogos não pode ser alterada enquanto um jogo está em curso.
@@ -444,7 +444,7 @@ one-period = 1 PERÍODO
 game-len = DURAÇÃO DO JOGO
 
 # Self-update / Updates page
-check-version = Verificar versão
+check-version = VERIFICAR VERSÃO
 updates-current-version = Versão atual
 updates-check-for-updates = Procurar atualizações
 updates-install = Instalar

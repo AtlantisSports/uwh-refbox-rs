@@ -192,7 +192,7 @@ game-configuration-can-not-be-changed = The game configuration can not be change
     What would you like to do?
 apply-this-game-number-change = How would you like to apply this game number change?
 apply-switch-to-manual = Switching to manual will clear the loaded schedule and reset the time before the next game. A game is in progress.
-portal-enabled = When { $portal }PORTAL is enabled, all fields must be filled out.
+portal-enabled = When { $portal } PORTAL is enabled, all fields must be filled out.
 mode-switch-portal-tenant = Changing the app mode will disable the link to { $from_portal } Portal and you must re-connect to { $to_portal } Portal.
 mode-switch-custom-site = Changing the app mode needs a restart. Your custom site stays connected.
 source-locked-game = The game source can not be changed while a game is in progress.
@@ -471,7 +471,7 @@ one-period = 1 PERIOD
 game-len = GAME LENGTH
 
 # Self-update / Updates page
-check-version = Check Version
+check-version = CHECK VERSION
 updates-current-version = Current version
 updates-check-for-updates = Check for Updates
 updates-install = Install

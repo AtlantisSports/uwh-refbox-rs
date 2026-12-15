@@ -311,3 +311,40 @@ fn every_penalty_length_has_a_label_in_every_locale() {
         problems.join("\n")
     );
 }
+
+fn ftl_text(locale: &str) -> String {
+    let path = translations_dir().join(locale).join("refbox.ftl");
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()))
+}
+
+#[test]
+fn no_placeable_runs_into_portal() {
+    // A `{ $portal }` placeable renders as "UWH" or "UWR"; written hard against
+    // the word it reads "UWHPORTAL" on screen.
+    let bad: Vec<String> = locales()
+        .into_iter()
+        .filter(|locale| {
+            let text = ftl_text(locale);
+            text.contains("}PORTAL") || text.contains("}Portal")
+        })
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "these locales run a placeable straight into PORTAL with no space: {bad:?}"
+    );
+}
+
+#[test]
+fn check_version_is_upper_case() {
+    // CHECK VERSION sits beside CANCEL and APPLY, which are capitals in every
+    // script that has case. Scripts without case pass unchanged.
+    for locale in locales() {
+        let text = ftl_text(&locale);
+        let value = text
+            .lines()
+            .find_map(|line| line.strip_prefix("check-version = "))
+            .unwrap_or_else(|| panic!("{locale} has no check-version line"));
+        assert_eq!(value, value.to_uppercase(), "{locale}");
+    }
+}

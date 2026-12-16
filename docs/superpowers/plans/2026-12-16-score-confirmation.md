@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Helpers leave changes uncommitted; the session reviews and commits.
 
-**Status:** APPROVED by the PO 2026-12-16 ("1", design chat), the three planning details included. Tasks 1-4 built and reviewed on this branch; Task 5 and "After the build" remain. Code read at master `65b09fe9`; names are given, not line numbers.
+**Status:** APPROVED by the PO 2026-12-16 ("1", design chat), the three planning details included. Tasks 1-5 built on this branch; the "After the build" list remains. Code read at master `65b09fe9`; names are given, not line numbers.
 
 **Goal:** One page at the end of the game where the operator corrects the score, adds a last-second goal with its scorer, and confirms a win or a tie on purpose.
 

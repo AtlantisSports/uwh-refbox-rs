@@ -75,8 +75,10 @@ across the bottom. They are described once here, and each screen below says whet
 How you reach it: it is drawn at the top of every Hockey and Rugby screen in this group, and on the
 settings screens. On the Main screen it is the tall version; everywhere else it is the short version.
 Some screens draw it "locked": it does not flash red, tapping it does nothing, and the Rugby play/pause
-button does not respond. The locked screens are Time Edit, Score Edit when entering the final score,
-Score Confirmation, the Confirmation page and the Power page.
+button does not respond. The locked screens are Time Edit, Score Confirmation, the Confirmation page
+and the Power page. While the score is being confirmed, a tap on the banner or on play/pause also does
+nothing on any other screen opened from there (the Add Score page, the Portal pages); the Portal tile
+still works (`refbox/src/app/view_builders/shared_elements.rs:236`).
 
 - **SCR-BANNER-01** · Period name, one of: "NEXT GAME" `next-game`, "END" `schedule-end`, "FIRST HALF"
   `first-half`, "HALF TIME" `half-time`, "SECOND HALF" `second-half`, "PRE OVERTIME BREAK"
@@ -120,8 +122,9 @@ Score Confirmation, the Confirmation page and the Power page.
   counts down and flashes · — · `refbox/src/app/view_builders/shared_elements.rs:609`,
   `refbox/src/app/view_builders/shared_elements.rs:650`
 - **SCR-BANNER-07** · The banner itself (tap target) · Stops the game clock and opens the time editor ·
-  Pressable on every screen except the locked ones (there a tap does nothing) · Time Edit
-  (SCR-TIMEEDIT) · `refbox/src/app/view_builders/shared_elements.rs:962`, `refbox/src/app/mod.rs:5197`
+  Pressable on every screen except the locked ones, and not while the score is being confirmed (a tap
+  then does nothing) · Time Edit (SCR-TIMEEDIT) ·
+  `refbox/src/app/view_builders/shared_elements.rs:1092`, `refbox/src/app/mod.rs:5789`
 - **SCR-BANNER-08** · Portal health tile (a logo above a coloured dot) · Shows the connection to the
   game site: the dot is green, yellow or red. The logo is the UWR logo in Rugby, the UWH Portal logo in
   Hockey, and a globe when the site is a custom (third-party) site. Tapping it opens the Portal detail
@@ -132,15 +135,17 @@ Score Confirmation, the Confirmation page and the Power page.
   rule `refbox/src/app/mod.rs:1295`, emblem choice `refbox/src/app/mod.rs:9408`
 - **SCR-BANNER-09** · Play/pause button (a play triangle or a pause icon, no text) · Starts or stops the
   game clock. Shows pause while the clock runs (tap stops it) and play while it is stopped (tap starts
-  it) · Rugby mode only. Does not respond on the locked screens · — ·
-  `refbox/src/app/view_builders/shared_elements.rs:987`
+  it) · Rugby mode only. Does not respond on the locked screens, or on any screen while the score is
+  being confirmed · — · `refbox/src/app/view_builders/shared_elements.rs:1131`
 
 ### Timeout ribbon (shared, bottom of most screens)
 
 How you reach it: it is a row of four buttons drawn at the bottom of every screen in this group and on
-the settings screens, except: Score Edit when entering the final score, Score Confirmation, the Power
-page, and the Beep Test screens. Left to right: Black timeout, referee timeout, penalty shot, White
-timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9732`.
+the settings screens, except: Score Confirmation, the Power page, and the Beep Test screens. Left to
+right: Black timeout, referee timeout, penalty shot, White timeout. While the score is being confirmed,
+a screen opened from there (the Add Score page, the Portal pages) shows all four greyed, with nothing
+to press. Source for where it is drawn: `refbox/src/app/mod.rs:10772`, greyed
+`refbox/src/app/view_builders/shared_elements.rs:248`.
 
 "Team timeout grace" below means the first 15 seconds after a team timeout starts
 (`refbox/src/app/view_builders/shared_elements.rs:185`).
@@ -195,9 +200,10 @@ timeout. Source for where it is drawn: `refbox/src/app/mod.rs:9732`.
   sudden death; greyed in breaks. During a team timeout it is greyed; during a referee timeout in a
   playing period it changes to SCR-RIBBON-11 · — · `refbox/src/app/view_builders/shared_elements.rs:399`, rule
   `refbox/src/tournament_manager/mod.rs:1043`
-- **SCR-RIBBON-10** · "CANCEL / PEN SHOT" `cancel-pen-shot-line-1` + `cancel-pen-shot-line-2` (orange)
-  · Ends the penalty shot · While a penalty shot is running · Score Confirmation if ending it ends the
-  game; otherwise stays · `refbox/src/app/view_builders/shared_elements.rs:407`
+- **SCR-RIBBON-10** · "CANCEL / PEN SHOT" `cancel-pen-shot-line-1` + `cancel-pen-shot-line-2` (orange) ·
+  Ends the penalty shot · While a penalty shot is running · Score Confirmation if a Rugby shot was
+  holding the game's last period at 0:00 (conditions in BEH-TIMEOUT-17); otherwise stays ·
+  `refbox/src/app/view_builders/shared_elements.rs:467`, `refbox/src/app/mod.rs:8835`
 - **SCR-RIBBON-11** · "SWITCH TO / PEN SHOT" `switch-to` + `pen-shot` · Turns the running referee
   timeout into a penalty shot · While a referee timeout is
   running in the first half, second half, an overtime half or sudden death. In a break the button
@@ -237,8 +243,8 @@ version) at the top of the centre column, and the timeout ribbon along the botto
   "CANCEL PEN SHOT" `cancel-pen-shot` (orange) · Same actions as the matching ribbon buttons: cancel a
   team timeout in its first 15 seconds, end it after that, end a referee timeout, end a penalty shot ·
   A timeout is running and fouls are NOT tracked (when fouls are tracked, ADD FOUL and ADD WARNING take
-  this place) · Score Confirmation if ending the timeout ends the game; otherwise stays ·
-  `refbox/src/app/view_builders/main_view.rs:101`
+  this place) · Score Confirmation if ending a Rugby penalty shot opens it (BEH-TIMEOUT-17); otherwise
+  stays · `refbox/src/app/view_builders/main_view.rs:138`
 - **SCR-MAIN-05** · Alarm button, two faces: red "ALARM" `alarm` over "Or Press Spacebar"
   `or-press-spacebar`; or blue "HOLD TO TEST" `hold-to-test` over "Or Hold Spacebar" `or-hold-spacebar`
   · Sounds the manual alarm while held, and stops it on release. During active play it sounds after a
@@ -427,77 +433,97 @@ stops the game clock; closing it restarts the clock if it was running. No title.
 
 ### Score Edit screen
 
-How you reach it: two ways. (1) Tap a team score on the Main screen (SCR-MAIN-10): edit mode. (2)
-Answer "NO" on the Score Confirmation: final-score mode. No title. Built by
-`refbox/src/app/view_builders/score_edit.rs:9`; handlers `refbox/src/app/mod.rs:5330` and
-`refbox/src/app/mod.rs:5394`. In edit mode it shows the time banner (tappable) and the timeout ribbon;
-in final-score mode the banner is locked and there is no ribbon.
+How you reach it: tap a team score on the Main screen (SCR-MAIN-10). No title. Built by
+`refbox/src/app/view_builders/score_edit.rs:8`; handlers `refbox/src/app/mod.rs:5933` and
+`refbox/src/app/mod.rs:6027`. It shows the time banner (tappable) and the timeout ribbon.
 
 - **SCR-SCOREEDIT-01** · Black panel: "BLACK" `dark-team-name-caps`, the score, and "+" / "-" buttons
   (White panel the same with "WHITE" `light-team-name-caps`) · Raises or lowers that team's score by one
   · Always · — · `refbox/src/app/view_builders/score_edit.rs:30`, `score_edit.rs:62`
-- **SCR-SCOREEDIT-02** · "Please enter the final score" `final-score` · Prompts for the final score ·
-  Final-score mode only · — · `refbox/src/app/view_builders/score_edit.rs:109`
-- **SCR-SCOREEDIT-03** · "Note: The unchanged score will be automatically confirmed in { countdown }"
-  `confirmation-count-down` · Warns that the score will be confirmed automatically when the countdown
-  runs out · Final-score mode, while a confirmation countdown is running · — ·
-  `refbox/src/app/view_builders/score_edit.rs:115`
-- **SCR-SCOREEDIT-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Edit mode: closes without changing
-  the score · Edit mode: pressable; reads CANCEL once a score differs from when the screen opened, BACK
-  otherwise. Final-score mode: always reads CANCEL and is greyed (the final score must be entered) ·
-  Main screen · `refbox/src/app/view_builders/score_edit.rs:24`, `score_edit.rs:145`, `score_edit.rs:165`
-- **SCR-SCOREEDIT-05** · "DONE" `done` or "APPLY" `apply` (green) · Edit mode: APPLY saves the edited
-  score. In sudden death, an edit that leaves the scores unequal ends the game and opens the score
-  confirmation. DONE only closes the page, as BACK does · Edit mode only; always pressable. Reads APPLY
-  once a score differs from when the screen opened, DONE otherwise · Main screen, or Score Confirmation
-  in sudden death · `refbox/src/app/view_builders/score_edit.rs:139`, rule `score_edit.rs:182`, handler
-  `refbox/src/app/mod.rs:5650`
-- **SCR-SCOREEDIT-06** · "DONE" `done` (green) · Final-score mode: saves the final score and closes the
-  score-confirmation window. Scores unequal: the game ends and the app moves to between games. Scores
-  level: after the second half the pre-overtime break starts (overtime allowed), else the
-  pre-sudden-death break (sudden death allowed), else the game ends as a draw; after the overtime
-  second half the pre-sudden-death break or a draw; in sudden death, sudden death carries on unless its
-  maximum time had run out (then a draw) (BEH-SCORE-06) · Final-score mode only; always pressable ·
-  Main screen · `refbox/src/app/view_builders/score_edit.rs:130`, handler `refbox/src/app/mod.rs:5404`,
-  outcome `refbox/src/tournament_manager/mod.rs:3485`
+- **SCR-SCOREEDIT-02** · Removed 2026-12-16 (was the prompt "Please enter the final score"; the final
+  score is now corrected on Score Confirmation).
+- **SCR-SCOREEDIT-03** · Removed 2026-12-16 (was the automatic-confirmation countdown on the final-score
+  page; now in SCR-SCORECONFIRM-02).
+- **SCR-SCOREEDIT-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without changing the score ·
+  Always pressable. Reads CANCEL once a score differs from when the screen opened, BACK otherwise · Main
+  screen · `refbox/src/app/view_builders/score_edit.rs:107`
+- **SCR-SCOREEDIT-05** · "DONE" `done` or "APPLY" `apply` (green) · APPLY saves the edited score. In
+  sudden death, an edit that leaves the scores unequal ends the game and opens the score confirmation.
+  DONE only closes the page, as BACK does · Always pressable. Reads APPLY once a score differs from when
+  the screen opened, DONE otherwise · Main screen, or Score Confirmation in sudden death ·
+  `refbox/src/app/view_builders/score_edit.rs:88`, rule `score_edit.rs:125`, handler
+  `refbox/src/app/mod.rs:6027`
+- **SCR-SCOREEDIT-06** · Removed 2026-12-16 (was DONE on the final-score page; now SCR-SCORECONFIRM-03).
 
 ### Score Confirmation screen
 
-How you reach it: opens by itself, when CONFIRM SCORE `confirm-score-at-game-end` is on, at the end
-of every second half and overtime second half, whatever the score (also when the game then goes on to
-overtime or sudden death), and when a sudden death with a maximum time runs out; also after a goal or
-score edit that ends a game in sudden death, and when ending a timeout ends
-the game. No title. Built by `refbox/src/app/view_builders/confirmation.rs:266`; raised at
-`refbox/src/app/mod.rs:7809`, `refbox/src/app/mod.rs:5339`, `refbox/src/app/mod.rs:7967`. Shows the time
-banner (locked) and no timeout ribbon.
+How you reach it: it opens by itself. With CONFIRM SCORE `confirm-score-at-game-end` on, it opens at the
+end of the last scheduled period (the second half, the overtime second half, or the only period of a
+one-period game), whatever the score, also when the game then goes on to overtime or sudden death; when
+a sudden death with a maximum time runs out; and when a Rugby penalty shot that was holding one of these
+at 0:00 runs out or is ended by hand. With the setting on or off, it opens after a goal or score edit
+that decides sudden death, and when ending a Rugby penalty shot by hand ends the game (BEH-TIMEOUT-17).
+One page does the whole job: the score is corrected here and confirmed here, and there is no CANCEL.
+Built by `refbox/src/app/view_builders/confirmation.rs:270`; raised at `refbox/src/app/mod.rs:8692`,
+`refbox/src/app/mod.rs:5970`, `refbox/src/app/mod.rs:6040`, `refbox/src/app/mod.rs:6584`,
+`refbox/src/app/mod.rs:8881`. Shows the time banner (locked, but the Portal tile works and its BACK
+returns here, SCR-PORTALDETAIL-10) and no timeout ribbon.
 
-- **SCR-SCORECONFIRM-01** · "Connection issue detected. Score will still be queued — find an admin to
-  resolve." `portal-advisory-at-game-end` (white on red) · Warns that the result could not be sent yet
-  · Only when this game's result will be queued (remote source with a linked event) and the connection
-  indicator is red. Never on MANUAL · — · `refbox/src/app/view_builders/confirmation.rs:259`,
-  `confirmation.rs:306`, queued test `refbox/src/app/mod.rs:9577`
-- **SCR-SCORECONFIRM-02** · "Is this score correct? / Confirm with chief referee." `confirm-score`, with
-  the Black and White scores and a countdown · Asks the operator to confirm the final score with the
-  chief referee · Always · — · `refbox/src/app/view_builders/confirmation.rs:282`
-- **SCR-SCORECONFIRM-03** · "YES" `yes` (green) · Confirms the score and closes the window. Scores
-  unequal: the game ends. Scores level: the game goes on to the pre-overtime or pre-sudden-death break
-  when allowed, sudden death carries on (unless its maximum had run out), otherwise the game ends as a
-  draw (BEH-SCORE-06) · Always · Main screen · `refbox/src/app/view_builders/confirmation.rs:291`,
-  handler `refbox/src/app/mod.rs:7862`
-- **SCR-SCORECONFIRM-04** · "NO" `no` (red) · Opens the score editor in final-score mode · Always ·
-  Score Edit, final-score mode (SCR-SCOREEDIT) · `refbox/src/app/view_builders/confirmation.rs:294`
+- **SCR-SCORECONFIRM-01** · Removed 2026-12-16 (was the red "Connection issue detected" message; the
+  Portal tile, SCR-BANNER-08, shows the connection).
+- **SCR-SCORECONFIRM-02** · "Confirm final score with the Chief Referee" `confirm-final-score`, and
+  under it "The indicated score will be automatically confirmed in { countdown }"
+  `confirm-final-score-countdown` · Asks the operator to check the score with the Chief Referee, and
+  shows how long is left before it is confirmed by itself (SCR-SCORECONFIRM-05) · The title always. The
+  countdown line is hidden when the clock had been stopped by hand before the goal or score edit that
+  decided sudden death: the page then waits for the operator · — ·
+  `refbox/src/app/view_builders/confirmation.rs:293`, countdown `confirmation.rs:285`, hidden
+  `refbox/src/tournament_manager/mod.rs:3998`
+- **SCR-SCORECONFIRM-03** · "CONFIRM" `confirm` or "CONFIRM TIE" `confirm-tie` (green, bottom right) ·
+  Confirms the score shown and closes the window. Not tied: the game ends. Tied: the pre-overtime or
+  pre-sudden-death break starts when one is to come, a sudden death with time left to play carries on,
+  and otherwise the game ends as a tie (BEH-SCORE-06) · Always pressable. Reads CONFIRM TIE whenever the
+  score shown is tied, whether or not extra time is to come, and CONFIRM when it is not. If the score
+  changes between the two just before a tap lands, the tap does nothing and the button shows its new
+  label · Main screen · `refbox/src/app/view_builders/confirmation.rs:336`, handler
+  `refbox/src/app/mod.rs:8724`, label check `refbox/src/app/mod.rs:13241`
+- **SCR-SCORECONFIRM-04** · Removed 2026-12-16 (was "NO", which opened Score Edit to enter the final
+  score; the score is now changed on this page, SCR-SCORECONFIRM-07 and -08).
 - **SCR-SCORECONFIRM-05** · Automatic confirmation (no label of its own; the countdown is shown in
-  SCR-SCORECONFIRM-02 and SCR-SCOREEDIT-03) · When the countdown runs out, the window closes with the
-  score as it stood, with the same outcome as YES (SCR-SCORECONFIRM-03): the game ends when the scores
-  are unequal, and a level score goes on to overtime or sudden death, carries on in sudden death, or
-  ends as a draw (BEH-SCORE-07). The app goes to the Main screen from whatever page is showing
-  (final-score Score Edit included; scores typed there but not saved with DONE are not kept). The
-  countdown is half of the shorter of the coming break and MINIMUM BREAK: after the second half, the
-  pre-overtime break (if overtime is allowed), else the pre-sudden-death break (if sudden death is
-  allowed), else the minimum break alone; after the overtime second half, the pre-sudden-death break or
-  the minimum break; after sudden death, half the minimum break · Whenever a game-end confirmation is
-  up · Main screen · countdown `refbox/src/tournament_manager/mod.rs:3360`, expiry
-  `refbox/src/tournament_manager/mod.rs:2709`, app `refbox/src/app/mod.rs:7893`
+  SCR-SCORECONFIRM-02) · When the countdown runs out, the score on the page is confirmed, with the same
+  outcome as the green button (SCR-SCORECONFIRM-03), and the app goes to the Main screen from whatever
+  page is showing (a goal still being entered on the Add Score page is not added). Length when a break
+  before overtime or sudden death could follow: take the shorter of that break and MINIMUM BRK BTWN
+  GAMES. A tied score leaves 35 seconds of it, or half of it when it is shorter than 1:00; a score that
+  is not tied gets half of it, but never longer than a tie would get. When no such break can follow, and
+  always in sudden death: half of MINIMUM BRK BTWN GAMES. A change to the score can lengthen a countdown
+  already running, never shorten it · Whenever the window is open, except when the clock had been
+  stopped by hand before the goal or score edit that decided sudden death: then nothing is confirmed
+  until the operator presses the button · Main screen · length
+  `refbox/src/tournament_manager/mod.rs:3577`, lengthening `refbox/src/tournament_manager/mod.rs:3604`,
+  expiry `refbox/src/tournament_manager/mod.rs:2897`, app `refbox/src/app/mod.rs:8761`
+- **SCR-SCORECONFIRM-06** · Team name box, one row for each team: the team's name, or "BLACK"
+  `dark-team-name-caps` / "WHITE" `light-team-name-caps` (the box is black or white) · Shows whose score
+  is beside it. A long name wraps to two lines, then shrinks; one too long even then is cut off at the
+  edge of the box · Always. The name shows when the game comes from the Portal or a custom site and the
+  team is known; otherwise the colour word (a manual game, or a team still waiting on a result or a
+  seeding). Each side is decided on its own; a side made up of two teams needs both to be known · — ·
+  `refbox/src/app/view_builders/confirmation.rs:376`, names `refbox/src/app/mod.rs:2968`,
+  `refbox/src/app/view_builders/shared_elements.rs:1290`
+- **SCR-SCORECONFIRM-07** · "-", the score and "+", beside each name (fixed symbols, blue) · Lowers or
+  raises that team's score by one, at once: the displays follow without waiting for the confirmation.
+  Only the total changes: no goal is added to or taken off the list of goals, a goal added on this page
+  included (BEH-SCORE-02) · Always · — · `refbox/src/app/view_builders/confirmation.rs:367`, handler
+  `refbox/src/app/mod.rs:6008`, `refbox/src/tournament_manager/mod.rs:461`
+- **SCR-SCORECONFIRM-08** · "ADD NEW GOAL" `add-new-goal` (blue) · Opens the Add Score page to add a
+  last-second goal with its scorer, whether TRACK CAP NUMBER is on or off. The countdown keeps running ·
+  Always · Add Score page (SCR-ADDSCORE), with TEAM SCORE on and no team chosen ·
+  `refbox/src/app/view_builders/confirmation.rs:302`, handler `refbox/src/app/mod.rs:5984`
+- **SCR-SCORECONFIRM-09** · "Confirming a tie proceeds to extra time" `confirm-tie-extra-time` (left of
+  the green button) · Tells the operator that the game goes on after the tie is confirmed · Only while
+  the score is tied and overtime or sudden death is to come, or the sudden death in play would carry on
+  · — · `refbox/src/app/view_builders/confirmation.rs:321`, rule
+  `refbox/src/tournament_manager/mod.rs:3551`
 
 ### Penalties screen (penalty list for both teams)
 
@@ -553,9 +579,10 @@ banner and the timeout ribbon.
   (digits are fixed symbols, not translated) · Each digit adds to the end of the number; backspace
   removes the last digit. A digit that would go past the page's maximum is ignored (player 99, game
   number 9999, Portal login code 999999) · Shown when the player grid is not shown (SCR-KEYPAD-03).
-  Greyed and not pressable when the entry names no player: a team goal, an "equal" foul, or a team
-  warning; and on the Add Foul and Add Warning pages whenever TRACK CAP NUMBER is NO · — ·
-  `refbox/src/app/view_builders/keypad_pages/mod.rs:353`, greying `keypad_pages/mod.rs:267`, digit
+  Greyed and not pressable when the entry names no player: a team goal, a goal with no team chosen yet,
+  an "equal" foul, or a team warning; and on the Add Foul and Add Warning pages whenever TRACK CAP
+  NUMBER is NO · — ·
+  `refbox/src/app/view_builders/keypad_pages/mod.rs:428`, greying `keypad_pages/mod.rs:327`, digit
   handling `refbox/src/app/mod.rs:5857`, maximums `refbox/src/app/message.rs:1347`,
   Portal login `refbox/src/app/message.rs:1355`
 - **SCR-KEYPAD-03** · Player grid: the team's cap numbers as buttons in the team's colour, in rows of
@@ -580,25 +607,33 @@ banner and the timeout ribbon.
 
 ### Add Score page (scorer entry)
 
-How you reach it: "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRACK CAP NUMBER
-`track-cap-number` is on (SCR-MAIN-11). It opens with that team chosen and no player. Built by
+How you reach it: two ways. (1) "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRACK CAP
+NUMBER `track-cap-number` is on (SCR-MAIN-11): it opens with that team chosen, TEAM SCORE off and no
+player. (2) "ADD NEW GOAL" on Score Confirmation (SCR-SCORECONFIRM-08), whatever that setting is: it
+opens with TEAM SCORE on and no team chosen. Built by
 `refbox/src/app/view_builders/keypad_pages/score_add.rs:13`; close handler
-`refbox/src/app/mod.rs:5958`. Left panel: the keypad panel (SCR-KEYPAD).
+`refbox/src/app/mod.rs:6584`. Left panel: the keypad panel (SCR-KEYPAD).
 
 - **SCR-ADDSCORE-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose which
-  team scored; the chosen one is highlighted · Always · — ·
-  `refbox/src/app/view_builders/keypad_pages/score_add.rs:33`
+  team scored; the chosen one is highlighted. Opened from Score Confirmation, neither is highlighted
+  until one is tapped · Always · — · `refbox/src/app/view_builders/keypad_pages/score_add.rs:42`,
+  handler `refbox/src/app/mod.rs:6516`
 - **SCR-ADDSCORE-02** · "TEAM / SCORE" `team-score-line-1` + `team-score-line-2` (between the two team
   buttons) · Marks the goal as the team's, with no individual scorer (an unknown scorer, or a penalty
-  goal). Turning it on clears any player number and greys the keypad panel; tap again to turn it off ·
-  Always · — · `refbox/src/app/view_builders/keypad_pages/score_add.rs:36`, handler
-  `refbox/src/app/mod.rs:7279`
-- **SCR-ADDSCORE-03** · "CANCEL" `cancel` (red) · Closes without adding a goal · Always · Main screen ·
-  `refbox/src/app/view_builders/keypad_pages/score_add.rs:54`
-- **SCR-ADDSCORE-04** · "APPLY" `apply` (green) · Adds the goal for the chosen team and scorer. In sudden
-  death the goal ends the game and opens the score confirmation · Greyed until a player number is
-  chosen or TEAM SCORE is on · Main screen, or Score Confirmation in sudden death ·
-  `refbox/src/app/view_builders/keypad_pages/score_add.rs:58`, rule `score_add.rs:76`
+  goal). Turning it on clears any player number and greys the keypad panel; tap again to turn it off and
+  choose a player. The panel also stays greyed until a team is chosen · Always. Starts on when the page
+  is opened from Score Confirmation, off otherwise · — ·
+  `refbox/src/app/view_builders/keypad_pages/score_add.rs:45`, handler `refbox/src/app/mod.rs:8091`
+- **SCR-ADDSCORE-03** · "CANCEL" `cancel` (red) · Closes without adding a goal · Always · Main screen,
+  or back to Score Confirmation when opened from there ·
+  `refbox/src/app/view_builders/keypad_pages/score_add.rs:55`, target `refbox/src/app/mod.rs:13248`
+- **SCR-ADDSCORE-04** · "APPLY" `apply` (green) · Adds the goal for the chosen team and scorer. In
+  sudden death the goal ends the game and opens the score confirmation. Opened from Score Confirmation,
+  it adds the goal to the score and to the list of goals with its scorer (BEH-SCORE-02) · Greyed until a
+  team is chosen and either a player number is chosen or TEAM SCORE is on · Main screen, or Score
+  Confirmation in sudden death or when opened from there ·
+  `refbox/src/app/view_builders/keypad_pages/score_add.rs:31`, rule `score_add.rs:77`, target
+  `refbox/src/app/mod.rs:13248`
 
 ### Penalty edit page
 
@@ -1215,9 +1250,9 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   `refbox/src/app/mod.rs:7587`, order
   `configuration.rs:254`, names `refbox/src/config.rs:735`
 - **SCR-APPOPTS-02** · "CONFIRM SCORE AT GAME END" `confirm-score-at-game-end` with YES / NO · Whether
-  the score confirmation opens at the end of every second half and overtime second half, whatever
-  the score (SCR-SCORECONFIRM) · Always · — ·
-  `refbox/src/app/view_builders/configuration.rs:1309`
+  the score confirmation opens at the end of the last scheduled period (the second half, the overtime
+  second half, or the only period of a one-period game) and when a timed sudden death runs out, whatever
+  the score (SCR-SCORECONFIRM) · Always · — · `refbox/src/app/view_builders/configuration.rs:1410`
 - **SCR-APPOPTS-03** · "TRACK CAP NUMBER" `track-cap-number` with YES / NO · Whether a goal records the
   scorer's cap number (SCR-MAIN-11). It is also the master switch for FORCE KEYPAD NUMBERS · Always ·
   — · `refbox/src/app/view_builders/configuration.rs:1374`
@@ -1594,14 +1629,15 @@ restarted (SCR-GAMEINFO-06) (`refbox/src/tournament_manager/mod.rs:993`, callers
   CANCEL on the list screen throws all of them away (`refbox/src/app/mod.rs:5566`,
   `refbox/src/app/mod.rs:5588`). Opening the time editor from the banner and closing it returns to the
   same screen with the unsaved changes still there (`refbox/src/app/mod.rs:5291`).
-- When the game ends while any screen in this group is open, the app leaves it by itself: to Score
-  Confirmation when CONFIRM SCORE `confirm-score-at-game-end` is on, otherwise to the Main screen.
-  If the game ends because END TIMEOUT or CANCEL PEN SHOT was tapped on the ribbon (SCR-RIBBON-04,
-  -10), the app always goes to Score Confirmation, whatever CONFIRM SCORE is set to. An entry being
+- When the last scheduled period ends while any screen in this group is open, the app leaves it by
+  itself: to Score Confirmation when CONFIRM SCORE `confirm-score-at-game-end` is on, otherwise to the
+  Main screen; with the setting off, the end of a one-period game's only period leaves the screen open
+  instead (BEH-SCORE-08). CANCEL PEN SHOT tapped on the ribbon (SCR-RIBBON-10) can open Score
+  Confirmation with the setting off too (BEH-TIMEOUT-17). When the app leaves the screen, an entry being
   typed, and any unsaved changes on a list screen, are lost: nothing is saved on the way out, and the
-  next EDIT WARNINGS or EDIT FOULS silently discards the changes left open (`refbox/src/app/mod.rs:7832`,
-  `refbox/src/app/mod.rs:7857`, ribbon `refbox/src/app/mod.rs:7970`, `refbox/src/app/mod.rs:8011`,
-  discard `refbox/src/app/mod.rs:5458`, `refbox/src/app/mod.rs:5468`).
+  next EDIT WARNINGS or EDIT FOULS silently discards the changes left open
+  (`refbox/src/app/mod.rs:8692`, `refbox/src/app/mod.rs:8717`, ribbon `refbox/src/app/mod.rs:8838`,
+  `refbox/src/app/mod.rs:8881`, discard `refbox/src/app/mod.rs:6070`, `refbox/src/app/mod.rs:6080`).
 
 ### Warnings and fouls summary screen
 
@@ -2020,14 +2056,16 @@ Shows the short time banner (not locked: tapping it opens Time Edit) and the tim
   not at the top and down when not at the bottom · — ·
   `refbox/src/app/view_builders/portal_detail.rs:86`, rule
   `refbox/src/app/view_builders/shared_elements.rs:73`, handler `refbox/src/app/mod.rs:5521`
-- **SCR-PORTALDETAIL-10** · "BACK" `back` (red, bottom left) · Closes the page · Always · Where the
-  page was first opened from: the Settings page that raised SCR-CONFIRM-10, when it was reached by
-  SEE QUEUED RESULTS (the settings being edited are kept, including when the operator went on to the
-  attention page and back, or tapped the status tile meanwhile, but not after a tap on the
-  access-token row, see SCR-PORTALDETAIL-04); otherwise the Main screen, whatever
-  screen the status tile was tapped on ·
-  `refbox/src/app/view_builders/portal_detail.rs:97`, handler `refbox/src/app/mod.rs:6082`, target
-  `refbox/src/app/mod.rs:1070`, remembered on open `refbox/src/app/mod.rs:1087`
+- **SCR-PORTALDETAIL-10** · "BACK" `back` (red, bottom left) · Closes the page · Always · Where the page
+  was first opened from: the Settings page that raised SCR-CONFIRM-10, when it was reached by SEE QUEUED
+  RESULTS (the settings being edited are kept, including when the operator went on to the attention page
+  and back, or tapped the status tile meanwhile, but not after a tap on the access-token row, see
+  SCR-PORTALDETAIL-04); Score Confirmation, when the tile was tapped there or on the Add Score page
+  opened from there (a goal being entered is dropped) and the score is still waiting to be confirmed
+  (a tap on the access-token row loses this way back too); otherwise the Main screen, whatever screen
+  the status tile was tapped on ·
+  `refbox/src/app/view_builders/portal_detail.rs:98`, handler `refbox/src/app/mod.rs:6769`, target
+  `refbox/src/app/mod.rs:1203`, remembered on open `refbox/src/app/mod.rs:1248`
 - **SCR-PORTALDETAIL-11** · "RETRY ALL" `portal-retry-all` (blue, bottom right) · Asks for every
   waiting result to be sent again on the next try: red rows go back to yellow with the attempt count
   at 0 and their 30-minute count restarted, and each stats-not-sent game gets one stats try. It is a
@@ -2486,15 +2524,17 @@ is covered under BEEP (`refbox/src/app/mod.rs:4637`, `refbox/src/app/mod.rs:4806
   `refbox/src/tournament_manager/mod.rs:3493`, shortening `refbox/src/tournament_manager/mod.rs:3547`,
   app `refbox/src/app/mod.rs:7826`, default `refbox/src/config.rs:423`
 
-- **BEH-GAME-FLOW-10** · End of a one-period game. When the one period's clock reaches 0:00 the outcome
-  is decided at once, with no score-confirmation window: scores unequal, the game ends; level with
-  overtime allowed, the pre-overtime break starts; level with overtime off and sudden death allowed,
-  the pre-sudden-death break starts; level with neither, the game ends as a draw. Note: the window
-  only opens at the end of a second half, an overtime second half or a sudden death with a maximum
-  time, so at the end of its one period a one-period game gets no confirmation (one that goes on to
-  overtime gets one at the end of the overtime second half) · 6v6 / 3v3 / Rugby ·
-  SCR-LENGTHEDIT-01 · `refbox/src/tournament_manager/mod.rs:2743`, window periods
-  `refbox/src/tournament_manager/mod.rs:2441`
+- **BEH-GAME-FLOW-10** · End of a one-period game. When the one period's clock reaches 0:00 the
+  score-confirmation window opens, whatever the score, exactly as at the end of a second half
+  (BEH-GAME-FLOW-09), and the same outcomes follow when it closes: scores unequal, the game ends; level
+  with overtime allowed, the pre-overtime break starts; level with overtime off and sudden death
+  allowed, the pre-sudden-death break starts; level with neither, the game ends as a draw. With CONFIRM
+  SCORE AT GAME END `confirm-score-at-game-end` off the window closes at once. Note: the open page is
+  then left as it is, where the end of a second half goes to the Main screen (BEH-SCORE-08) · 6v6 / 3v3
+  / Rugby · SCR-LENGTHEDIT-01, SCR-SCORECONFIRM-02, SCR-APPOPTS-02 · window periods
+  `refbox/src/tournament_manager/mod.rs:3519`, opened `refbox/src/tournament_manager/mod.rs:2894`,
+  outcome `refbox/src/tournament_manager/mod.rs:3551`, app `refbox/src/app/mod.rs:8669`, page left open
+  `refbox/src/app/mod.rs:1909`
 
 - **BEH-GAME-FLOW-11** · What ending a game does. The game's result is recorded (score, penalties,
   and fouls naming both a team and a player; sending it is under PORTAL), the period becomes between
@@ -2742,16 +2782,16 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   `refbox/src/tournament_manager/mod.rs:2655`, default `uwh-common/src/config.rs:60`
 
 - **BEH-TIMEOUT-12** · A Rugby penalty shot over the end of a period. When the game clock reaches 0:00
-  while a shot is running, the period is held at 0:00 until the shot ends, and then ends as usual,
-  timed from the shot's end. At the end of a second half or overtime second half: when the shot runs
-  out by itself, the score-confirmation window opens whatever the score (as in BEH-GAME-FLOW-09); when
-  the operator ends it early, the window opens only if the game is over (scores unequal, or nothing
-  left to play), and otherwise the next break starts at once. In a sudden death with a maximum time
-  the window opens either way. Note: the two ways of ending the shot treat a level second half
-  differently · Rugby · SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
-  `refbox/src/tournament_manager/mod.rs:2535`, `refbox/src/tournament_manager/mod.rs:2809`, natural end
-  `refbox/src/tournament_manager/mod.rs:2390`, `refbox/src/tournament_manager/mod.rs:3401`, early end
-  `refbox/src/tournament_manager/mod.rs:1342`
+  while a shot is running, the period is held at 0:00 until the shot ends, and then ends as usual, timed
+  from the shot's end. At the end of the last scheduled period (the second half, the overtime second
+  half, or the one period) and of a sudden death with a maximum time, the score-confirmation window
+  opens whatever the score, both when the shot runs out by itself and when the operator ends it early
+  (as in BEH-GAME-FLOW-09). With CONFIRM SCORE AT GAME END off, a shot that runs out by itself closes
+  the window at once; for one ended early see BEH-TIMEOUT-17 · Rugby · SCR-RIBBON-10,
+  SCR-SCORECONFIRM-02 · held `refbox/src/tournament_manager/mod.rs:2723`,
+  `refbox/src/tournament_manager/mod.rs:2742`, natural end `refbox/src/tournament_manager/mod.rs:2588`,
+  `refbox/src/tournament_manager/mod.rs:3621`, early end `refbox/src/tournament_manager/mod.rs:1438`,
+  `refbox/src/tournament_manager/mod.rs:1564`
 
 - **BEH-TIMEOUT-13** · Switching a referee timeout to a penalty shot (SWITCH TO PEN SHOT), offered only
   in a playing period: the timeout becomes a penalty shot that keeps the referee timeout's running
@@ -2785,16 +2825,21 @@ how it ends, and switching one into another. The sounds they make are under SOUN
   `refbox/src/tournament_manager/mod.rs:1273`, `refbox/src/tournament_manager/mod.rs:1278`, ending
   `refbox/src/tournament_manager/mod.rs:1433`
 
-- **BEH-TIMEOUT-17** · Ending a timeout that ends the game. Ending any timeout first checks whether doing
-  so ends the game; if it does, the score-confirmation window opens and the Score Confirmation screen
-  shows, whatever CONFIRM SCORE AT GAME END is set to. The case found: a Rugby penalty shot holding a
-  second half, an overtime second half or a timed sudden death at 0:00 (BEH-TIMEOUT-12). A team
-  timeout, referee timeout or Hockey penalty shot stops the game clock, so ending it cannot end the
-  game directly; the one exception is a Rugby referee timeout switched from a shot that was holding a
-  period at 0:00, whose ending lets that period end at once through the ordinary end of a period
-  (BEH-TIMEOUT-16) · 6v6 / 3v3 / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 ·
-  `refbox/src/tournament_manager/mod.rs:1342`, `refbox/src/app/mod.rs:7970`,
-  `refbox/src/app/mod.rs:8011`, `refbox/src/tournament_manager/mod.rs:3232`
+- **BEH-TIMEOUT-17** · Ending a timeout that was holding the game's last period open. Ending any timeout
+  first checks whether doing so leads to the score-confirmation window; if it does, the window opens and
+  the Score Confirmation screen shows. The case found: a Rugby penalty shot holding the last scheduled
+  period or a timed sudden death at 0:00 (BEH-TIMEOUT-12). With CONFIRM SCORE AT GAME END on, the screen
+  shows whatever the score. With it off, it shows only when the game is over: a second half or overtime
+  second half with the scores unequal or nothing left to play, or a timed sudden death; a level score
+  with extra time to come goes straight to its break, and a one-period game ends or goes on with no
+  screen. The countdown runs on a screen opened this way, whatever the setting. A team timeout, referee
+  timeout or Hockey penalty shot stops the game clock, so ending it cannot end the game directly; the
+  one exception is a Rugby referee timeout switched from a shot that was holding a period at 0:00, whose
+  ending lets that period end at once through the ordinary end of a period (BEH-TIMEOUT-16) · 6v6 / 3v3
+  / Rugby · SCR-RIBBON-04, SCR-RIBBON-07, SCR-RIBBON-10, SCR-SCORECONFIRM-02 · rule
+  `refbox/src/app/mod.rs:1916`, `refbox/src/tournament_manager/mod.rs:1438`, setting off
+  `refbox/src/tournament_manager/mod.rs:1406`, window and countdown
+  `refbox/src/tournament_manager/mod.rs:3350`, app `refbox/src/app/mod.rs:8835`
 
 ## PENALTY
 
@@ -2876,7 +2921,8 @@ periods.
   is now in that place, or fails part-way and opens the Confirmation page error variant. When the
   score-confirmation window opens while the screen is open, the app leaves it and the unsaved changes
   are lost, and an APPLY or other tap still on its way from that screen is ignored (BEH-GAME-FLOW-26);
-  a one-period game that ends with no window leaves it open (BEH-SCORE-08) · 6v6 / 3v3 / Rugby ·
+  with CONFIRM SCORE AT GAME END off, the end of a one-period game leaves it open (BEH-SCORE-08) ·
+  6v6 / 3v3 / Rugby ·
   SCR-PENALTIES-06, SCR-CONFIRM-03 · session copy `refbox/src/penalty_editor.rs:188`, applied
   by place `refbox/src/penalty_editor.rs:363`, `refbox/src/tournament_manager/mod.rs:1512`,
   `refbox/src/tournament_manager/mod.rs:1527`
@@ -2936,7 +2982,7 @@ Sudden Death page.
   lengths `uwh-common/src/game_snapshot.rs:221`
 
 - **BEH-OVERTIME-02** · Overtime is played only when the score is level at the end of regulation (the
-  second half, after the score-confirmation window; or the one period) and overtime is allowed. It
+  second half or the one period, after the score-confirmation window) and overtime is allowed. It
   runs: pre-overtime break, overtime first half, overtime half time, overtime second half, each period
   following the last by itself at 0:00, and each break cut short by START NOW. The overtime first half
   always goes on to overtime half time, whatever the score · 6v6 / 3v3 / Rugby · SCR-BANNER-01,
@@ -2978,14 +3024,17 @@ Sudden Death page.
   and play goes on · 6v6 / 3v3 / Rugby · SCR-SCOREEDIT-05 · `refbox/src/tournament_manager/mod.rs:430`,
   `refbox/src/app/mod.rs:5422`
 
-- **BEH-OVERTIME-08** · Closing the sudden-death window. It closes with YES, with DONE on the final-score
-  page, or by itself after half the MINIMUM BRK BTWN GAMES (default 2:00, 120 s). Scores unequal: the
-  game ends. Scores put back level (the goal disallowed with NO and DONE): sudden death carries on from
-  the time it showed when the goal was scored, and the disallowed scorer is cleared; except that a
-  sudden death whose maximum had already run out ends level · 6v6 / 3v3 / Rugby ·
-  SCR-SCORECONFIRM-03, SCR-SCORECONFIRM-04, SCR-SCORECONFIRM-05, SCR-SCOREEDIT-06 ·
-  `refbox/src/tournament_manager/mod.rs:3513`, `refbox/src/tournament_manager/mod.rs:66`, length
-  `refbox/src/tournament_manager/mod.rs:3384`
+- **BEH-OVERTIME-08** · Closing the sudden-death window. It closes with the green button, or by itself
+  after half the MINIMUM BRK BTWN GAMES (default 2:00, 120 s); when the clock had been stopped by hand
+  before the deciding goal or score edit it does not close by itself, and the screen shows no countdown.
+  Scores unequal: the game ends. Scores put back level (the goal disallowed with "-", then CONFIRM TIE
+  or the countdown): the sudden-death clock restarts at once from the time it showed when the goal was
+  scored, and the disallowed scorer is cleared from the displays; except that a sudden death whose
+  maximum had already run out ends level. The disallowed goal stays in the list of goals (BEH-SCORE-02)
+  · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-03, SCR-SCORECONFIRM-05,
+  SCR-SCORECONFIRM-07 · `refbox/src/tournament_manager/mod.rs:3705`,
+  `refbox/src/tournament_manager/mod.rs:66`, length `refbox/src/tournament_manager/mod.rs:3577`, no
+  countdown `refbox/src/tournament_manager/mod.rs:3998`
 
 - **BEH-OVERTIME-09** · A sudden death with a maximum time that reaches 0:00 with no goal opens the
   score-confirmation window (the Score Confirmation screen shows when CONFIRM SCORE AT GAME END is on).
@@ -3036,17 +3085,22 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
 - **BEH-SCORE-02** · What is recorded for each goal: the team, the scorer's cap number (0 for a TEAM
   SCORE goal or when TRACK CAP NUMBER is off), the period, the game clock reading at the goal (time
   left; in a sudden death with no maximum, time played), and the time of day. A goal scored during a
-  break is recorded against that break and its clock. Score Edit records no goal and removes none:
-  lowering a score there leaves the goals already recorded as they are, so the list of goals can
-  disagree with the final score. Sending the result is under PORTAL · 6v6 / 3v3 / Rugby · — ·
-  `refbox/src/tournament_manager/game_stats.rs:44`, `refbox/src/tournament_manager/mod.rs:343`,
-  edits `refbox/src/tournament_manager/mod.rs:465`
+  break is recorded against that break and its clock. A goal added from Score Confirmation is recorded
+  with its scorer against the period that just ended, with 0:01 left; in sudden death it takes the time
+  the clock stopped at, or 0:01 when a maximum had run out. Score Edit, and "-" and "+" on Score
+  Confirmation, record no goal and remove none: lowering a score there leaves the goals already recorded
+  as they are, so the list of goals can disagree with the final score. Sending the result is under
+  PORTAL · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-07, SCR-SCORECONFIRM-08 ·
+  `refbox/src/tournament_manager/game_stats.rs:44`, `refbox/src/tournament_manager/mod.rs:353`, from
+  Score Confirmation `refbox/src/tournament_manager/mod.rs:440`, edits
+  `refbox/src/tournament_manager/mod.rs:527`, `refbox/src/tournament_manager/mod.rs:461`
 
 - **BEH-SCORE-03** · The latest goal is marked as the recent goal, with its team and scorer, until the
   game clock has run 15 seconds past it or the period changes; while the clock is stopped it stays
   marked, and in a sudden death with no maximum (a clock counting up) only a period change unmarks
-  it. A disallowed sudden-death goal is unmarked at once (BEH-OVERTIME-08). What the displays do
-  with it is under PANEL · 6v6 / 3v3 / Rugby · — · `refbox/src/tournament_manager/mod.rs:47`,
+  it. A disallowed sudden-death goal is unmarked when the level score is confirmed (BEH-OVERTIME-08).
+  What the displays do with it is under PANEL · 6v6 / 3v3 / Rugby · — ·
+  `refbox/src/tournament_manager/mod.rs:47`,
   `refbox/src/tournament_manager/mod.rs:53`, `refbox/src/tournament_manager/mod.rs:356`
 
 - **BEH-SCORE-04** · Score Edit. Tapping a team's score opens it in every period except between games;
@@ -3058,63 +3112,70 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   SCR-SCOREEDIT-04, SCR-SCOREEDIT-05 · `refbox/src/app/mod.rs:5330`, `refbox/src/app/mod.rs:5381`,
   `refbox/src/app/mod.rs:5394`
 
-- **BEH-SCORE-05** · The score-confirmation window opens at the end of the second half and the overtime
-  second half whatever the score, when a sudden death with a maximum runs out, on a sudden-death goal
-  or score edit, and when ending a timeout ends the game (BEH-GAME-FLOW-09, BEH-OVERTIME-03, -06, -07,
-  -09, BEH-TIMEOUT-17). It does not open when the one period of a one-period game ends
-  (BEH-GAME-FLOW-10). Its length is set out in SCR-SCORECONFIRM-05; with the default settings it is
-  1:30 (90 s) after the second half (half of the 3:00 pre-overtime break), 0:30 (30 s) after the
-  overtime second half (half of the 1:00 pre-sudden-death break) and 2:00 (120 s) in sudden death (half
-  of the 4:00 minimum break) · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-05 ·
-  `refbox/src/tournament_manager/mod.rs:3360`, defaults `uwh-common/src/config.rs:63`,
-  `uwh-common/src/config.rs:64`, `uwh-common/src/config.rs:67`
+- **BEH-SCORE-05** · The score-confirmation window opens at the end of the last scheduled period (the
+  second half, the overtime second half, or the one period of a one-period game) whatever the score,
+  when a sudden death with a maximum runs out, on a sudden-death goal or score edit, and when ending a
+  Rugby penalty shot that held one of these at 0:00 (BEH-GAME-FLOW-09, -10, BEH-OVERTIME-03, -06, -07,
+  -09, BEH-TIMEOUT-17). Its length is set out in SCR-SCORECONFIRM-05; with the default settings it is,
+  after the second half or the one period, 2:25 (145 s) on a tie (all but 35 seconds of the 3:00
+  pre-overtime break) and 1:30 (90 s) otherwise; after the overtime second half, 0:25 (25 s) either way
+  (all but 35 seconds of the 1:00 pre-sudden-death break); and in sudden death 2:00 (120 s, half of the
+  4:00 minimum break). The 35 seconds let the 30-second whistle (BEH-SOUND-06) sound before extra time ·
+  6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-05 · periods
+  `refbox/src/tournament_manager/mod.rs:3519`, length `refbox/src/tournament_manager/mod.rs:3577`,
+  defaults `uwh-common/src/config.rs:63`, `uwh-common/src/config.rs:64`, `uwh-common/src/config.rs:67`
 
-- **BEH-SCORE-06** · YES closes the window with the score as shown. NO opens the final-score page,
-  where the score can be corrected; its CANCEL is greyed, so it is left by DONE or by the countdown,
-  which keeps running. DONE closes the window with the score as corrected. Either way the outcome
-  follows from the score at that moment: unequal, the game ends; level after the second half or
-  overtime second half, the game goes on to overtime or sudden death when allowed, or ends as a draw;
-  level in sudden death, sudden death carries on, unless its maximum had run out, when it ends as a
-  draw (BEH-GAME-FLOW-09, BEH-OVERTIME-03, -08, -09). So a correction can turn a finished game into one
-  that goes to overtime, and the reverse · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-03,
-  SCR-SCORECONFIRM-04, SCR-SCOREEDIT-02, SCR-SCOREEDIT-03, SCR-SCOREEDIT-06 ·
-  `refbox/src/app/mod.rs:7862`, `refbox/src/app/mod.rs:5394`, outcome
-  `refbox/src/tournament_manager/mod.rs:3485`
+- **BEH-SCORE-06** · Correcting and confirming on Score Confirmation. "-", "+" and ADD NEW GOAL change
+  the game's score at once, so the screen, the displays and the live updates always agree; the countdown
+  keeps running. CONFIRM or CONFIRM TIE closes the window with the score as shown, and the outcome
+  follows from that score: unequal, the game ends; level after the last scheduled period, the game goes
+  on to overtime or sudden death when allowed, or ends as a draw; level in sudden death, sudden death
+  carries on, unless its maximum had run out, when it ends as a draw (BEH-GAME-FLOW-09, -10,
+  BEH-OVERTIME-03, -08, -09). So a correction can turn a finished game into one that goes to overtime,
+  and the reverse; the button and its note change with the score to say which. Until the score is
+  confirmed no timeout can be started, the time cannot be edited and, in Rugby, play cannot be started,
+  on any screen · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-03, SCR-SCORECONFIRM-07, SCR-SCORECONFIRM-08,
+  SCR-SCORECONFIRM-09 · change `refbox/src/app/mod.rs:6008`, add `refbox/src/app/mod.rs:6584`, confirm
+  `refbox/src/app/mod.rs:8724`, outcome `refbox/src/tournament_manager/mod.rs:3551`,
+  `refbox/src/tournament_manager/mod.rs:3705`, controls locked
+  `refbox/src/app/view_builders/shared_elements.rs:229`
 
-- **BEH-SCORE-07** · When the countdown runs out, the window closes with the score the game holds, as
-  if YES had been pressed: a score typed on the final-score page but not saved with DONE is dropped.
-  The outcome is the same as in BEH-SCORE-06, so a level score still goes on to overtime or sudden
-  death when allowed. With CONFIRM SCORE AT GAME END `confirm-score-at-game-end` off, the window at
-  the end of a second half, overtime second half or timed sudden death closes at once with no screen;
-  a sudden-death goal or score edit, and a timeout that ends the game, still show the Score
-  Confirmation screen (BEH-OVERTIME-06, BEH-TIMEOUT-17) · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-05,
-  SCR-APPOPTS-02 · expiry `refbox/src/tournament_manager/mod.rs:2706`, app
-  `refbox/src/app/mod.rs:7893`, setting off `refbox/src/app/mod.rs:7836`
+- **BEH-SCORE-07** · When the countdown runs out, the window closes with the score on the screen, as if
+  the green button had been pressed: changes already made with "-", "+" or ADD NEW GOAL count, and a
+  goal still being entered on the Add Score page is not added. A tap that arrives after that changes
+  nothing. The outcome is the same as in BEH-SCORE-06, so a level score still goes on to overtime or
+  sudden death when allowed. With CONFIRM SCORE AT GAME END `confirm-score-at-game-end` off, the window
+  at the end of the last scheduled period or of a timed sudden death closes at once with no screen; a
+  sudden-death goal or score edit, and ending a Rugby penalty shot that ends the game, still show the
+  Score Confirmation screen (BEH-OVERTIME-06, BEH-TIMEOUT-17) · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-05,
+  SCR-APPOPTS-02 · expiry `refbox/src/tournament_manager/mod.rs:2897`, app `refbox/src/app/mod.rs:8761`,
+  late change `refbox/src/tournament_manager/mod.rs:461`, `refbox/src/tournament_manager/mod.rs:440`,
+  setting off `refbox/src/app/mod.rs:8708`
 
 - **BEH-SCORE-08** · Whatever page is open when the window opens at the end of a period is closed
   without saving: the app goes to Score Confirmation (or, with CONFIRM SCORE AT GAME END off, to the
   Main screen). A score being edited, a goal being entered on the scorer page, and unsaved penalty,
-  warning or foul changes are lost. Note: a one-period game ends with no window (BEH-GAME-FLOW-10), so
-  its end leaves whatever page is open. A goal, score edit, penalty, warning or foul saved from that
-  page afterwards is applied between games: the score shown for the finished game changes, but not the
-  result already recorded when it ended (BEH-GAME-FLOW-11); penalties, warnings and fouls are stamped
-  "between games" and cleared with the finished game. Saved after the finished game has cleared
-  (BEH-GAME-FLOW-13), it lands on the next game instead · 6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02,
-  SCR-SCOREEDIT-05, SCR-ADDSCORE-04 · `refbox/src/app/mod.rs:7826`, `refbox/src/app/mod.rs:7857`,
-  ordinary tick leaves the page `refbox/src/app/mod.rs:1931`, game end with no window
-  `refbox/src/tournament_manager/mod.rs:2742`, saves `refbox/src/app/mod.rs:5978`,
-  `refbox/src/app/mod.rs:5430`, result kept `refbox/src/tournament_manager/mod.rs:2268`
+  warning or foul changes are lost. Note: with CONFIRM SCORE AT GAME END off, the end of a one-period
+  game's only period leaves whatever page is open. When that period ended the game, a goal, score edit,
+  penalty, warning or foul saved from that page afterwards is applied between games: the score shown for
+  the finished game changes, but not the result already recorded when it ended (BEH-GAME-FLOW-11);
+  penalties, warnings and fouls are stamped "between games" and cleared with the finished game. Saved
+  after the finished game has cleared (BEH-GAME-FLOW-13), it lands on the next game instead · 6v6 / 3v3
+  / Rugby · SCR-SCORECONFIRM-02, SCR-SCOREEDIT-05, SCR-ADDSCORE-04, SCR-APPOPTS-02 ·
+  `refbox/src/app/mod.rs:8692`, setting off `refbox/src/app/mod.rs:8717`, page left open
+  `refbox/src/app/mod.rs:1909`, saves `refbox/src/app/mod.rs:6584`, `refbox/src/app/mod.rs:6027`, result
+  kept `refbox/src/tournament_manager/mod.rs:2459`
 
 - **BEH-SCORE-09** · A score change during the pre-overtime break, overtime half time or the
   pre-sudden-death break. Whether overtime or sudden death is played was decided when the
-  score-confirmation window closed (in a one-period game, when its period ended), and a goal or Score
-  Edit in one of these breaks does not undo it: the next period still starts by the clock or START NOW.
+  score-confirmation window closed, and a goal or Score Edit in one of these breaks does not undo it:
+  the next period still starts by the clock or START NOW.
   With the scores now unequal, overtime is still played in full, and the game ends when the window at
   the end of the overtime second half closes (BEH-OVERTIME-03); a sudden death with no maximum opens
   the window as soon as it starts, so the game ends when it closes; a sudden death with a maximum is
   played until a goal, a score edit or its maximum opens the window (BEH-OVERTIME-06, -07, -09) · 6v6 /
-  3v3 / Rugby · SCR-MAIN-10, SCR-MAIN-11 · decided `refbox/src/tournament_manager/mod.rs:3493`,
-  `refbox/src/tournament_manager/mod.rs:2742`, breaks end by the clock
+  3v3 / Rugby · SCR-MAIN-10, SCR-MAIN-11 · decided `refbox/src/tournament_manager/mod.rs:3705`,
+  breaks end by the clock
   `refbox/src/tournament_manager/mod.rs:2561`, `refbox/src/tournament_manager/mod.rs:2576`,
   `refbox/src/tournament_manager/mod.rs:2591`, START NOW `refbox/src/tournament_manager/mod.rs:3248`,
   no maximum `refbox/src/tournament_manager/mod.rs:2404`, with a maximum
@@ -3185,7 +3246,8 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
 - **BEH-WARN-FOUL-08** · An entry left open. When the score-confirmation window opens while a warning
   or foul is being typed, or while the Warnings or Fouls screen holds unsaved changes, the app leaves
   the screen and nothing is saved, and a DONE or other tap still on its way from that screen is ignored
-  (BEH-GAME-FLOW-26; a one-period game that ends with no window leaves it open: BEH-SCORE-08); the
+  (BEH-GAME-FLOW-26; with CONFIRM SCORE AT GAME END off, the end of a one-period game leaves it open:
+  BEH-SCORE-08); the
   next EDIT WARNINGS or EDIT FOULS starts afresh and discards the changes left open (Part 1, group
   (c), and BEH-SCORE-08). Note: as with penalties (BEH-PENALTY-08), changes on those
   screens are matched by place in the list when the screen opened. If the finished game's warnings and
@@ -3334,8 +3396,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
 - **BEH-PORTAL-08** · What is sent when a game ends. When a game passes to between games by one of the
   normal endings (BEH-GAME-FLOW-09, -10 and OVERTIME) with a remote source and a linked event, one
   result is queued and its first try is at the background sender's next wake, within 2 seconds
-  (BEH-PORTAL-11). Before that, while the Score Confirmation screen is up for such a game, a red tile
-  adds a warning that the score will still be queued (SCR-SCORECONFIRM-01). The result holds the
+  (BEH-PORTAL-11). The result holds the
   event, the game number, both scores and the game's stats (each goal with team, cap number, period
   and clock reading; each penalty; each foul naming a team and a player, BEH-WARN-FOUL-05). Nothing
   is queued, with only a log line: with MANUAL as the source at that moment (including a game kept
@@ -3344,7 +3405,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
   schedule is fetched again at the same moment (BEH-PORTAL-06). A game played again (the same event
   and game number) queues its result again; once the site accepts it, it leaves the waiting list like
   any other (SCR-PORTALDETAIL-08) · 6v6 / 3v3 / Rugby · SCR-BANNER-08, SCR-PORTALDETAIL-06,
-  SCR-PORTALDETAIL-08, SCR-SCORECONFIRM-01 · `refbox/src/app/mod.rs:1953`, first try
+  SCR-PORTALDETAIL-08 · `refbox/src/app/mod.rs:2304`, first try
   `refbox/src/portal_manager/health.rs:234`, `refbox/src/app/mod.rs:3355`, queued
   `refbox/src/app/mod.rs:3391`, not queued `refbox/src/app/mod.rs:3389`, `refbox/src/app/mod.rs:3401`,
   `refbox/src/app/mod.rs:3404`, stats `refbox/src/tournament_manager/game_stats.rs:105`,
@@ -3563,8 +3624,9 @@ heard on a running app.
   time, the pre-sudden-death break) only with AUTO SOUND START PLAY on; at the end of a half (first,
   second, overtime first, overtime second, or the one period) and of a sudden death that has a maximum
   time, only with AUTO SOUND STOP PLAY on. A sudden death with no maximum counts up and never buzzes;
-  nor does a sudden death ended by a goal (BEH-OVERTIME-06). The end of the second half buzzes when its
-  clock reaches 0:00, before the score-confirmation window (BEH-GAME-FLOW-09), and nothing sounds when
+  nor does a sudden death ended by a goal (BEH-OVERTIME-06). The last scheduled period (second half,
+  overtime second half or the one period) buzzes once, when its clock reaches 0:00, before the
+  score-confirmation window (BEH-GAME-FLOW-09, -10), and nothing sounds when
   the window closes. The trigger is the shown value changing, so it is not repeated while a clock stays
   at 0:00, and it also fires when TIME EDIT APPLY sets a clock to 0:00 (the lowest TIME EDIT allows is
   shown as 0:00): a stopped half set there buzzes before the half has ended (code reading only, not

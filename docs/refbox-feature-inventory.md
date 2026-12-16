@@ -856,7 +856,8 @@ differs and "CANCEL" `cancel` once something does
 After APPLY or CANCEL on a page, the app moves to that page's parent (Game Options, App Options, User
 Options and Language go to the Settings main page; Display Options and Sound Options go to User
 Options; Buzzer Sound and Remotes go to Sound Options; Site URL goes to Game Options) and takes a new
-snapshot there (`refbox/src/app/mod.rs:4566`). Every APPLY also saves the settings file
+snapshot there from the settings in use, so a change still held on that parent page keeps counting as
+a change (`navigate_to_parent` in `refbox/src/app/mod.rs`). Every APPLY also saves the settings file
 (`refbox/src/app/mod.rs:6504`).
 
 ### Settings main page
@@ -1114,11 +1115,10 @@ How you reach it: "SITE:" on the Game Options remote layout when a custom site i
 (SCR-GAMEOPTS-15). Built by `refbox/src/app/view_builders/configuration.rs:2550`; opened at
 `refbox/src/app/mod.rs:6300`.
 
-Note: changes held on Game Options and not yet applied stay on screen after a visit to this page,
-but Game Options then counts them as unchanged: its left button reads BACK and its APPLY is greyed,
-so they are not saved unless something else there is changed before APPLY. Cause: opening this page
-replaces the Game Options snapshot, and returning takes a new one that includes the held changes
-(`refbox/src/app/mod.rs:6313`, `refbox/src/app/mod.rs:4566`).
+Note: changes held on Game Options and not yet applied stay on screen after a visit to this page and
+still count as changes: the left button there reads CANCEL, which puts back the settings in use, and
+APPLY saves them under its usual conditions. Returning compares the page with the settings in use
+(`snapshot_in_use` in `refbox/src/app/mod.rs`).
 
 - **SCR-SITEURL-01** · "SITE URL" `custom-site-url-title` · Page title · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2573`
@@ -1359,12 +1359,9 @@ and Remotes. Built by `refbox/src/app/view_builders/configuration.rs:1616`. "Sou
 SOUND ENABLED is YES on the page.
 
 Note: changes made on this page and not yet applied stay on screen after a visit to BUZZER SOUND or
-MANAGE REMOTES, but the page then counts them as unchanged: the left button reads BACK and APPLY is
-greyed, so they are not saved unless something else on the page is changed before APPLY. They also
-stay on screen if the page is left and reopened, looking saved when they are not, until settings are
-left from the Settings main page. Cause: going to those pages replaces this page's snapshot, and
-returning takes a new one that includes the held changes (`refbox/src/app/mod.rs:6313`,
-`refbox/src/app/mod.rs:4566`).
+MANAGE REMOTES and still count as changes: the left button reads CANCEL, which puts back the settings
+in use, and APPLY saves them. Returning compares the page with the settings in use
+(`snapshot_in_use` in `refbox/src/app/mod.rs`).
 
 - **SCR-SOUNDOPTS-01** · "SOUND ENABLED:" `sound-enabled` with YES / NO · Turns all refbox sounds on or
   off · Always · — · `refbox/src/app/view_builders/configuration.rs:1640`

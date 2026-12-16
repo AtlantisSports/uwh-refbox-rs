@@ -1,7 +1,7 @@
 //! Decides how the fouls on the FOULS AND WARNINGS summary page are arranged.
 //! They read across, oldest first: one column while they fit in one, then two.
-//! The up and down arrows are always there, and work once two columns are full
-//! and the box shows only part of the list.
+//! The up and down arrows stay beside the list, grey until there are more fouls
+//! than two columns hold. Only a box too short for them goes without.
 //!
 //! How many lines fit depends on the height of the box on screen, which only
 //! iced's `Widget::layout` knows, and the arrows and the fouls must agree on it.
@@ -328,7 +328,7 @@ mod tests {
     }
 
     #[test]
-    fn tiny_box_still_pages() {
+    fn no_room_counts_as_one_line() {
         assert_eq!(foul_page(4, 0, 0), foul_page(4, 1, 0));
         let page = foul_page(4, 0, 0);
         assert_eq!(page.scroll.down_to, Some(1));

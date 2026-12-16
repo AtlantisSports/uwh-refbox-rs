@@ -1,12 +1,13 @@
-//! Decides how the fouls on the FOULS AND WARNINGS summary page are arranged.
-//! They read across, oldest first: one column while they fit in one, then two.
-//! The up and down arrows stay beside the list, grey until there are more fouls
-//! than two columns hold. Only a box too short for them goes without.
+//! Decides how the entries in each box of the FOULS AND WARNINGS summary page are
+//! arranged: fouls in one box, warnings in the other. They read across, oldest
+//! first: one column while they fit in one, then two. The up and down arrows stay
+//! beside the list, grey until there are more entries than two columns hold. Only
+//! a box too short for them goes without.
 //!
 //! How many lines fit depends on the height of the box on screen, which only
-//! iced's `Widget::layout` knows, and the arrows and the fouls must agree on it.
+//! iced's `Widget::layout` knows, and the arrows and the entries must agree on it.
 //! That is why `measured` builds the box during layout, from its real size. The
-//! *decisions* are split out into `rows_that_fit`, `foul_page` and `cell_width`,
+//! *decisions* are split out into `rows_that_fit`, `summary_page` and `cell_width`,
 //! which are pure and tested without a window or renderer.
 
 use super::{Message, SPACING};
@@ -17,12 +18,12 @@ use iced_core::{
 };
 use std::{cell::RefCell, ops::Range, slice};
 
-/// Height of one foul cell.
+/// Height of one cell, a foul or a warning.
 pub(super) const CELL_HEIGHT: f32 = 23.0;
 
 /// How many cells fit, one above the other, in a box `height` tall. Always at
-/// least one, so a page is never empty while there are fouls. A box too short
-/// for the arrows shows only the first fouls.
+/// least one, so a page is never empty while there are entries. A box too short
+/// for the arrows shows only the first entries.
 pub(super) fn rows_that_fit(height: f32) -> usize {
     if !height.is_finite() {
         return 1;
@@ -31,22 +32,22 @@ pub(super) fn rows_that_fit(height: f32) -> usize {
     if rows < 1.0 { 1 } else { rows as usize }
 }
 
-/// What the fouls box shows.
+/// What one summary box shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct FoulPage {
-    /// Fouls side by side on each line; at least one.
+pub(super) struct SummaryPage {
+    /// Entries side by side on each line; at least one.
     pub(super) columns: usize,
-    /// Which fouls are on screen, counting from the oldest. Always lies within
+    /// Which entries are on screen, counting from the oldest. Always lies within
     /// `0..count`.
     pub(super) shown: Range<usize>,
     /// For the arrows and the bar between them. Both presses are `None` when
-    /// every foul is on screen, which draws the arrows grey.
-    pub(super) scroll: FoulScroll,
+    /// every entry is on screen, which draws the arrows grey.
+    pub(super) scroll: SummaryScroll,
 }
 
 /// Where the list stands in the box, in lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct FoulScroll {
+pub(super) struct SummaryScroll {
     pub(super) above: usize,
     /// How many lines the box holds, filled or not.
     pub(super) visible: usize,
@@ -57,25 +58,25 @@ pub(super) struct FoulScroll {
     pub(super) down_to: Option<usize>,
 }
 
-/// Arranges `count` fouls in a box `lines_fit` lines tall, with `top_line` at the
+/// Arranges `count` entries in a box `lines_fit` lines tall, with `top_line` at the
 /// top if the list has to scroll.
 ///
 /// `top_line` may be out of date (a new game empties the list while the page is
 /// open), so it is pulled back to the last position that still fills the box.
-pub(super) fn foul_page(count: usize, lines_fit: usize, top_line: usize) -> FoulPage {
+pub(super) fn summary_page(count: usize, lines_fit: usize, top_line: usize) -> SummaryPage {
     let lines_fit = lines_fit.max(1);
     let columns = if count <= lines_fit { 1 } else { 2 };
 
     let lines = count.div_ceil(columns);
-    // Zero when every foul fits, which leaves both arrows with nowhere to go.
+    // Zero when every entry fits, which leaves both arrows with nowhere to go.
     let last = lines.saturating_sub(lines_fit);
     let top = top_line.min(last);
     let step = (lines_fit / 2).max(1);
 
-    FoulPage {
+    SummaryPage {
         columns,
         shown: columns * top..(columns * (top + lines_fit)).min(count),
-        scroll: FoulScroll {
+        scroll: SummaryScroll {
             above: top,
             visible: lines_fit,
             below: last - top,
@@ -246,11 +247,11 @@ mod tests {
     fn columns_follow_the_count() {
         for (count, columns) in [(0, 1), (1, 1), (10, 1), (11, 2), (20, 2)] {
             assert_eq!(
-                foul_page(count, 10, 0),
-                FoulPage {
+                summary_page(count, 10, 0),
+                SummaryPage {
                     columns,
                     shown: 0..count,
-                    scroll: FoulScroll {
+                    scroll: SummaryScroll {
                         above: 0,
                         visible: 10,
                         below: 0,
@@ -263,11 +264,11 @@ mod tests {
         }
         for (count, below, down_to) in [(21, 1, 1), (31, 6, 5)] {
             assert_eq!(
-                foul_page(count, 10, 0),
-                FoulPage {
+                summary_page(count, 10, 0),
+                SummaryPage {
                     columns: 2,
                     shown: 0..20,
-                    scroll: FoulScroll {
+                    scroll: SummaryScroll {
                         above: 0,
                         visible: 10,
                         below,
@@ -282,12 +283,12 @@ mod tests {
 
     #[test]
     fn a_press_moves_ten_fouls_and_stops_at_the_end() {
-        let page = foul_page(31, 10, 5);
+        let page = summary_page(31, 10, 5);
         assert_eq!(page.shown, 10..30);
         assert_eq!(page.scroll.up_to, Some(0));
         assert_eq!(page.scroll.down_to, Some(6));
 
-        let page = foul_page(31, 10, 6);
+        let page = summary_page(31, 10, 6);
         assert_eq!(page.shown, 12..31);
         assert_eq!(page.scroll.up_to, Some(1));
         assert_eq!(page.scroll.down_to, None);
@@ -295,9 +296,9 @@ mod tests {
 
     #[test]
     fn a_stale_position_is_pulled_back() {
-        assert_eq!(foul_page(31, 10, 99), foul_page(31, 10, 6));
-        let empty = foul_page(0, 10, 6);
-        assert_eq!(empty, foul_page(0, 10, 0));
+        assert_eq!(summary_page(31, 10, 99), summary_page(31, 10, 6));
+        let empty = summary_page(0, 10, 6);
+        assert_eq!(empty, summary_page(0, 10, 0));
         assert_eq!(empty.shown, 0..0);
         assert_eq!(empty.scroll.up_to, None);
         assert_eq!(empty.scroll.down_to, None);
@@ -311,7 +312,7 @@ mod tests {
                 let mut line = Some(0);
                 let mut steps = 0;
                 while let Some(top) = line {
-                    let page = foul_page(count, lines_fit, top);
+                    let page = summary_page(count, lines_fit, top);
                     for i in page.shown {
                         seen[i] = true;
                     }
@@ -329,8 +330,8 @@ mod tests {
 
     #[test]
     fn no_room_counts_as_one_line() {
-        assert_eq!(foul_page(4, 0, 0), foul_page(4, 1, 0));
-        let page = foul_page(4, 0, 0);
+        assert_eq!(summary_page(4, 0, 0), summary_page(4, 1, 0));
+        let page = summary_page(4, 0, 0);
         assert_eq!(page.scroll.down_to, Some(1));
         assert_eq!(page.shown, 0..2);
     }

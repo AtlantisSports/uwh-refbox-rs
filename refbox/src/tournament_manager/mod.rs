@@ -1707,16 +1707,22 @@ impl TournamentManager {
     /// added together in one EDIT FOULS session share one instant, so that group shows Black's,
     /// then Equal, then White's (PO 2026-12-15: kept as is; the Portal gets one time for them too).
     pub fn fouls_in_entry_order(&self) -> Vec<(Option<Color>, InfractionSnapshot)> {
-        let mut fouls: Vec<(Option<Color>, &InfractionDetails)> = self
-            .fouls
-            .iter()
-            .flat_map(|(color, list)| list.iter().map(move |foul| (color, foul)))
-            .collect();
-        fouls.sort_by_key(|(_, foul)| foul.start_instant);
-        fouls
-            .into_iter()
-            .map(|(color, foul)| (color, foul.as_snapshot()))
-            .collect()
+        in_entry_order(
+            self.fouls
+                .iter()
+                .flat_map(|(color, list)| list.iter().map(move |foul| (color, foul))),
+        )
+    }
+
+    /// Every warning of both teams in the order it was entered, oldest first, by the same rules
+    /// as `fouls_in_entry_order`. The colour is always `Some`; it is optional only so that both
+    /// lists have one type.
+    pub fn warnings_in_entry_order(&self) -> Vec<(Option<Color>, InfractionSnapshot)> {
+        in_entry_order(
+            self.warnings
+                .iter()
+                .flat_map(|(color, list)| list.iter().map(move |warning| (Some(color), warning))),
+        )
     }
 
     pub fn edit_warning(
@@ -4287,6 +4293,19 @@ pub enum TournamentManagerError {
 
 pub type Result<T> = std::result::Result<T, TournamentManagerError>;
 
+/// Sorts fouls or warnings by when they were entered, oldest first. The sort is stable, so
+/// entries with equal instants keep the order `infractions` gives them in.
+fn in_entry_order<'a>(
+    infractions: impl Iterator<Item = (Option<Color>, &'a InfractionDetails)>,
+) -> Vec<(Option<Color>, InfractionSnapshot)> {
+    let mut infractions: Vec<_> = infractions.collect();
+    infractions.sort_by_key(|(_, infraction)| infraction.start_instant);
+    infractions
+        .into_iter()
+        .map(|(color, infraction)| (color, infraction.as_snapshot()))
+        .collect()
+}
+
 fn print_color(color: Option<Color>) -> &'static str {
     match color {
         Some(Color::Black) => "Black",
@@ -5174,6 +5193,91 @@ mod test {
                 (None, None),
                 (Some(Color::Black), Some(2)),
             ]
+        );
+    }
+
+    fn four_warnings_in_entry_order() -> TournamentManager {
+        initialize();
+        let config = GameConfig {
+            half_play_duration: Duration::from_secs(900),
+            ..Default::default()
+        };
+        let mut tm = TournamentManager::new(config);
+        let g = Instant::now();
+        tm.start_play_now(g).unwrap();
+        for (secs, color, player_number) in [
+            (0, Color::White, Some(7)),
+            (1, Color::Black, Some(4)),
+            (2, Color::White, None),
+            (3, Color::Black, Some(2)),
+        ] {
+            tm.add_warning(
+                color,
+                player_number,
+                Infraction::Obstruction,
+                g + Duration::from_secs(secs),
+            )
+            .unwrap();
+        }
+        tm
+    }
+
+    fn warning_order_of(tm: &TournamentManager) -> Vec<(Option<Color>, Option<u8>)> {
+        tm.warnings_in_entry_order()
+            .into_iter()
+            .map(|(color, warning)| (color, warning.player_number))
+            .collect()
+    }
+
+    #[test]
+    fn warnings_in_entry_order_merges_teams() {
+        let tm = four_warnings_in_entry_order();
+        assert_eq!(
+            warning_order_of(&tm),
+            vec![
+                (Some(Color::White), Some(7)),
+                (Some(Color::Black), Some(4)),
+                (Some(Color::White), None),
+                (Some(Color::Black), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_edited_warning_keeps_its_place() {
+        let mut tm = four_warnings_in_entry_order();
+        tm.edit_warning(
+            Color::White,
+            0,
+            Color::Black,
+            Some(7),
+            Infraction::Obstruction,
+        )
+        .unwrap();
+        assert_eq!(
+            warning_order_of(&tm),
+            vec![
+                (Some(Color::Black), Some(7)),
+                (Some(Color::Black), Some(4)),
+                (Some(Color::White), None),
+                (Some(Color::Black), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn warnings_added_at_one_instant_go_black_then_white() {
+        initialize();
+        let mut tm = TournamentManager::new(GameConfig::default());
+        let g = Instant::now();
+        tm.start_play_now(g).unwrap();
+        tm.add_warning(Color::White, Some(7), Infraction::Obstruction, g)
+            .unwrap();
+        tm.add_warning(Color::Black, Some(4), Infraction::DelayOfGame, g)
+            .unwrap();
+        assert_eq!(
+            warning_order_of(&tm),
+            vec![(Some(Color::Black), Some(4)), (Some(Color::White), Some(7)),]
         );
     }
 

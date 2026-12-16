@@ -366,10 +366,12 @@ enum AppState {
     FoulOverview(OptColorBundle<usize>),
     KeypadPage(KeypadPage, u32),
     GameDetailsPage(bool),
-    /// `foul_line` is the line at the top of the FOULS box. It can be past the
-    /// last page (a new game empties the list under it); `foul_page` clamps it.
+    /// `foul_line` and `warning_line` are the lines at the top of the FOULS and
+    /// WARNINGS boxes. Either can be past the last page (a new game empties the
+    /// lists under them); `summary_page` clamps them.
     WarningsSummaryPage {
         foul_line: usize,
+        warning_line: usize,
     },
     /// The Raspberry-Pi power page (Shut Down / Restart Pi / Restart Refbox).
     PowerPage,
@@ -5728,7 +5730,10 @@ impl RefBoxApp {
             Message::WarningOverviewComplete { canceled } => {
                 if canceled {
                     self.warn_edit.abort_session();
-                    self.app_state = AppState::WarningsSummaryPage { foul_line: 0 };
+                    self.app_state = AppState::WarningsSummaryPage {
+                        foul_line: 0,
+                        warning_line: 0,
+                    };
                 } else if let Err(e) = self.warn_edit.apply_changes(Instant::now()) {
                     let err_string = format!(
                         "An error occurred while applying the changes to the warnings. \
@@ -5740,7 +5745,10 @@ impl RefBoxApp {
                     self.app_state =
                         AppState::ConfirmationPage(ConfirmationKind::Error(err_string));
                 } else {
-                    self.app_state = AppState::WarningsSummaryPage { foul_line: 0 };
+                    self.app_state = AppState::WarningsSummaryPage {
+                        foul_line: 0,
+                        warning_line: 0,
+                    };
                 }
                 let snapshot = self.tm.lock().generate_snapshot(Instant::now()).unwrap();
                 let task = self.apply_snapshot(snapshot);
@@ -5750,7 +5758,10 @@ impl RefBoxApp {
             Message::FoulOverviewComplete { canceled } => {
                 if canceled {
                     self.foul_edit.abort_session();
-                    self.app_state = AppState::WarningsSummaryPage { foul_line: 0 };
+                    self.app_state = AppState::WarningsSummaryPage {
+                        foul_line: 0,
+                        warning_line: 0,
+                    };
                 } else if let Err(e) = self.foul_edit.apply_changes(Instant::now()) {
                     let err_string = format!(
                         "An error occurred while applying the changes to the fouls. \
@@ -5762,7 +5773,10 @@ impl RefBoxApp {
                     self.app_state =
                         AppState::ConfirmationPage(ConfirmationKind::Error(err_string));
                 } else {
-                    self.app_state = AppState::WarningsSummaryPage { foul_line: 0 };
+                    self.app_state = AppState::WarningsSummaryPage {
+                        foul_line: 0,
+                        warning_line: 0,
+                    };
                 }
                 let snapshot = self.tm.lock().generate_snapshot(Instant::now()).unwrap();
                 let task = self.apply_snapshot(snapshot);
@@ -6489,12 +6503,15 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::ShowWarnings => {
-                self.app_state = AppState::WarningsSummaryPage { foul_line: 0 };
+                self.app_state = AppState::WarningsSummaryPage {
+                    foul_line: 0,
+                    warning_line: 0,
+                };
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
-            Message::ShowFoulsFrom { line } => {
-                show_fouls_from(&mut self.app_state, line);
+            Message::ShowSummaryFrom { list, line } => {
+                show_summary_from(&mut self.app_state, list, line);
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
             }
@@ -9684,16 +9701,17 @@ impl RefBoxApp {
             .as_ref()
             .and_then(|edits| edits.current_event_id.as_ref())
             .or(self.current_event_id.as_ref());
-        let (clock_running, sd_counts_down, fouls_in_order) = {
+        let (clock_running, sd_counts_down, (fouls_in_order, warnings_in_order)) = {
             let tm = self.tm.lock();
             (
                 tm.clock_is_running(),
                 tm.sd_counts_down(),
-                // Sorting and copying every foul is only worth it on the one page that shows them.
+                // Sorting and copying every foul and warning is only worth it on the one
+                // page that lists them this way.
                 if matches!(self.app_state, AppState::WarningsSummaryPage { .. }) {
-                    tm.fouls_in_entry_order()
+                    (tm.fouls_in_entry_order(), tm.warnings_in_entry_order())
                 } else {
-                    Vec::new()
+                    (Vec::new(), Vec::new())
                 },
             )
         };
@@ -9747,6 +9765,7 @@ impl RefBoxApp {
             has_led_panel: self.has_led_panel,
             committed_site_url: &self.config.custom_site.url,
             fouls_in_order,
+            warnings_in_order,
         };
 
         let mut main_view = column![match self.app_state {
@@ -9837,9 +9856,10 @@ impl RefBoxApp {
                         .map(|i| (i.game_number.clone(), i.scores)),
                 )
             }
-            AppState::WarningsSummaryPage { foul_line } => {
-                build_warnings_summary_page(data, foul_line)
-            }
+            AppState::WarningsSummaryPage {
+                foul_line,
+                warning_line,
+            } => build_warnings_summary_page(data, foul_line, warning_line),
             AppState::PowerPage => build_power_page(data),
             AppState::EditGameConfig(page) => {
                 let edited = self.edited_settings.as_ref().unwrap();
@@ -12864,11 +12884,19 @@ fn apply_scroll(state: &mut AppState, which: ScrollOption, up: bool) {
     };
 }
 
-/// Moves the FOULS box of the fouls and warnings summary to `line`, if that page
-/// is still the one showing. A pure function for the same reason as `apply_scroll`.
-fn show_fouls_from(state: &mut AppState, line: usize) {
-    if let AppState::WarningsSummaryPage { foul_line } = state {
-        *foul_line = line;
+/// Moves `list`'s box on the fouls and warnings summary to `line` and leaves the
+/// other box where it is. Does nothing if that page is no longer the one showing.
+/// A pure function for the same reason as `apply_scroll`.
+fn show_summary_from(state: &mut AppState, list: SummaryList, line: usize) {
+    if let AppState::WarningsSummaryPage {
+        foul_line,
+        warning_line,
+    } = state
+    {
+        match list {
+            SummaryList::Fouls => *foul_line = line,
+            SummaryList::Warnings => *warning_line = line,
+        }
     }
 }
 
@@ -12877,20 +12905,42 @@ mod scroll_tests {
     use super::*;
 
     #[test]
-    fn fouls_move_to_the_named_line() {
-        let mut state = AppState::WarningsSummaryPage { foul_line: 0 };
-        show_fouls_from(&mut state, 5);
+    fn each_summary_list_moves_alone() {
+        let mut state = AppState::WarningsSummaryPage {
+            foul_line: 3,
+            warning_line: 4,
+        };
+        show_summary_from(&mut state, SummaryList::Warnings, 5);
         assert!(
-            matches!(state, AppState::WarningsSummaryPage { foul_line: 5 }),
+            matches!(
+                state,
+                AppState::WarningsSummaryPage {
+                    foul_line: 3,
+                    warning_line: 5
+                }
+            ),
+            "{state:?}"
+        );
+        show_summary_from(&mut state, SummaryList::Fouls, 6);
+        assert!(
+            matches!(
+                state,
+                AppState::WarningsSummaryPage {
+                    foul_line: 6,
+                    warning_line: 5
+                }
+            ),
             "{state:?}"
         );
     }
 
     #[test]
-    fn a_fouls_press_on_another_page_does_nothing() {
-        let mut state = AppState::MainPage;
-        show_fouls_from(&mut state, 5);
-        assert!(matches!(state, AppState::MainPage), "{state:?}");
+    fn a_summary_press_on_another_page_does_nothing() {
+        for list in [SummaryList::Fouls, SummaryList::Warnings] {
+            let mut state = AppState::MainPage;
+            show_summary_from(&mut state, list, 5);
+            assert!(matches!(state, AppState::MainPage), "{list:?}: {state:?}");
+        }
     }
 
     fn remotes_page(index: usize, listening: bool) -> AppState {

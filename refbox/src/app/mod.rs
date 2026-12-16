@@ -3146,9 +3146,11 @@ impl RefBoxApp {
         self.site_generation = self.site_generation.wrapping_add(1);
         self.token_check = self.token_check.wrapping_add(1);
         self.event_fetch_retries.clear();
-        // The remembered game belonged to the site being left. Two custom sites can use
-        // the same event id, so the event alone does not show that the site changed.
+        // The remembered game, and a schedule that arrived with Settings open, belonged to the
+        // site being left. Two custom sites can use the same event id, so the event alone does
+        // not show that the site changed.
         self.pending_restore_game = None;
+        self.schedule_arrived_in_settings = false;
     }
 
     /// Publish the site and the key store to the background uploader.

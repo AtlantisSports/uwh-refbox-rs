@@ -373,10 +373,11 @@ mod test {
     }
 
     /// The error from asking for `url`. The timeout is for hosts that drop a connection to
-    /// a closed port instead of refusing it.
+    /// a closed port instead of refusing it. It is long so that a slow machine cannot run
+    /// out of time on a site that does answer.
     async fn asking_fails(url: &str) -> Box<dyn std::error::Error> {
         let client = reqwest::Client::builder()
-            .timeout(Duration::from_millis(500))
+            .timeout(Duration::from_secs(5))
             .build()
             .unwrap();
         Box::new(client.get(url).send().await.unwrap_err())

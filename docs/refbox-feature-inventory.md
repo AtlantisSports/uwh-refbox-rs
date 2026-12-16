@@ -1550,19 +1550,21 @@ Layout: the time banner at the top, then two grey panels side by side (FOULS on 
 the right), then a row of three buttons.
 
 - **SCR-WFSUMMARY-01** · "FOULS" `fouls` panel · Lists every foul of the current game, Black's,
-  White's and equal fouls together, as one list in the order they were given, oldest at the top. The
-  list fills the first column top to bottom, then the second; when that is full a third column appears
-  and every row narrows so all three fit. Past three full columns a new band of columns starts below
-  the first and the panel scrolls. A team foul row shows the infraction's short name and the player
-  ("#7") in the team's colour; an equal foul row shows only the infraction's name, centred, on blue.
-  Every foul name in the panel is drawn at one size, set by the longest name shown: when one name is
-  too long for its row, all the names shrink together, even in a one- or two-column game. A name still
-  too long at the smallest size is cut off at its end, never drawn under the player number or past
-  its row. Fouls added together in one EDIT FOULS visit share one time, so that group shows Black's,
-  then equal fouls, then White's. The names are those listed under SCR-MAIN-09 · Always
-  · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:65`, layout
-  `refbox/src/app/view_builders/foul_columns.rs:105`, rows
-  `refbox/src/app/view_builders/shared_elements.rs:2149`
+  White's and equal fouls together, as one list in the order they were given, oldest at the top. It
+  reads across, left to right and then down: one column while the fouls fit in one, then two columns,
+  then three narrower ones. When three columns are full it goes back to two columns and scrolls with
+  the arrows (SCR-WFSUMMARY-06). In the standard window 10 lines fit, so that is one column up to 10
+  fouls, two up to 20, three up to 30, and arrows from 31. A team foul row shows the infraction's
+  short name and the player ("#7") in the team's colour; an equal foul row shows only the infraction's
+  name, centred, on blue. Every foul name in the panel is drawn at one size, set by the longest name in
+  the whole list, so the size does not change while scrolling: when one name is too long for its row,
+  all the names shrink together. A name still too long at the smallest size is cut off at its end,
+  never drawn under the player number or past its row. Fouls added together in one EDIT FOULS visit
+  share one time, so that group shows Black's, then equal fouls, then White's. The names are those
+  listed under SCR-MAIN-09 · Always · — ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:27`, layout
+  `refbox/src/app/view_builders/foul_columns.rs:64`, rows
+  `refbox/src/app/view_builders/shared_elements.rs:2179`
 - **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, newest
   first, one list per team side by side, in the team's colour. Each row shows the infraction's short
   name and the player ("#7") or "T" `team-warning-abreviation` for a team warning. Unlike the Main
@@ -1577,6 +1579,13 @@ the right), then a row of three buttons.
 - **SCR-WFSUMMARY-05** · "EDIT WARNINGS" `edit-warnings` (blue) · Opens the warning list for editing,
   with both lists scrolled to the top · Always · Warnings screen (SCR-WARNINGS) ·
   `refbox/src/app/view_builders/warnings_fouls_summary.rs:102`, handler `refbox/src/app/mod.rs:5457`
+- **SCR-WFSUMMARY-06** · Up and down arrows with a scroll bar (as SCR-FOULS-03) · Scroll the FOULS
+  panel. One press moves half the lines that fit (5 lines, 10 fouls, in the standard window) and stops
+  at the end of the list, so the last page stays full. An arrow that cannot move is greyed out. The
+  page opens at the oldest foul, also after EDIT FOULS or EDIT WARNINGS; coming back from TIME EDIT
+  keeps the place · Only when the fouls do not fit in three columns (from foul 31
+  in the standard window) · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:92`,
+  handler `refbox/src/app/mod.rs:6429`
 
 ### Warnings screen (warning list for both teams)
 

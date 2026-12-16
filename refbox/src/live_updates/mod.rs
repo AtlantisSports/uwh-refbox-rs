@@ -1330,7 +1330,8 @@ mod tests {
                 seconds_left: 0,
             }),
         };
-        // The snapshot's past-zero stand-in must not reach the wire.
+        // The clock comes from the details: a snapshot's `u16::MAX` stand-in for a clock with no
+        // reading must not reach the wire.
         let snap = GameSnapshot {
             timeout: Some(TimeoutSnapshot::Black(u16::MAX)),
             ..snapshot(GamePeriod::SecondHalf, "5", "6", 462)
@@ -1378,7 +1379,7 @@ mod tests {
                     seconds_left: 0,
                 }),
             ),
-            // Past zero: the snapshot holds `u16::MAX`, the engine read says 0.
+            // The snapshot holds the `u16::MAX` stand-in, the engine read says 0.
             (
                 Some(TimeoutSnapshot::White(u16::MAX)),
                 Some(TeamTimeout {

@@ -8843,7 +8843,12 @@ impl RefBoxApp {
                     // panicking on confirm (R6).
                     tm.end_game_ending_timeout(now).unwrap();
                 } else {
-                    tm.end_timeout(now).unwrap();
+                    // The timeout can run out between the screen being drawn and the tap
+                    // landing. There is nothing left to end then.
+                    if let Err(e) = tm.end_timeout(now) {
+                        warn!("Ignoring END TIMEOUT: {e}");
+                        return Task::none();
+                    }
                     tm.update(now).unwrap();
                     // Ending a timeout can start the game clock: any game applied under
                     // the timeout (a REFRESH revive, a Settings pick, or the restore after

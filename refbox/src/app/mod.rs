@@ -1695,7 +1695,7 @@ fn page_snapshot(page: ConfigPage, edited: &EditableSettings) -> Option<PageEntr
 /// - The game number. The live one comes from the last tick's game snapshot, so with
 ///   no schedule or no court it can still name the previous site's game. No game is
 ///   in use then, so it is blanked: CANCEL must not put the old site's game back. It
-///   is kept when the editor opened on that same number, which is not an edit.
+///   is kept when the editor holds that same number, which is not an edit.
 fn snapshot_in_use(
     page: ConfigPage,
     mut live: EditableSettings,

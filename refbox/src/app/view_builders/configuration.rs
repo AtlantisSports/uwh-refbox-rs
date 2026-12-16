@@ -624,8 +624,9 @@ fn make_cancel_apply_footer<'a>(
 
     // With nothing pending, App, Display and Sound show DONE, which leaves
     // Settings -- but only while their edits equal the live settings
-    // (`done_allowed`): returning from a sub-page re-takes the entry snapshot,
-    // so "nothing pending" alone can hide unapplied edits that DONE would drop.
+    // (`done_allowed`): the first entry to a page snapshots the edits, so
+    // "nothing pending" alone can hide an edit left unapplied earlier, which
+    // DONE would drop.
     // Remotes sits under Sound: leaving Settings from it would drop Sound-page
     // edits not yet applied, so it always keeps a grey APPLY.
     let done = match page {
@@ -1269,10 +1270,10 @@ fn make_event_config_page<'a>(
     );
 
     // With nothing pending, DONE leaves Settings -- but only while the page's
-    // edits equal the live settings (`done_allowed`): returning from the custom
-    // site page or a source switch re-takes the entry snapshot from unapplied
-    // edits, which DONE would drop. A change Apply refuses keeps a grey APPLY
-    // (the rule follows `has_changes`, not `apply_enabled`).
+    // edits equal the live settings (`done_allowed`): the first entry to the
+    // page snapshots the edits, so an edit left unapplied earlier can read as
+    // nothing pending, and DONE would drop it. A change Apply refuses keeps a
+    // grey APPLY (the rule follows `has_changes`, not `apply_enabled`).
     let confirm = confirm_button(
         has_changes,
         apply_enabled.then_some(Message::ApplyConfigPage(ConfigPage::Game)),

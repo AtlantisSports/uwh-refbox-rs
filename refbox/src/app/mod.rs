@@ -181,6 +181,9 @@ pub struct RefBoxApp {
     /// `finish_time_edit_with_held_schedule`, and the catch-all in `update` for any
     /// other way off the page). A second reply during one TIME EDIT replaces the first.
     held_schedule: Option<(EventId, Schedule, u64)>,
+    /// A schedule for the linked event arrived while Settings was open. It is stored,
+    /// but the next game is left alone until Settings closes (see `close_settings`).
+    schedule_arrived_in_settings: bool,
     last_message: Message,
     /// When each colour's GOAL button was last tapped with scorer cap numbers off,
     /// counted or not. Kept by [`goal_tap_is_a_repeat`] to drop a double tap.
@@ -225,6 +228,9 @@ pub struct RefBoxApp {
     event_fetch_retries: EventFetchRetries,
     /// When to check the access token again after the site could not be reached.
     token_recheck: RetryClock,
+    /// The number of the newest access token check. A reply to an older one is dropped,
+    /// so a slow check cannot undo a login made since.
+    token_check: u64,
     schedule: Option<Schedule>,
     /// The running game's copy of both teams' cap numbers, taken at kickoff so
     /// a mid-game REFRESH cannot move the grid under the operator's hand. Empty
@@ -1305,14 +1311,14 @@ fn schedule_reply_action(
 }
 
 /// Whether closing Settings must act on the schedule already loaded. One that arrives
-/// while Settings is open is stored but leaves the next game alone, so the game
-/// remembered from the last session is still waiting for its start time and timing.
-fn restore_waits_on_settings(
-    restore_pending: bool,
+/// while Settings is open is stored but leaves the next game alone, so that game is
+/// still waiting for its start time and timing.
+fn schedule_waits_on_settings(
+    arrived_in_settings: bool,
     schedule_loaded: bool,
     period: GamePeriod,
 ) -> bool {
-    restore_pending && schedule_loaded && period == GamePeriod::BetweenGames
+    arrived_in_settings && schedule_loaded && period == GamePeriod::BetweenGames
 }
 
 /// Which clock values a TIME EDIT that closes after a held schedule reply must still
@@ -1611,6 +1617,26 @@ pub(crate) enum PageEntrySnapshot {
 }
 
 impl PageEntrySnapshot {
+    /// A schedule that arrives while the page is open is not an edit, so CANCEL must
+    /// not take it away again.
+    fn schedule_arrived(&mut self, event_id: &EventId, arrived: &Schedule) {
+        if let PageEntrySnapshot::Game {
+            current_event_id,
+            schedule,
+            ..
+        }
+        | PageEntrySnapshot::App {
+            current_event_id,
+            schedule,
+            ..
+        } = self
+        {
+            if current_event_id.as_ref() == Some(event_id) {
+                *schedule = Some(arrived.clone());
+            }
+        }
+    }
+
     /// Restore the snapshotted fields back onto `edited`. Touches only the
     /// fields owned by this snapshot's page; other slices are left as the user
     /// last edited them.
@@ -3118,6 +3144,7 @@ impl RefBoxApp {
         // and must NOT be invalidated. (Same asymmetry `1f4bdc62` fixed for the
         // portal fetch; keep the two consistent.)
         self.site_generation = self.site_generation.wrapping_add(1);
+        self.token_check = self.token_check.wrapping_add(1);
         self.event_fetch_retries.clear();
         // The remembered game belonged to the site being left. Two custom sites can use
         // the same event id, so the event alone does not show that the site changed.
@@ -3460,11 +3487,10 @@ impl RefBoxApp {
 
     fn check_uwhportal_auth(&mut self, event_id: &EventId) -> Task<Message> {
         self.token_recheck.issued();
+        self.token_check = self.token_check.wrapping_add(1);
         if self.uwhportal_client.is_some() {
-            // The site this check goes out against, carried on the reply. Read
-            // here, at the moment of issue, because that is the only point at
-            // which the answer is known.
-            let issued_at = self.site_generation;
+            // Carried on the reply, so only the newest check is believed.
+            let check = self.token_check;
             // Asked of the store, about *this* event. The shared client's key belongs to the
             // linked event and answers a different question.
             let has_token =
@@ -3479,14 +3505,14 @@ impl RefBoxApp {
                 return Task::done(Message::RecvTokenStatus(
                     event_id.clone(),
                     TokenStatus::Rejected,
-                    issued_at,
+                    check,
                 ));
             }
             let Some(client) = client_for_event(&self.current_site, &self.config, event_id) else {
                 return Task::done(Message::RecvTokenStatus(
                     event_id.clone(),
                     TokenStatus::Rejected,
-                    issued_at,
+                    check,
                 ));
             };
             let request = client.verify_token(event_id);
@@ -3497,11 +3523,11 @@ impl RefBoxApp {
                 match request.await {
                     Ok(()) => {
                         info!("Portal token validated");
-                        Message::RecvTokenStatus(event_id, TokenStatus::Connected, issued_at)
+                        Message::RecvTokenStatus(event_id, TokenStatus::Connected, check)
                     }
                     Err(e) => {
                         error!("Portal token validity check failed: {e}");
-                        Message::RecvTokenStatus(event_id, token_status_after_error(e), issued_at)
+                        Message::RecvTokenStatus(event_id, token_status_after_error(e), check)
                     }
                 }
             })
@@ -4895,17 +4921,17 @@ impl RefBoxApp {
         task
     }
 
-    /// Leave Settings for the main page, dropping the edits not applied. Then give the
-    /// game remembered from the last session its start time and timing, if the schedule
-    /// for it arrived while Settings was open.
+    /// Leave Settings for the main page, dropping the edits not applied. Then act on a
+    /// schedule that arrived while Settings was open, which gives the next game its
+    /// start time and timing.
     fn close_settings(&mut self) -> Task<Message> {
         self.edited_settings = None;
         self.app_state = AppState::MainPage;
         trace!("AppState changed to {:?}", self.app_state);
 
         let period = self.tm.lock().current_period();
-        if !restore_waits_on_settings(
-            self.pending_restore_game.is_some(),
+        if !schedule_waits_on_settings(
+            std::mem::take(&mut self.schedule_arrived_in_settings),
             self.schedule.is_some(),
             period,
         ) {
@@ -5218,6 +5244,7 @@ impl RefBoxApp {
             event_list_retry: RetryClock::default(),
             event_fetch_retries: EventFetchRetries::default(),
             token_recheck: RetryClock::default(),
+            token_check: 0,
             schedule: None,
             game_rosters: BlackWhiteBundle {
                 black: Vec::new(),
@@ -5226,6 +5253,7 @@ impl RefBoxApp {
             team_rosters: BTreeMap::new(),
             current_event_id: None,
             current_court: None,
+            schedule_arrived_in_settings: false,
             pending_restore_game: None,
             next_game_picked_by_hand: None,
             pending_restore_schedule: None,
@@ -8801,11 +8829,15 @@ impl RefBoxApp {
                                 edits.schedule = Some(schedule.clone());
                             }
                         }
+                        if let Some(ref mut entry) = self.page_entry_snapshot {
+                            entry.schedule_arrived(&event_id, &schedule);
+                        }
                     }
                     if let Some(ref id) = self.current_event_id {
                         if *id == event_id {
                             self.schedule = Some(schedule);
                             self.refresh_court_schedule();
+                            self.schedule_arrived_in_settings = self.edited_settings.is_some();
                             if self.edited_settings.is_none() {
                                 let mut tm = self.tm.lock();
                                 if tm.current_period() == GamePeriod::BetweenGames {
@@ -9093,6 +9125,8 @@ impl RefBoxApp {
                                 // own verdict, set when it was staged, is left standing.
                                 if settings.current_event_id.as_ref() == Some(&issued_for_event) {
                                     settings.token_status = TokenStatus::Connected;
+                                    // A check still out used the key this one replaces.
+                                    self.token_check = self.token_check.wrapping_add(1);
                                 }
                             }
 
@@ -9153,14 +9187,12 @@ impl RefBoxApp {
                     Task::none()
                 }
             }
-            Message::RecvTokenStatus(event_id, status, issued_at) => {
-                if !reply_is_current(issued_at, self.site_generation) {
-                    warn!(
-                        "Discarding the token verdict for event {}: it was checked \
-                         against site generation {}, and the refbox is now on {}",
-                        event_id.full(),
-                        issued_at,
-                        self.site_generation
+            Message::RecvTokenStatus(event_id, status, check) => {
+                if !reply_is_current(check, self.token_check) {
+                    info!(
+                        "Discarding the token verdict for event {}: a newer check, a login or \
+                         a change of site has replaced it",
+                        event_id.full()
                     );
                     return Task::none();
                 }
@@ -14434,29 +14466,18 @@ mod schedule_reply_action_tests {
 }
 
 #[cfg(test)]
-mod restore_waits_on_settings_tests {
-    use super::{GamePeriod, restore_waits_on_settings};
+mod schedule_waits_on_settings_tests {
+    use super::{GamePeriod, schedule_waits_on_settings};
 
     #[test]
-    fn a_restore_held_by_settings_runs_only_between_games() {
-        assert!(restore_waits_on_settings(
-            true,
-            true,
-            GamePeriod::BetweenGames
-        ));
-        // Already used, or APPLY chose another game.
-        assert!(!restore_waits_on_settings(
-            false,
-            true,
-            GamePeriod::BetweenGames
-        ));
-        // Nothing to act on yet.
-        assert!(!restore_waits_on_settings(
-            true,
-            false,
-            GamePeriod::BetweenGames
-        ));
-        assert!(!restore_waits_on_settings(
+    fn a_schedule_that_arrived_in_settings_runs_only_between_games() {
+        let between = GamePeriod::BetweenGames;
+        assert!(schedule_waits_on_settings(true, true, between));
+        // Nothing arrived while Settings was open.
+        assert!(!schedule_waits_on_settings(false, true, between));
+        // Dropped since, by going to MANUAL GAMES.
+        assert!(!schedule_waits_on_settings(true, false, between));
+        assert!(!schedule_waits_on_settings(
             true,
             true,
             GamePeriod::FirstHalf
@@ -16646,6 +16667,52 @@ mod done_gate_tests {
         assert!(page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
         entry.unwrap().revert_into(&mut edited);
         assert_eq!(edited.current_court, live.current_court);
+    }
+
+    fn schedule_for(event: &EventId) -> Schedule {
+        Schedule {
+            event_id: event.clone(),
+            games: Default::default(),
+            non_game_entries: vec![],
+            groups: vec![],
+            timing_rules: vec![],
+            standings_order: None,
+            final_results_order: None,
+            referees_by_game_number: None,
+        }
+    }
+
+    #[test]
+    fn cancel_keeps_a_schedule_that_arrived_with_the_page_open() {
+        let event = EventId::from_partial("evt-A");
+        let schedule = schedule_for(&event);
+        for page in [ConfigPage::Game, ConfigPage::App] {
+            let mut edited = live();
+            edited.current_event_id = Some(event.clone());
+            edited.schedule = None;
+            let mut entry = page_snapshot(page, &edited).unwrap();
+
+            edited.schedule = Some(schedule.clone());
+            entry.schedule_arrived(&event, &schedule);
+            assert!(
+                !page_has_changes(page, &edited, Some(&entry)),
+                "the operator changed nothing on {page:?}"
+            );
+            entry.revert_into(&mut edited);
+            assert_eq!(edited.schedule, Some(schedule.clone()), "{page:?}");
+        }
+    }
+
+    #[test]
+    fn a_schedule_for_another_event_is_not_what_cancel_goes_back_to() {
+        let mut edited = live();
+        edited.current_event_id = Some(EventId::from_partial("evt-A"));
+        edited.schedule = None;
+        let mut entry = page_snapshot(ConfigPage::Game, &edited).unwrap();
+        let other = EventId::from_partial("evt-B");
+        entry.schedule_arrived(&other, &schedule_for(&other));
+        entry.revert_into(&mut edited);
+        assert_eq!(edited.schedule, None);
     }
 
     #[test]

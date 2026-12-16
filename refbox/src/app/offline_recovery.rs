@@ -138,6 +138,12 @@ impl TokenStatus {
 
 /// What a failed check of a held key says about that key.
 pub(crate) fn token_status_after_error(e: Box<dyn std::error::Error>) -> TokenStatus {
+    // A site that only redirects has answered, and not with a yes.
+    if e.downcast_ref::<reqwest::Error>()
+        .is_some_and(reqwest::Error::is_redirect)
+    {
+        return TokenStatus::Rejected;
+    }
     match classify_error(e) {
         PortalCallError::Unreachable(_) | PortalCallError::NotSent(_) => TokenStatus::NoConnection,
         PortalCallError::Failed(_) => TokenStatus::Rejected,
@@ -402,6 +408,26 @@ mod test {
     #[test]
     fn an_error_answer_is_a_rejection() {
         assert_eq!(token_status_after_error("401".into()), Rejected);
+    }
+
+    #[tokio::test]
+    async fn a_site_that_only_redirects_is_a_rejection() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let site = tokio::spawn(async move {
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = [0; 1024];
+                let _ = socket.read(&mut request).await.unwrap();
+                let reply = "HTTP/1.1 302 Found\r\nLocation: /\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                socket.write_all(reply.as_bytes()).await.unwrap();
+            }
+        });
+        let e = asking_fails(&url).await;
+        site.abort();
+        assert_eq!(token_status_after_error(e), Rejected);
     }
 
     #[test]

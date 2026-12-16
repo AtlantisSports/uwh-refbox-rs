@@ -219,12 +219,12 @@ end-current-game-and-apply-change = TAMATKAN PERLAWANAN SEMASA DAN GUNA PERUBAHA
 keep-current-game-and-apply-change = KEKALKAN PERLAWANAN SEMASA DAN GUNA PERUBAHAN
 ok = OK
 switch-and-clear-selection = TUKAR DAN PADAM PILIHAN
-confirm-score = Adakah markah ini betul?
-    Sahkan dengan ketua pengadil.
-
-    Hitam: { $score_black }        Putih: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Sahkan markah akhir dengan ketua pengadil
+confirm-final-score-countdown = Markah yang ditunjukkan akan disahkan secara automatik dalam { $countdown }
+add-new-goal = TAMBAH GOL BARU
+confirm = SAHKAN
+confirm-tie = SAHKAN SERI
+confirm-tie-extra-time = Mengesahkan seri akan diteruskan ke masa tambahan
 yes = YA
 no = TIDAK
 
@@ -260,10 +260,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalti
 black-penalties = PENALTI HITAM
 white-penalties = PENALTI PUTIH
-
-# Edit Markah
-final-score = Sila masukkan markah akhir
-confirmation-count-down = Nota: Markah yang tidak diubah akan disahkan secara automatik dalam { $countdown }
 
 # Elemen Dikongsi
 ## Reben masa rehat
@@ -435,7 +431,6 @@ portal-page-attention-info = Keputusan perlawanan tidak diterima
 portal-page-attention-stats-info = Markah telah diterima. Hanya statistik perlawanan (gol, penalti) belum dihantar.
 portal-page-attention-score = Keputusan perlawanan disimpan: Putih { $white } - Hitam { $black }
 portal-page-attention-remediation = Anda boleh Cuba Semula jika sambungan disahkan, atau buang untuk membersihkan ralat
-portal-advisory-at-game-end = Masalah sambungan dikesan. Markah masih akan dibariskan — cari admin untuk selesaikan.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 SEPARUH

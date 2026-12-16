@@ -453,6 +453,25 @@ impl TournamentManager {
         true
     }
 
+    /// Change one team's total by one while the score-confirmation window is open. Returns
+    /// `false`, changing nothing, when no window is open: it can close on its own just before
+    /// the operator's tap arrives, and the change would then land on a finished game.
+    ///
+    /// Only the total changes, as for any score edit: the goal list keeps every goal.
+    pub fn change_score_in_confirm(&mut self, color: Color, increase: bool, now: Instant) -> bool {
+        if !self.in_score_confirm_pause() {
+            return false;
+        }
+        let mut scores = self.scores;
+        scores[color] = if increase {
+            scores[color].saturating_add(1)
+        } else {
+            scores[color].saturating_sub(1)
+        };
+        self.set_scores(scores, now);
+        true
+    }
+
     /// Apply an edited score that ends sudden death, behind the score-confirmation window.
     ///
     /// Same load-bearing order as [`Self::add_deciding_goal`], for the same reason. No goal is
@@ -3117,7 +3136,7 @@ impl TournamentManager {
         if self.current_period == GamePeriod::BetweenGames && self.no_startable_next_game() {
             // No next game this engine can identify, so the clock is parked dead at
             // 0:00 and there is nothing to count down to. Refuse here rather than at each
-            // caller: both score-confirmation handlers call `start_clock` immediately
+            // caller: with CONFIRM SCORE off the app calls `start_clock` immediately
             // after `end_confirm_pause`, and restarting a zero-length countdown makes it
             // expire at once, which fires the mid-break reset and wipes the finished
             // game's score off the screen.
@@ -3971,6 +3990,13 @@ impl TournamentManager {
 
     pub fn in_score_confirm_pause(&self) -> bool {
         self.time_pause_confirmation.is_some()
+    }
+
+    /// Whether the open score-confirmation window will close on its own. Not when the operator
+    /// had stopped the clock before the goal that opened it: the clock updater is then asleep,
+    /// so the window waits for the operator and the app has no countdown to show.
+    pub fn confirm_countdown_running(&self) -> bool {
+        self.in_score_confirm_pause() && *self.start_stop_rx.borrow()
     }
 
     pub fn generate_snapshot(&mut self, now: Instant) -> Option<GameSnapshot> {
@@ -17342,6 +17368,161 @@ mod test {
         assert_eq!(tm.get_scores(), LEVEL);
         assert_eq!(tm.current_game_stats.goals(), goals);
         assert_eq!(goals.len(), 1);
+    }
+
+    #[test]
+    fn confirm_score_change_moves_the_total_by_one_and_stops_at_zero() {
+        let (mut tm, opened) = confirm_window_after_second_half(LEVEL);
+        let now = opened + Duration::from_secs(3);
+        check_confirm_goal(&mut tm, now, 1.0);
+        let goals = tm.current_game_stats.goals();
+
+        // (colour, up, black, white)
+        for (color, increase, black, white) in [
+            (Color::Black, true, 1, 1),
+            (Color::Black, true, 2, 1),
+            (Color::White, false, 2, 0),
+            (Color::White, false, 2, 0),
+            (Color::Black, false, 1, 0),
+        ] {
+            assert!(tm.change_score_in_confirm(color, increase, now));
+            assert_eq!(tm.get_scores(), BlackWhiteBundle { black, white });
+        }
+        assert_eq!(tm.current_game_stats.goals(), goals, "the goal list stays");
+        assert!(tm.in_score_confirm_pause());
+        assert_eq!(tm.current_period, GamePeriod::SecondHalf);
+
+        tm.set_scores(
+            BlackWhiteBundle {
+                black: 255,
+                white: 0,
+            },
+            now,
+        );
+        assert!(tm.change_score_in_confirm(Color::Black, true, now));
+        assert_eq!(tm.get_scores().black, 255);
+    }
+
+    #[test]
+    fn confirm_score_change_does_not_end_sudden_death() {
+        initialize();
+        let mut tm = TournamentManager::new(sd_max_config());
+        let start = Instant::now();
+        running_sd_with(&mut tm, start, Duration::from_secs(150));
+        let goal_at = start + Duration::from_secs(20);
+        tm.add_deciding_goal(Color::Black, 4, goal_at).unwrap();
+
+        let now = goal_at + Duration::from_secs(1);
+        assert!(tm.change_score_in_confirm(Color::Black, false, now));
+        assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::ExtraTime));
+        assert!(tm.change_score_in_confirm(Color::White, true, now));
+        assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::GameEnds));
+        assert_eq!(tm.current_period, GamePeriod::SuddenDeath);
+        assert!(tm.in_score_confirm_pause());
+        assert_eq!(tm.current_game_stats.goals().len(), 1);
+    }
+
+    #[test]
+    fn confirm_score_change_after_the_window_closed_is_refused() {
+        let (mut tm, _) = confirm_window_after_second_half(BLACK_AHEAD);
+        let closed = window_closes_at(&tm);
+        tm.updater_tick(closed).unwrap();
+        assert!(!tm.in_score_confirm_pause());
+
+        assert!(!tm.change_score_in_confirm(Color::White, true, closed));
+        assert_eq!(tm.get_scores(), BLACK_AHEAD);
+        assert_eq!(tm.last_game_info().unwrap().scores, BLACK_AHEAD);
+    }
+
+    #[test]
+    fn confirm_countdown_runs_unless_the_clock_was_stopped_by_hand() {
+        initialize();
+        let s = Duration::from_secs;
+        let start = Instant::now();
+        // A game in `period` with `left` on a clock started the way the app starts it, which
+        // also tells the clock updater that it runs.
+        let playing = |config: GameConfig, period, left| {
+            let mut tm = TournamentManager::new(config);
+            tm.set_period_and_game_clock_time(period, left);
+            tm.set_game_start(start);
+            tm.start_clock(start);
+            tm
+        };
+
+        // The last scheduled period runs out.
+        for period in LAST_SCHEDULED_PERIODS {
+            let mut tm = playing(confirm_config(period, s(180), s(600)), period, s(5));
+            assert!(
+                !tm.confirm_countdown_running(),
+                "{period}: no window is open"
+            );
+            assert_eq!(
+                tm.updater_tick(start + s(5)).unwrap().0,
+                TickKind::ConfirmScores
+            );
+            assert!(tm.confirm_countdown_running(), "{period}");
+            tm.updater_tick(window_closes_at(&tm)).unwrap();
+            assert!(
+                !tm.confirm_countdown_running(),
+                "{period}: the window closed"
+            );
+        }
+
+        // A sudden death with a maximum runs out.
+        let mut tm = playing(sd_max_config(), GamePeriod::SuddenDeath, s(5));
+        assert_eq!(
+            tm.updater_tick(start + s(5)).unwrap().0,
+            TickKind::ConfirmScores
+        );
+        assert!(tm.confirm_countdown_running(), "the maximum ran out");
+
+        // A goal, then a score edit, decides sudden death.
+        let mut tm = playing(sd_max_config(), GamePeriod::SuddenDeath, s(150));
+        tm.add_deciding_goal(Color::Black, 4, start + s(5)).unwrap();
+        assert!(tm.confirm_countdown_running(), "deciding goal");
+        let mut tm = playing(sd_max_config(), GamePeriod::SuddenDeath, s(150));
+        tm.set_deciding_scores(BLACK_AHEAD, start + s(5)).unwrap();
+        assert!(tm.confirm_countdown_running(), "deciding edit");
+
+        // A goal in a referee timeout: the timeout's own clock was running.
+        let mut tm = playing(sd_max_config(), GamePeriod::SuddenDeath, s(150));
+        tm.start_ref_timeout(start + s(5)).unwrap();
+        tm.add_deciding_goal(Color::Black, 4, start + s(8)).unwrap();
+        assert!(tm.confirm_countdown_running(), "goal in a referee timeout");
+
+        // END TIMEOUT on a rugby penalty shot that kept the last period open at 0:00.
+        let (mut tm, g) = rugby_shot_outlasts_half(GamePeriod::SecondHalf, true);
+        tm.end_game_ending_timeout(g + s(20)).unwrap();
+        assert!(tm.confirm_countdown_running(), "END TIMEOUT");
+
+        // Stopped by hand, then the deciding goal: nothing counts down until it is confirmed.
+        let mut tm = playing(sd_max_config(), GamePeriod::SuddenDeath, s(150));
+        tm.stop_clock(start + s(5)).unwrap();
+        tm.add_deciding_goal(Color::Black, 4, start + s(8)).unwrap();
+        assert!(tm.in_score_confirm_pause());
+        assert!(!tm.confirm_countdown_running(), "stopped by hand");
+    }
+
+    #[test]
+    fn confirming_the_last_game_on_a_court_leaves_the_clock_stopped() {
+        let (mut tm, opened) = confirm_window_after_second_half(BLACK_AHEAD);
+        // Recorded while the last game on the court is still being played.
+        tm.set_no_next_game();
+
+        let confirmed = opened + Duration::from_secs(3);
+        tm.end_confirm_pause(confirmed).unwrap();
+        for now in [confirmed, confirmed + Duration::from_secs(3600)] {
+            tm.updater_tick(now).unwrap();
+            assert_eq!(tm.current_period, GamePeriod::BetweenGames);
+            assert_eq!(
+                tm.clock_state,
+                ClockState::Stopped {
+                    clock_time: Duration::ZERO
+                }
+            );
+            assert_eq!(tm.get_scores(), BLACK_AHEAD, "the final score stays up");
+        }
+        assert!(!*tm.start_stop_tx.borrow());
     }
 
     /// The operator ends a rugby penalty shot by hand (END TIMEOUT) after a sudden death with

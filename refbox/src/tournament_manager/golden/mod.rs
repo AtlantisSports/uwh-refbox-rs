@@ -75,9 +75,9 @@ pub(super) enum Action {
     ///   decides only whether the game is over, and ends it by either route.
     ScoreSuddenDeath(Color),
     /// Operator confirms the score on the confirmation screen — mirrors
-    /// `Message::ScoreConfirmation { correct: true }` (app/mod.rs): `tm.set_scores` with the
-    /// engine's own current score, a no-op write now that scores are applied when they are
-    /// entered, then `tm.end_confirm_pause(now)`, which finishes the game.
+    /// `Message::ConfirmFinalScore` (app/mod.rs): `tm.end_confirm_pause(now)`, which finishes
+    /// the game. The `tm.set_scores` before it writes the engine's own current score, which
+    /// changes nothing: the app applies every score change when it is made.
     ///
     /// Left alone, the pause ends by itself in the tick loop, after END TIMEOUT too.
     ConfirmGameEnd,
@@ -190,8 +190,8 @@ fn tick(tm: &mut TournamentManager, now: Instant) {
 //   ScoreSuddenDeath     → Message::AddNewScore / AddScoreComplete, SD branch:
 //                          add_deciding_goal(color, 0, now) — record the goal, then open the
 //                          score-confirmation window; the window ends the game, either route.
-//   ConfirmGameEnd       → Message::ScoreConfirmation { correct: true }: set_scores(current)
-//                          (a no-op write) + end_confirm_pause(now). Left alone, the tick loop
+//   ConfirmGameEnd       → Message::ConfirmFinalScore: end_confirm_pause(now), after a
+//                          set_scores(current) that changes nothing. Left alone, the tick loop
 //                          auto-confirms the pause, after END TIMEOUT too.
 //   StartPenalty         → penalty_editor.rs add_to_tm → tm.start_penalty(...)
 //   StartTeamTimeout     → Message::TeamTimeout  (start_team_timeout)
@@ -258,8 +258,8 @@ fn apply_action(tm: &mut TournamentManager, action: Action, now: Instant) {
             tm.add_deciding_goal(color, 0, now).unwrap();
         }
         Action::ConfirmGameEnd => {
-            // Mirrors Message::ScoreConfirmation { correct: true }: the engine already holds the
-            // score, so this re-set is a no-op, and end_confirm_pause finishes the game.
+            // Mirrors Message::ConfirmFinalScore: the engine already holds the score, so this
+            // re-set is a no-op, and end_confirm_pause finishes the game.
             let s = tm.get_scores();
             tm.set_scores(s, now);
             tm.end_confirm_pause(now).unwrap();

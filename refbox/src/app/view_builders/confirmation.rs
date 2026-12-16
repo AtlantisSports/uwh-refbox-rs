@@ -1,13 +1,16 @@
+use super::fit_text::fit_text;
 use super::*;
-use crate::portal_manager::{HealthState, PortalIndicatorState};
+use crate::tournament_manager::ConfirmOutcome;
 use iced::{
     Alignment, Element, Length, Theme,
     alignment::Horizontal,
     widget::{
+        Space,
         button::{Status, Style},
         column, container, horizontal_space, row, text, vertical_space,
     },
 };
+use uwh_common::color::Color as GameColor;
 
 pub(in super::super) fn build_confirmation_page<'a>(
     data: ViewData<'_, '_>,
@@ -247,23 +250,29 @@ pub(in super::super) fn build_confirmation_page<'a>(
     .into()
 }
 
-/// Whether the score-confirmation page shows the connection advisory. Its text
-/// promises the score "will still be queued", so it appears only when this
-/// game's result will actually be queued and the connection is Red. On MANUAL
-/// the tile can be showing (results from earlier games waiting) while this
-/// game's result goes nowhere.
-fn game_end_advisory_shown(
-    indicator: Option<PortalIndicatorState>,
-    result_will_be_queued: bool,
-) -> bool {
-    result_will_be_queued && indicator.is_some_and(|s| s.health == HealthState::Red)
-}
+/// Width of the score on the confirmation page. Fixed, and wide enough for two digits at
+/// `LARGE_TEXT`, so `-` and `+` stay where they are when a score goes from 9 to 10.
+const CONFIRM_SCORE_WIDTH: f32 = 110.0;
 
+/// Height of the countdown line, which is kept when there is no countdown to show.
+const CONFIRM_COUNTDOWN_HEIGHT: f32 = 1.3 * SMALL_TEXT;
+
+/// Space between the headings, ADD NEW GOAL and the two team rows on the confirmation page.
+const CONFIRM_SECTION_SPACING: f32 = 2.5 * SPACING;
+
+/// The page at the end of a game: the score as the engine holds it, changed here by one, by a
+/// new goal, or confirmed. `names` holds `None` for a side with no known team, which shows its
+/// colour instead. `outcome` says what confirming leads to; `show_countdown` is false when the
+/// window will not close on its own.
+///
+/// An edit can make or break a tie at any moment, so nothing may move when the note, the
+/// countdown or the button's label changes: the space of each is always kept.
 pub(in super::super) fn build_score_confirmation_page<'a>(
     data: ViewData<'_, '_>,
     scores: BlackWhiteBundle<u8>,
-    confirmation_time: Option<u32>,
-    result_will_be_queued: bool,
+    names: BlackWhiteBundle<Option<String>>,
+    outcome: Option<ConfirmOutcome>,
+    show_countdown: bool,
 ) -> Element<'a, Message> {
     let ViewData {
         snapshot,
@@ -273,63 +282,111 @@ pub(in super::super) fn build_score_confirmation_page<'a>(
         ..
     } = data;
 
-    let time = time_string(Duration::from_secs(confirmation_time.unwrap_or(0) as u64));
-
-    let header = text(fl!(
-        "confirm-score",
-        score_black = scores.black,
-        score_white = scores.white,
-        countdown = time
-    ))
-    .align_x(Horizontal::Center);
-
-    let options = row![
-        make_chrome_button(fl!("yes"))
-            .style(green_button)
-            .on_press(Message::ScoreConfirmation { correct: true }),
-        make_chrome_button(fl!("no"))
-            .style(red_button)
-            .on_press(Message::ScoreConfirmation { correct: false }),
+    let countdown = match snapshot.conf_pause_time {
+        Some(secs) if show_countdown => fl!(
+            "confirm-final-score-countdown",
+            countdown = time_string(Duration::from_secs(secs.into()))
+        ),
+        _ => String::new(),
+    };
+    let headings = column![
+        fit_text(fl!("confirm-final-score")).height(Length::Shrink),
+        fit_text(countdown)
+            .size(SMALL_TEXT)
+            .height(Length::Fixed(CONFIRM_COUNTDOWN_HEIGHT)),
     ]
-    .spacing(SPACING)
-    .width(Length::Fill);
+    .spacing(SPACING);
 
-    let mut body = column![].spacing(SPACING).width(Length::Fill);
-    // The advisory shows only when this game's result will be queued (a remote
-    // source with a linked event) and the connection is Red. On MANUAL the
-    // tile may be showing for results still waiting from earlier games, but
-    // this game's result is not queued, so the advisory is suppressed.
-    if game_end_advisory_shown(portal_indicator, result_will_be_queued) {
-        body = body.push(
-            container(
-                text(fl!("portal-advisory-at-game-end"))
-                    .style(white_text)
-                    .size(SMALL_TEXT),
-            )
-            .width(Length::Fill)
-            .padding(PADDING)
-            .style(red_container),
-        );
-    }
-    body = body.push(header);
-    body = body.push(options);
+    let add_goal = row![
+        horizontal_space(),
+        make_chrome_button(fl!("add-new-goal"))
+            .style(blue_button)
+            .on_press(Message::AddGoalInConfirm),
+        horizontal_space(),
+    ]
+    .spacing(SPACING);
+
+    let teams = row![
+        horizontal_space(),
+        column![
+            make_confirm_team_row(GameColor::Black, names.black, scores.black),
+            make_confirm_team_row(GameColor::White, names.white, scores.white),
+        ]
+        .spacing(SPACING)
+        .width(Length::FillPortion(8)),
+        horizontal_space(),
+    ];
+
+    let tie = !scores.are_not_equal();
+    let note = if outcome == Some(ConfirmOutcome::ExtraTime) {
+        fl!("confirm-tie-extra-time")
+    } else {
+        String::new()
+    };
+    let footer = row![
+        fit_text(note)
+            .size(SMALL_TEXT)
+            .align_x(Horizontal::Right)
+            .width(Length::FillPortion(2))
+            .height(Length::Fixed(MIN_BUTTON_SIZE)),
+        // Gives the row the two gaps of a three-button footer, so the button is as wide as
+        // the buttons of one.
+        Space::with_width(Length::Shrink),
+        make_chrome_button(if tie {
+            fl!("confirm-tie")
+        } else {
+            fl!("confirm")
+        })
+        .style(green_button)
+        .on_press(Message::ConfirmFinalScore { tie }),
+    ]
+    .spacing(SPACING);
 
     column![
         make_game_time_button(snapshot, false, true, mode, clock, portal_indicator, None),
         vertical_space(),
-        row![
-            horizontal_space(),
-            container(body.align_x(Alignment::Center))
-                .width(Length::FillPortion(3))
-                .style(light_gray_container)
-                .padding(PADDING),
-            horizontal_space()
-        ],
-        vertical_space()
+        column![headings, add_goal, teams].spacing(CONFIRM_SECTION_SPACING),
+        vertical_space(),
+        footer,
     ]
     .width(Length::Fill)
     .height(Length::Fill)
-    .align_x(Alignment::Center)
+    .into()
+}
+
+/// One team on the confirmation page: its name in a box of its colour, then `-`, the score, `+`.
+fn make_confirm_team_row<'a>(
+    color: GameColor,
+    name: Option<String>,
+    score: u8,
+) -> Element<'a, Message> {
+    let (color_word, style): (String, fn(&Theme) -> container::Style) = match color {
+        GameColor::Black => (fl!("dark-team-name-caps"), black_container),
+        GameColor::White => (fl!("light-team-name-caps"), white_container),
+    };
+    let change = |label: &'static str, increase: bool| {
+        make_small_button(label, LARGE_TEXT)
+            .style(blue_button)
+            .on_press(Message::ChangeScore { color, increase })
+    };
+
+    row![
+        // A team name has no length limit, so one too long even at the smallest size is cut
+        // at the box rather than drawn over the buttons.
+        container(fit_text(name.unwrap_or(color_word)).hard_clip())
+            .style(style)
+            .padding(PADDING)
+            .width(Length::Fill)
+            .height(Length::Fixed(MIN_BUTTON_SIZE)),
+        change("-", false),
+        fit_text(score.to_string())
+            .size(LARGE_TEXT)
+            .no_wrap()
+            .width(Length::Fixed(CONFIRM_SCORE_WIDTH))
+            .height(Length::Fixed(MIN_BUTTON_SIZE)),
+        change("+", true),
+    ]
+    .spacing(SPACING)
     .into()
 }
 
@@ -394,25 +451,5 @@ mod tests {
             tenant_switch_text(GameSource::Custom, Mode::Hockey6V6, Mode::BeepTest),
             fl!("mode-switch-custom-site")
         );
-    }
-
-    fn indicator(health: HealthState) -> Option<PortalIndicatorState> {
-        Some(PortalIndicatorState {
-            health,
-            ..Default::default()
-        })
-    }
-
-    /// `(indicator, result_will_be_queued)` → advisory shown.
-    #[test]
-    fn game_end_advisory_table() {
-        assert!(game_end_advisory_shown(indicator(HealthState::Red), true));
-        // MANUAL with earlier results waiting: the tile shows, but this game's
-        // result is not queued, so the advisory's promise would be false.
-        assert!(!game_end_advisory_shown(indicator(HealthState::Red), false));
-        for health in [HealthState::Green, HealthState::Yellow] {
-            assert!(!game_end_advisory_shown(indicator(health), true));
-        }
-        assert!(!game_end_advisory_shown(None, true));
     }
 }

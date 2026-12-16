@@ -221,12 +221,12 @@ end-current-game-and-apply-change = HUIDIGE WEDSTRIJD BEËINDIGEN EN WIJZIGING T
 keep-current-game-and-apply-change = HUIDIGE WEDSTRIJD BEWAREN EN WIJZIGING TOEPASSEN
 ok = OK
 switch-and-clear-selection = OVERSCHAKELEN EN SELECTIE WISSEN
-confirm-score = Is deze score correct?
-    Bevestig met de hoofdscheidsrechter.
-
-    Donker: { $score_black }        Licht: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Bevestig de eindstand met de hoofdscheidsrechter
+confirm-final-score-countdown = De aangegeven score wordt automatisch bevestigd over { $countdown }
+add-new-goal = NIEUW DOELPUNT TOEVOEGEN
+confirm = BEVESTIGEN
+confirm-tie = GELIJKSPEL BEVESTIGEN
+confirm-tie-extra-time = Na een bevestigd gelijkspel volgt de verlenging
 yes = JA
 no = NEE
 
@@ -262,10 +262,6 @@ light-score-line-2 = { light-team-name-caps }
 # Uitsluitingen
 black-penalties = UITSLUITINGEN DONKER
 white-penalties = UITSLUITINGEN LICHT
-
-# Score bewerken
-final-score = Voer de eindstand in
-confirmation-count-down = Opmerking: De ongewijzigde score wordt automatisch bevestigd over { $countdown }
 
 # Gedeelde elementen
 ## Time-out lint
@@ -437,7 +433,6 @@ portal-page-attention-info = De wedstrijduitslag is niet geaccepteerd
 portal-page-attention-stats-info = De score is geaccepteerd. Alleen de wedstrijdstatistieken (doelpunten, straffen) zijn niet verzonden.
 portal-page-attention-score = Opgeslagen wedstrijduitslag: Licht { $white } - Donker { $black }
 portal-page-attention-remediation = U kunt Opnieuw proberen als de verbinding is geverifieerd, of verwerpen om de fout te wissen
-portal-advisory-at-game-end = Verbindingsprobleem gedetecteerd. Score blijft in wachtrij — zoek een beheerder om het op te lossen.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 HELFTEN

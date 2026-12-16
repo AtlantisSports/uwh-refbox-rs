@@ -1284,6 +1284,40 @@ pub(super) fn side_name(
     }
 }
 
+/// As `side_name`, but only when every team on the side is known: assigned to the game and in
+/// the event's team list. `None` for a side still waiting on a result or a seeding, so the
+/// caller can show the colour word instead of a placeholder.
+fn known_side_name(
+    team: &ScheduledTeam,
+    partner: Option<&ScheduledTeam>,
+    teams: Option<&TeamList>,
+) -> Option<String> {
+    // Long enough for any real name. Team names have no limit of their own.
+    const LEN_LIMIT: usize = 80;
+
+    let known = |team: &ScheduledTeam| {
+        team.assigned()
+            .zip(teams)
+            .is_some_and(|(id, teams)| teams.contains_key(id))
+    };
+    (known(team) && partner.is_none_or(known)).then(|| side_name(team, partner, teams, LEN_LIMIT))
+}
+
+/// The known team names of game `game_number`, each side decided on its own.
+pub(in super::super) fn known_game_names(
+    games: Option<&GameList>,
+    teams: Option<&TeamList>,
+    game_number: &str,
+) -> BlackWhiteBundle<Option<String>> {
+    match games.and_then(|games| games.get(game_number)) {
+        Some(game) => BlackWhiteBundle {
+            black: known_side_name(&game.dark, game.dark_partner.as_ref(), teams),
+            white: known_side_name(&game.light, game.light_partner.as_ref(), teams),
+        },
+        None => BlackWhiteBundle::default(),
+    }
+}
+
 pub(super) fn get_team_name(team: &ScheduledTeam, teams: Option<&TeamList>) -> String {
     if let (Some(id), Some(teams)) = (team.assigned(), teams) {
         teams
@@ -2647,6 +2681,73 @@ mod tests {
             side_name(&t("Sydney Sharks"), Some(&t("Brisbane Barras")), None, 15),
             "Sydney... + Brisba..."
         );
+    }
+
+    fn team(id: &str) -> ScheduledTeam {
+        ScheduledTeam::new_team_id(TeamId::from_partial(id))
+    }
+
+    fn team_list() -> TeamList {
+        TeamList::from([
+            (TeamId::from_partial("a"), "Brisbane Barracudas".to_string()),
+            (TeamId::from_partial("b"), "Wellington Whales".to_string()),
+        ])
+    }
+
+    #[test]
+    fn known_side_name_only_when_every_team_is_known() {
+        let teams = team_list();
+        let barracudas = Some("Brisbane Barracudas".to_string());
+        // (team, partner, name)
+        let table = [
+            (team("a"), None, barracudas),
+            (team("unlisted"), None, None),
+            (ScheduledTeam::new_winner_of("7"), None, None),
+            (ScheduledTeam::new_loser_of("7"), None, None),
+            (ScheduledTeam::new_seeded_by(1, "Pod A"), None, None),
+            (t("To be decided"), None, None),
+            (
+                team("a"),
+                Some(team("b")),
+                Some("Brisbane Barracudas + Wellington Whales".to_string()),
+            ),
+            (team("a"), Some(team("unlisted")), None),
+            (ScheduledTeam::new_winner_of("7"), Some(team("b")), None),
+        ];
+        for (side, partner, name) in table {
+            assert_eq!(
+                known_side_name(&side, partner.as_ref(), Some(&teams)),
+                name,
+                "{side:?} + {partner:?}"
+            );
+        }
+        assert_eq!(known_side_name(&team("a"), None, None), None);
+    }
+
+    /// Each side is decided on its own: one name still missing leaves the other in place.
+    #[test]
+    fn known_game_names_puts_dark_in_black() {
+        let mut game = pod_game("Dark", None, "Light", None);
+        game.dark = team("a");
+        game.light = team("b");
+        let mut games = GameList::from([("14".to_string(), game)]);
+        let teams = team_list();
+        let names = known_game_names(Some(&games), Some(&teams), "14");
+        assert_eq!(names.black.as_deref(), Some("Brisbane Barracudas"));
+        assert_eq!(names.white.as_deref(), Some("Wellington Whales"));
+
+        if let Some(game) = games.get_mut("14") {
+            game.light = ScheduledTeam::new_winner_of("3");
+        }
+        let names = known_game_names(Some(&games), Some(&teams), "14");
+        assert_eq!(names.black.as_deref(), Some("Brisbane Barracudas"));
+        assert_eq!(names.white, None);
+
+        // A game that is not in the schedule, and no schedule at all.
+        for (games, number) in [(Some(&games), "15"), (None, "14")] {
+            let names = known_game_names(games, Some(&teams), number);
+            assert_eq!((names.black, names.white), (None, None), "{number}");
+        }
     }
 
     #[test]

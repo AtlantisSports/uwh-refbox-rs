@@ -222,12 +222,12 @@ end-current-game-and-apply-change = AKTUELLES SPIEL BEENDEN UND ÄNDERUNG ÜBERN
 keep-current-game-and-apply-change = AKTUELLES SPIEL BEHALTEN UND ÄNDERUNG ÜBERNEHMEN
 ok = OK
 switch-and-clear-selection = WECHSELN UND AUSWAHL LÖSCHEN
-confirm-score = Ist dieser Spielstand korrekt?
-    Mit dem Hauptschiedsrichter bestätigen.
-
-    Schwarz: { $score_black }        Weiß: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Endstand mit dem Hauptschiedsrichter bestätigen
+confirm-final-score-countdown = Der angezeigte Spielstand wird in { $countdown } automatisch bestätigt
+add-new-goal = NEUES TOR HINZUFÜGEN
+confirm = BESTÄTIGEN
+confirm-tie = UNENTSCHIEDEN BESTÄTIGEN
+confirm-tie-extra-time = Nach bestätigtem Unentschieden folgt die Verlängerung
 yes = JA
 no = NEIN
 
@@ -263,10 +263,6 @@ light-score-line-2 = { light-team-name-caps }
 # Strafzeiten
 black-penalties = STRAFZEITEN SCHWARZ
 white-penalties = STRAFZEITEN WEISS
-
-# Spielstand bearbeiten
-final-score = Bitte Endergebnis eingeben
-confirmation-count-down = Hinweis: Der unveränderte Spielstand wird in { $countdown } automatisch bestätigt
 
 # Gemeinsame Elemente
 ## Auszeit-Leiste
@@ -438,7 +434,6 @@ portal-page-attention-info = Das Spielergebnis wurde nicht angenommen
 portal-page-attention-stats-info = Das Ergebnis wurde angenommen. Nur die Spielstatistik (Tore, Strafen) wurde nicht gesendet.
 portal-page-attention-score = Gespeichertes Spielergebnis: Weiß { $white } - Schwarz { $black }
 portal-page-attention-remediation = Sie können erneut versuchen, wenn die Verbindung bestätigt ist, oder verwerfen, um den Fehler zu löschen
-portal-advisory-at-game-end = Verbindungsproblem erkannt. Spielstand wird trotzdem in die Warteschlange gestellt — bitte einen Administrator zur Lösung kontaktieren.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 HALBZEITEN

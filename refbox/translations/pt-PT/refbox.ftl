@@ -222,12 +222,12 @@ end-current-game-and-apply-change = TERMINAR JOGO ATUAL E APLICAR ALTERAÇÃO
 keep-current-game-and-apply-change = MANTER JOGO ATUAL E APLICAR ALTERAÇÃO
 ok = OK
 switch-and-clear-selection = MUDAR E LIMPAR SELEÇÃO
-confirm-score = Este resultado está correto?
-    Confirme com o árbitro principal.
-
-    Preta: { $score_black }        Branca: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Confirme o resultado final com o árbitro principal
+confirm-final-score-countdown = O resultado indicado será confirmado automaticamente em { $countdown }
+add-new-goal = ADICIONAR NOVO GOLO
+confirm = CONFIRMAR
+confirm-tie = CONFIRMAR EMPATE
+confirm-tie-extra-time = Confirmar um empate avança para a prorrogação
 yes = SIM
 no = NÃO
 
@@ -263,10 +263,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalidades
 black-penalties = PENALIDADES PRETA
 white-penalties = PENALIDADES BRANCA
-
-# Edição de Resultado
-final-score = Introduza o resultado final
-confirmation-count-down = Nota: O resultado inalterado será confirmado automaticamente em { $countdown }
 
 # Elementos Partilhados
 ## Faixa de tempo de equipa
@@ -438,7 +434,6 @@ portal-page-attention-info = O resultado do jogo não foi aceite
 portal-page-attention-stats-info = O resultado foi aceite. Apenas as estatísticas do jogo (golos, penalizações) não foram enviadas.
 portal-page-attention-score = Resultado guardado: Branca { $white } - Preta { $black }
 portal-page-attention-remediation = Pode Tentar Novamente se a ligação estiver verificada, ou descartar para limpar o erro
-portal-advisory-at-game-end = Problema de ligação detetado. O resultado será mantido em fila — contacte um administrador para resolver.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 TEMPOS

@@ -220,12 +220,12 @@ end-current-game-and-apply-change = END CURRENT GAME AND APPLY CHANGE
 keep-current-game-and-apply-change = KEEP CURRENT GAME AND APPLY CHANGE
 ok = OK
 switch-and-clear-selection = SWITCH AND CLEAR SELECTION
-confirm-score = Is this score correct?
-    Confirm with chief referee.
-    
-    Black: { $score_black }        White: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Confirm final score with the Chief Referee
+confirm-final-score-countdown = The indicated score will be automatically confirmed in { $countdown }
+add-new-goal = ADD NEW GOAL
+confirm = CONFIRM
+confirm-tie = CONFIRM TIE
+confirm-tie-extra-time = Confirming a tie proceeds to extra time
 yes = YES
 no = NO
 
@@ -290,10 +290,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalties
 black-penalties = BLACK PENALTIES
 white-penalties = WHITE PENALTIES
-
-# Score edit
-final-score = Please enter the final score
-confirmation-count-down = Note: The unchanged score will be automatically confirmed in { $countdown }
 
 # Shared Elements
 ## Timeout ribbon
@@ -465,7 +461,6 @@ portal-page-attention-info = The game result has not been accepted
 portal-page-attention-stats-info = The score was accepted. Only the game stats (goals, penalties) were not sent.
 portal-page-attention-score = Stored game result: Light { $white } - Dark { $black }
 portal-page-attention-remediation = You can Retry if connection is verified, or discard to clear the error
-portal-advisory-at-game-end = Connection issue detected. Score will still be queued — find an admin to resolve.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 HALVES

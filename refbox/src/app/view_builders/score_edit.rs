@@ -1,7 +1,6 @@
 use super::*;
 use iced::{
     Alignment, Element, Length,
-    alignment::Horizontal,
     widget::{column, container, horizontal_space, row, text, vertical_space},
 };
 use uwh_common::color::Color as GameColor;
@@ -9,8 +8,6 @@ use uwh_common::color::Color as GameColor;
 pub(in super::super) fn build_score_edit_view<'a>(
     data: ViewData<'_, '_>,
     scores: BlackWhiteBundle<u8>,
-    is_confirmation: bool,
-    confirmation_time: Option<u32>,
     old_scores: BlackWhiteBundle<u8>,
 ) -> Element<'a, Message> {
     let ViewData {
@@ -20,12 +17,6 @@ pub(in super::super) fn build_score_edit_view<'a>(
         portal_indicator,
         ..
     } = data;
-
-    let cancel_btn_msg = if is_confirmation {
-        None
-    } else {
-        Some(Message::ScoreEditComplete { canceled: true })
-    };
 
     let black_edit = container(
         row![
@@ -91,94 +82,46 @@ pub(in super::super) fn build_score_edit_view<'a>(
     .width(Length::FillPortion(2))
     .style(white_container);
 
-    let mut main_col = column![
-        make_game_time_button(
-            snapshot,
-            false,
-            is_confirmation,
-            mode,
-            clock,
-            portal_indicator,
-            None
-        ),
-        vertical_space()
+    // The button shows "Apply" once the scores differ from what was shown on open, and until
+    // then a "Done" that only closes the page. "Cancel" reads "Back" in the same way.
+    let has_changes = score_edit_has_changes(scores, old_scores);
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::ScoreEditComplete { canceled: false }),
+        Some(Message::ScoreEditComplete { canceled: true }),
+    );
+
+    column![
+        make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
+        vertical_space(),
+        row![
+            horizontal_space(),
+            black_edit,
+            horizontal_space(),
+            white_edit,
+            horizontal_space()
+        ]
+        .spacing(SPACING),
+        vertical_space(),
+        row![
+            make_chrome_button(cancel_or_back_label(has_changes))
+                .on_press(Message::ScoreEditComplete { canceled: true })
+                .style(red_button),
+            horizontal_space(),
+            make_chrome_button(confirm.label())
+                .style(green_button)
+                .on_press_maybe(confirm.message()),
+        ]
+        .spacing(SPACING),
     ]
     .spacing(SPACING)
-    .height(Length::Fill);
-
-    if is_confirmation {
-        main_col = main_col.push(
-            text(fl!("final-score"))
-                .align_x(Horizontal::Center)
-                .width(Length::Fill),
-        );
-        if let Some(time) = confirmation_time {
-            let time = time_string(Duration::from_secs(time as u64));
-            main_col = main_col.push(
-                container(text(fl!("confirmation-count-down", countdown = time)).size(SMALL_TEXT))
-                    .center_x(Length::Fill),
-            );
-        }
-        main_col = main_col.push(vertical_space());
-    }
-
-    // Confirmation mode keeps "Done" and stays always-clickable (the operator
-    // must be able to commit the final score). Edit mode shows "Apply" once the
-    // scores differ from what was shown on open, and until then a "Done" that
-    // only closes the page.
-    let confirm_btn = if is_confirmation {
-        make_chrome_button(fl!("done"))
-            .style(green_button)
-            .on_press(Message::ScoreEditComplete { canceled: false })
-    } else {
-        let confirm = confirm_button(
-            score_edit_has_changes(scores, old_scores),
-            Some(Message::ScoreEditComplete { canceled: false }),
-            Some(Message::ScoreEditComplete { canceled: true }),
-        );
-        make_chrome_button(confirm.label())
-            .style(green_button)
-            .on_press_maybe(confirm.message())
-    };
-
-    // Confirmation mode keeps the (disabled) "Cancel" label — the operator is
-    // committing a final score, not navigating back. Edit mode swaps to "Back"
-    // when the scores are unchanged.
-    let cancel_label = if is_confirmation {
-        fl!("cancel")
-    } else {
-        cancel_or_back_label(score_edit_has_changes(scores, old_scores))
-    };
-
-    main_col
-        .push(
-            row![
-                horizontal_space(),
-                black_edit,
-                horizontal_space(),
-                white_edit,
-                horizontal_space()
-            ]
-            .spacing(SPACING),
-        )
-        .push(vertical_space())
-        .push(
-            row![
-                make_chrome_button(cancel_label)
-                    .on_press_maybe(cancel_btn_msg)
-                    .style(red_button),
-                horizontal_space(),
-                confirm_btn,
-            ]
-            .spacing(SPACING),
-        )
-        .into()
+    .height(Length::Fill)
+    .into()
 }
 
 /// Returns true when the edited scores differ from the scores shown when the
 /// Score EDIT screen was opened (the tournament-manager scores, which are not
-/// changed until Apply). Only consulted in edit mode — never in confirmation,
-/// where the operator must always be able to commit the final score.
+/// changed until Apply).
 fn score_edit_has_changes(scores: BlackWhiteBundle<u8>, old: BlackWhiteBundle<u8>) -> bool {
     scores != old
 }

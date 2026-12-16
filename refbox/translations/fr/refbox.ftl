@@ -225,12 +225,12 @@ end-current-game-and-apply-change = TERMINER LE MATCH EN COURS ET APPLIQUER LE C
 keep-current-game-and-apply-change = GARDER LE MATCH EN COURS ET APPLIQUER LE CHANGEMENT
 ok = OK
 switch-and-clear-selection = CHANGER ET EFFACER LA SÉLECTION
-confirm-score = Ce score est-il correct ?
-    Confirmer avec l'arbitre en chef.
-    
-    Noir: { $score_black }        Blanc: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Confirmer le score final avec l'arbitre en chef
+confirm-final-score-countdown = Le score indiqué sera automatiquement confirmé dans { $countdown }
+add-new-goal = AJOUTER UN NOUVEAU BUT
+confirm = CONFIRMER
+confirm-tie = CONFIRMER L'ÉGALITÉ
+confirm-tie-extra-time = Confirmer une égalité mène aux prolongations
 yes = OUI
 no = NON
 
@@ -265,11 +265,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalties
 black-penalties = PÉNALITÉS NOIR
 white-penalties = PÉNALITÉS BLANC
-
-# Score edit
-final-score = Veuillez entrer le score final
-### Check
-confirmation-count-down = Note : Le score inchangé sera automatiquement confirmé dans { $countdown }
 
 # Shared Elements
 ## Timeout ribbon
@@ -441,7 +436,6 @@ portal-page-attention-info = Le résultat du match n'a pas été accepté
 portal-page-attention-stats-info = Le score a été accepté. Seules les statistiques du match (buts, pénalités) n'ont pas été envoyées.
 portal-page-attention-score = Résultat stocké : Clair { $white } - Foncé { $black }
 portal-page-attention-remediation = Vous pouvez Réessayer si la connexion est vérifiée, ou supprimer pour effacer l'erreur
-portal-advisory-at-game-end = Problème de connexion détecté. Le résultat sera tout de même mis en file d'attente — trouvez un administrateur pour le résoudre.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 PÉRIODES

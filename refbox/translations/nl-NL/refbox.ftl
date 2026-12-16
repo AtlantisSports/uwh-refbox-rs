@@ -93,7 +93,7 @@ half-length-full = DUUR HELFT:
 game-length = WEDSTRIJDDUUR:
 overtime-allowed = VERLENGING
     TOEGESTAAN:
-sudden-death-allowed = PLOTSELINGE DOOD
+sudden-death-allowed = PLTS DOOD
     TOEGESTAAN:
 half-time-length = DUUR
     RUST:

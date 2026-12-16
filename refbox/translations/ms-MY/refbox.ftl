@@ -89,25 +89,25 @@ court = GELANGGANG:
 court-count = {$count} GELANGGANG
 half-length-full = PANJANG SEPARUH:
 game-length = PANJANG PERLAWANAN:
-overtime-allowed = MASA TAMBAHAN
+overtime-allowed = MASA TAMB.
     DIBENARKAN:
 sudden-death-allowed = SUDDEN DEATH
     DIBENARKAN:
 half-time-length = PANJANG REHAT
     SEPARUH MASA:
-pre-ot-break-length = PANJANG REHAT
-    PRA-MASA TAMBAHAN:
-pre-sd-break-length = PANJANG REHAT
-    PRA-SUDDEN DEATH:
-ot-half-length = PANJANG SEPARUH
+pre-ot-break-length = REHAT PRA-
+    MASA TAMBAHAN:
+pre-sd-break-length = REHAT PRA-
+    SUDDEN DEATH:
+ot-half-length = SEPARUH
     MASA TAMBAHAN:
 timeouts-counted-per = MASA REHAT
     DIKIRA PER:
 game = PERLAWANAN
 half = SEPARUH
-minimum-brk-btwn-games = REHAT MINIMUM
-    ANTARA PERLAWANAN:
-ot-half-time-length = PANJANG REHAT SEPARUH
+minimum-brk-btwn-games = REHAT MIN.
+    PERLAWANAN:
+ot-half-time-length = REHAT SEPARUH
     MASA TAMBAHAN
 manual-games = PERLAWANAN MANUAL:
 source-portal = { $portal } PORTAL

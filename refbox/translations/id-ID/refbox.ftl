@@ -88,7 +88,7 @@ court = LAPANGAN:
 court-count = {$count} LAPANGAN
 half-length-full = DURASI BABAK:
 game-length = DURASI PERTANDINGAN:
-overtime-allowed = PERPANJANGAN WAKTU
+overtime-allowed = PERPANJANGAN
     DIIZINKAN:
 sudden-death-allowed = SUDDEN DEATH
     DIIZINKAN:
@@ -104,10 +104,10 @@ timeouts-counted-per = TIME-OUT
     DIHITUNG PER:
 game = PERTANDINGAN
 half = BABAK
-minimum-brk-btwn-games = JEDA MINIMUM
-    ANTAR PERTANDINGAN:
+minimum-brk-btwn-games = JEDA MIN. ANTAR
+    PERTANDINGAN:
 ot-half-time-length = DURASI JEDA
-    PERPANJANGAN WAKTU
+    PERPANJANGAN
 manual-games = PERTANDINGAN MANUAL:
 source-portal = { $portal } PORTAL
 source-custom = KUSTOM

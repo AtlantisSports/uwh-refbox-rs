@@ -94,8 +94,8 @@ game-length = DURACIÓN DEL
     JUEGO:
 overtime-allowed = TIEMPO EXTRA (T/E)
     PERMITIDO:
-sudden-death-allowed = MUERTE SÚBITA (M/S)
-    PERMITIDA:
+sudden-death-allowed = MUERTE SÚBITA
+    (M/S) PERMITIDA:
 half-time-length = DURACIÓN DEL
     MEDIO TIEMPO:
 pre-ot-break-length = DURACIÓN
@@ -103,12 +103,12 @@ pre-ot-break-length = DURACIÓN
 pre-sd-break-length = DURACIÓN PREVIA
     A LA M/S:
 ot-half-length = DURACIÓN DE LA
-    MITAD DEL T/M:
+    MITAD DEL T/E:
 timeouts-counted-per = TIEMPOS MUERTOS
     CONTADOS POR:
 game = JUEGO
 half = MITAD
-minimum-brk-btwn-games = DESCANSO MÍNIMO
+minimum-brk-btwn-games = DESCANSO MÍN.
     ENTRE JUEGOS:
 ot-half-time-length = DUR. MEDIO
     TIEMPO DEL T/E
@@ -331,7 +331,7 @@ infraction = Infracción: {$infraction}
 error = Error ({ $number })
 two-games = Último partido: { $prev_game }, Próximo partido: { $next_game }
 one-game = Juego: { $game }
-team-timeouts-label = TIEMPOS MUERTOS
+team-timeouts-label = T/M
     DE EQUIPO:
 unknown = Desconocido
 select-infraction = Seleccione una opción

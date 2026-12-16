@@ -4231,14 +4231,13 @@ impl RefBoxApp {
         // Already in manual games: a blank number means nobody typed one, so fill
         // in the one in use. Written back, so the branches below and the
         // confirmation handlers all read a real number.
+        let mut tm = self.tm.lock();
         if self.source == GameSource::Manual && edited.source == GameSource::Manual {
-            let live = live_game_number(&self.tm.lock());
+            let live = live_game_number(&tm);
             let edited = self.edited_settings.as_mut()?;
             edited.game_number = staged_or_live_number(&edited.game_number, &live);
         }
         let edited = self.edited_settings.as_ref()?;
-
-        let mut tm = self.tm.lock();
 
         // Detect the ON→OFF portal transition.  At function entry `self.uses_remote()`
         // still holds the prior committed value, so a true→false change means the

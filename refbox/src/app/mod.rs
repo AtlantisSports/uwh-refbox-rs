@@ -170,8 +170,9 @@ pub struct RefBoxApp {
     warn_edit: ListEditor<InfractionDetails, Color>,
     foul_edit: ListEditor<InfractionDetails, Option<Color>>,
     /// The keypad page and number as an existing penalty, foul or warning opened
-    /// with, used to tell whether it has been changed. `None` for a new entry, for
-    /// one marked deleted (applying it unchanged restores it) and for other pages.
+    /// with, used to tell whether it has been changed. `None` for a new entry and for
+    /// one marked deleted (applying it unchanged restores it). It may be left over
+    /// from an earlier page where it is not used: it can never match another page.
     entry_opened_with: Option<(KeypadPage, u32)>,
     app_state: AppState,
     last_app_state: AppState,

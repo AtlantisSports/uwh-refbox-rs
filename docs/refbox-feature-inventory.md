@@ -1565,15 +1565,19 @@ the right), then a row of three buttons.
   never drawn under the player number or past its row. Fouls added together in one EDIT FOULS visit
   share one time, so that group shows Black's, then equal fouls, then White's. The names are those
   listed under SCR-MAIN-09 · Always · — ·
-  `refbox/src/app/view_builders/warnings_fouls_summary.rs:28`, layout
-  `refbox/src/app/view_builders/foul_columns.rs:65`, rows
-  `refbox/src/app/view_builders/shared_elements.rs:2179`
-- **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, newest
-  first, one list per team side by side, in the team's colour. Each row shows the infraction's short
-  name and the player ("#7") or "T" `team-warning-abreviation` for a team warning. Unlike the Main
-  screen panel there is no limit of 10. The panel scrolls when the lists are long · Always · — ·
-  `refbox/src/app/view_builders/warnings_fouls_summary.rs:20`, rows
-  `refbox/src/app/view_builders/shared_elements.rs:1967`
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:27`, layout
+  `refbox/src/app/view_builders/summary_columns.rs:66`, rows
+  `refbox/src/app/view_builders/shared_elements.rs:2180`
+- **SCR-WFSUMMARY-02** · "WARNINGS" `warnings` panel · Lists every warning of the current game, both
+  teams together, laid out exactly as the FOULS panel (SCR-WFSUMMARY-01): oldest at the top, reading
+  across, one column up to 10 warnings in the standard window, two from 11, and scrolling from 21. Each
+  row shows the infraction's short name and the player ("#7"), or "T" `team-warning-abreviation` for a
+  team warning, in the team's colour. The names share one size of their own, set by the longest name in
+  this panel. Warnings added together in one EDIT WARNINGS visit share one time, so that group shows
+  Black's, then White's. Unlike the Main screen panel there is no limit of 10 · Always · — ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:27`, order
+  `refbox/src/tournament_manager/mod.rs:1720`, rows
+  `refbox/src/app/view_builders/shared_elements.rs:2180`
 - **SCR-WFSUMMARY-03** · "BACK" `back` (red) · Returns to the Main screen · Always · Main screen ·
   `refbox/src/app/view_builders/warnings_fouls_summary.rs:94`, handler `refbox/src/app/mod.rs:6897`
 - **SCR-WFSUMMARY-04** · "EDIT FOULS" `edit-fouls` (orange) · Opens the foul list for editing, with
@@ -1582,13 +1586,13 @@ the right), then a row of three buttons.
 - **SCR-WFSUMMARY-05** · "EDIT WARNINGS" `edit-warnings` (blue) · Opens the warning list for editing,
   with both lists scrolled to the top · Always · Warnings screen (SCR-WARNINGS) ·
   `refbox/src/app/view_builders/warnings_fouls_summary.rs:102`, handler `refbox/src/app/mod.rs:5457`
-- **SCR-WFSUMMARY-06** · Up and down arrows with a scroll bar (as SCR-FOULS-03) · Scroll the FOULS
-  panel. One press moves half the lines that fit (5 lines, 10 fouls, in the standard window) and stops
-  at the end of the list, so the last page stays full. An arrow that cannot move is greyed out. The
-  page opens at the oldest foul, also after EDIT FOULS or EDIT WARNINGS; coming back from TIME EDIT
-  keeps the place · Shown in any window tall enough for the arrows; both are greyed while every foul fits (up to 20 fouls in the
-  standard window) · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:86`,
-  handler `refbox/src/app/mod.rs:6429`
+- **SCR-WFSUMMARY-06** · Up and down arrows with a scroll bar (as SCR-FOULS-03), one set in the FOULS
+  panel and one in the WARNINGS panel · Scroll their own panel only. One press moves half the lines that
+  fit (5 lines, 10 entries, in the standard window) and stops at the end of the list, so the last page
+  stays full. An arrow that cannot move is greyed out. Both panels open at the oldest entry, also after
+  EDIT FOULS or EDIT WARNINGS; coming back from TIME EDIT keeps their places · Shown in any window tall
+  enough for the arrows; both are greyed while every entry fits (up to 20 in the standard window) · — ·
+  `refbox/src/app/view_builders/warnings_fouls_summary.rs:86`, handler `refbox/src/app/mod.rs:6443`
 
 ### Warnings screen (warning list for both teams)
 
@@ -3071,7 +3075,8 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
 
 - **BEH-WARN-FOUL-04** · Editing and deleting. An edit can change the team (for a foul, to or from
   equal), the player and the infraction; it keeps the original stamp. Moving an entry to another team
-  or column puts it at the end of that list, so it shows as the newest there. A deleted entry is gone
+  or column puts it at the end of that list, so it shows as the newest there; the Warnings and fouls
+  summary (SCR-WFSUMMARY) goes by the stamp, so there it keeps its place. A deleted entry is gone
   with no record. There is no limit on how many warnings or fouls a list holds · 6v6 / 3v3 / Rugby ·
   SCR-WARNINGS-01, SCR-WARNINGS-06, SCR-FOULS-01, SCR-FOULS-06, SCR-ADDWARNING-05, SCR-ADDFOUL-04 ·
   `refbox/src/tournament_manager/mod.rs:1677`, `refbox/src/tournament_manager/mod.rs:1709`, delete

@@ -1,6 +1,6 @@
 # Offline Recovery Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A refbox started without internet loads its event list, schedule and team names by itself once the site can be reached, and never shows "could not reach the site" as a rejected token.
 
@@ -268,3 +268,4 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 - Task 2, from review: moving to another site always forgets the remembered game, since two custom sites can use the same event id.
 - Task 2: the replay is not quite free of network: rosters still being fetched may be asked for a second time. Harmless.
 - Task 4: new code is cited by function name in the inventory, because its line references are pinned to an older commit. BEH-PORTAL-05 and -06 went stale too and were updated.
+- Task 3, from review: a wrong code, or any error answer to a login, also left the row on "Checking..." (older than this branch), and CANCEL back to another event kept the other event's status. Both now check the key afresh. `Message::PortalLoginFailed` replaces `token_status_after_failed_login`.

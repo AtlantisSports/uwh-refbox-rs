@@ -277,8 +277,11 @@ pub enum Message {
     /// filing it under whatever event happens to be selected when the answer
     /// lands would risk filing it under one that never issued it.
     RecvPortalToken(PortalTokenResponse, EventId, u64),
-    /// What a token check, or a login that could not reach the site, says about
-    /// the token for a specific event. Carries
+    /// A login for this event ended without an answer the refbox can use: the site
+    /// could not be reached, or answered with an error. Carries the site generation
+    /// it was issued under.
+    PortalLoginFailed(EventId, u64),
+    /// Result of a token check for a specific event. Carries
     /// the `EventId` it was checked for so a late reply for a previously
     /// selected event can be dropped instead of overwriting the current one,
     /// and the site generation it was issued under so a reply from a site the
@@ -455,6 +458,7 @@ impl Message {
             | Self::RecvTeamRoster(_, _, _)
             | Self::RecvSchedule(_, _, _)
             | Self::RecvPortalToken(_, _, _)
+            | Self::PortalLoginFailed(_, _)
             | Self::RecvTokenStatus(_, _, _)
             | Self::GotRemoteId(_)
             | Self::BeepTestTick
@@ -614,6 +618,7 @@ impl Message {
             | Self::RecvTeamRoster(_, _, _)
             | Self::RecvSchedule(_, _, _)
             | Self::RecvPortalToken(_, _, _)
+            | Self::PortalLoginFailed(_, _)
             | Self::RecvTokenStatus(_, _, _)
             | Self::TimeUpdaterStarted(_)
             | Self::PortalEvent(_)
@@ -973,6 +978,7 @@ impl PartialEq for Message {
             (Self::RecvPortalToken(a, b, c), Self::RecvPortalToken(d, e, f)) => {
                 a == d && b == e && c == f
             }
+            (Self::PortalLoginFailed(a, b), Self::PortalLoginFailed(c, d)) => a == c && b == d,
             (Self::RecvTokenStatus(a, b, c), Self::RecvTokenStatus(d, e, f)) => {
                 a == d && b == e && c == f
             }
@@ -1081,6 +1087,7 @@ impl PartialEq for Message {
             | (Self::RecvTeamRoster(_, _, _), _)
             | (Self::RecvSchedule(_, _, _), _)
             | (Self::RecvPortalToken(_, _, _), _)
+            | (Self::PortalLoginFailed(_, _), _)
             | (Self::RecvTokenStatus(_, _, _), _)
             | (Self::StopClock, _)
             | (Self::StartClock, _)

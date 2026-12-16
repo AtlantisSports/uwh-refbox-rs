@@ -92,7 +92,7 @@ use event_store::EventStore;
 mod offline_recovery;
 use offline_recovery::{
     EventFetch, EventFetchRetries, RetryClock, TokenStatus, event_list_retry_due, still_wanted,
-    token_recheck_due, token_status_after_error, token_status_after_failed_login,
+    token_recheck_due, token_status_after_error,
 };
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -2797,9 +2797,6 @@ impl RefBoxApp {
             // read back off `self` when the reply lands -- see the field
             // comment on `Message::RecvPortalToken`.
             let event = event_id.clone();
-            let holds_key =
-                key_for_event(&self.config, self.current_site.base_url.expose(), event_id)
-                    .is_some();
             // why this cannot panic: see `request_teams_list` above.
             let request = client.lock().unwrap().login_to_portal(event_id, code);
             let site = login_site_name(self.current_site.kind, self.config.mode);
@@ -2811,10 +2808,7 @@ impl RefBoxApp {
                     }
                     Err(e) => {
                         error!("Failed to get an access key from {site}: {e}");
-                        match token_status_after_failed_login(holds_key, e) {
-                            Some(status) => Message::RecvTokenStatus(event, status, issued_at),
-                            None => Message::NoAction,
-                        }
+                        Message::PortalLoginFailed(event, issued_at)
                     }
                 }
             })
@@ -3160,10 +3154,39 @@ impl RefBoxApp {
     /// refbox has never authenticated to. Mirrors the seeding done when the
     /// settings editor is opened.
     fn refresh_token_indicator(&mut self) -> Task<Message> {
+        self.check_token_row(self.current_event_id.clone())
+    }
+
+    /// Check the key again for the event Settings is showing, after something left the
+    /// ACCESS TOKEN row saying nothing true about it: a login that brought no key, or
+    /// going back to an event picked earlier.
+    fn refresh_shown_token(&mut self) -> Task<Message> {
+        match self.edited_settings.as_ref() {
+            Some(edited) => self.check_token_row(edited.current_event_id.clone()),
+            None => Task::none(),
+        }
+    }
+
+    /// [`Self::refresh_shown_token`] after a login for `event` brought no key. Does
+    /// nothing if Settings has since moved to another event.
+    fn refresh_token_after_failed_login(&mut self, event: &EventId) -> Task<Message> {
+        let shown = self
+            .edited_settings
+            .as_ref()
+            .and_then(|edited| edited.current_event_id.as_ref());
+        if shown == Some(event) {
+            self.refresh_shown_token()
+        } else {
+            Task::none()
+        }
+    }
+
+    /// Set the ACCESS TOKEN row for `event` and start the check that settles it.
+    fn check_token_row(&mut self, event: Option<EventId>) -> Task<Message> {
         // Asked of the store, for the site the refbox is now on. The shared client no longer
         // carries a credential of its own -- the background task loads one per call -- so there
         // is nothing there to ask.
-        let (status, task) = match self.current_event_id.clone() {
+        let (status, task) = match event {
             Some(id)
                 if self.uwhportal_client.is_some()
                     && key_for_event(&self.config, self.current_site.base_url.expose(), &id)
@@ -4340,7 +4363,7 @@ impl RefBoxApp {
                 } else {
                     ConfigPage::Main
                 };
-                self.revert_from_snapshot();
+                task = self.revert_from_snapshot();
                 // revert_from_snapshot() consumes the page-entry snapshot, so
                 // re-capture one for the landing page. Without this the App
                 // Options APPLY button compares against a missing snapshot,
@@ -4710,7 +4733,7 @@ impl RefBoxApp {
                 AppState::EditGameConfig(ConfigPage::Main)
             }
             ConfirmationOption::DiscardChanges => {
-                self.revert_from_snapshot();
+                task = self.revert_from_snapshot();
                 AppState::EditGameConfig(ConfigPage::Main)
             }
             ConfirmationOption::GoBack => AppState::EditGameConfig(ConfigPage::Game),
@@ -4763,14 +4786,21 @@ impl RefBoxApp {
         }
     }
 
-    fn revert_from_snapshot(&mut self) {
+    fn revert_from_snapshot(&mut self) -> Task<Message> {
         let (Some(edited), Some(snapshot)) = (
             self.edited_settings.as_mut(),
             self.page_entry_snapshot.take(),
         ) else {
-            return;
+            return Task::none();
         };
+        let event_left = edited.current_event_id.clone();
         snapshot.revert_into(edited);
+        if edited.current_event_id == event_left {
+            Task::none()
+        } else {
+            // The row still shows what was learned about the event just left.
+            self.refresh_shown_token()
+        }
     }
 
     fn persist_config(&self) {
@@ -6955,9 +6985,9 @@ impl RefBoxApp {
                 task
             }
             Message::CancelConfigPage(page) => {
-                self.revert_from_snapshot();
+                let task = self.revert_from_snapshot();
                 self.navigate_to_parent(page);
-                Task::none()
+                task
             }
             Message::OpenUpdatesPage => {
                 // Open mid-game too (PO decision 2026-12-07): checking for an
@@ -9101,6 +9131,10 @@ impl RefBoxApp {
                         AppState::ConfirmationPage(ConfirmationKind::UwhPortalLinkFailed(r))
                     }
                 };
+                // Every landing but the Game page is a login that brought no usable key.
+                if !matches!(landing, AppState::EditGameConfig(_)) {
+                    task = self.refresh_token_after_failed_login(&issued_for_event);
+                }
                 match login_answer_landing(landing, self.edited_settings.is_some()) {
                     Some(screen) => {
                         self.app_state = screen;
@@ -9111,6 +9145,13 @@ impl RefBoxApp {
                     ),
                 }
                 task
+            }
+            Message::PortalLoginFailed(event_id, issued_at) => {
+                if reply_is_current(issued_at, self.site_generation) {
+                    self.refresh_token_after_failed_login(&event_id)
+                } else {
+                    Task::none()
+                }
             }
             Message::RecvTokenStatus(event_id, status, issued_at) => {
                 if !reply_is_current(issued_at, self.site_generation) {
@@ -12874,6 +12915,7 @@ mod zero_gap_gate_tests {
             Message::PortalUiTick,
             Message::PortalRefreshFinished,
             Message::EventListFailed,
+            Message::PortalLoginFailed(EventId::from_partial("evt-A"), 0),
             Message::EventFetchUnreachable(EventId::from_partial("evt-A"), EventFetch::Schedule, 0),
             Message::StartClock,
             Message::KeypadButtonPress(KeypadButton::One),

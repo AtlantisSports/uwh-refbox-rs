@@ -2603,7 +2603,7 @@ fn make_custom_site_page<'a>(
     // `align_x(Center)` fixed it. `centered_text` is avoided here for the same
     // reason plus the `align_y(Center)` + `height(Fill)` artifact it carries, so
     // the container does the vertical centring. Every other label on this page
-    // is short enough to fit its own half and so never showed this.
+    // is short enough to fit its own box and so never showed this.
     col = col.push(
         container(
             text(if show_invalid {
@@ -2638,7 +2638,8 @@ fn make_custom_site_page<'a>(
             show_invalid,
         )));
 
-    col.push(row![cancel, apply].spacing(SPACING)).into()
+    col.push(row![cancel, horizontal_space(), apply].spacing(SPACING))
+        .into()
 }
 
 fn make_language_select_page<'a>(

@@ -15,7 +15,7 @@ use crate::{
     penalty_editor::*,
     portal_manager::{
         DiscardEpoch, ItemId, PortalEvent, PortalManager, SelectedEventId, SharedAccessKeys,
-        SharedUwhPortalClient, UwhPortalIo,
+        SharedUwhPortalClient, UwhPortalIo, site_did_not_answer,
     },
     sound_controller::*,
     tournament_manager::{penalty::*, *},
@@ -88,6 +88,11 @@ use custom_site::SiteAddress;
 
 mod event_store;
 use event_store::EventStore;
+
+mod offline_recovery;
+use offline_recovery::{
+    EventFetch, EventFetchRetries, RetryClock, event_list_retry_due, still_wanted,
+};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the operator must hold a used-up team timeout button to revive
@@ -213,6 +218,10 @@ pub struct RefBoxApp {
     /// Event data for both remote sources, held apart so neither can be read
     /// as the other. See `event_store::EventStore`.
     events: EventStore,
+    /// When to ask for the portal's event list again after a failure.
+    event_list_retry: RetryClock,
+    /// Schedules and team lists to ask for again because the site could not be reached.
+    event_fetch_retries: EventFetchRetries,
     schedule: Option<Schedule>,
     /// The running game's copy of both teams' cap numbers, taken at kickoff so
     /// a mid-game REFRESH cannot move the grid under the operator's hand. Empty
@@ -2579,7 +2588,8 @@ impl RefBoxApp {
     /// undo `297ff166`, which made the list load regardless of source on
     /// purpose. The guard belongs on replies whose meaning depends on which
     /// site answered; this one's does not.
-    fn request_event_list(&self) -> Task<Message> {
+    fn request_event_list(&mut self) -> Task<Message> {
+        self.event_list_retry.issued();
         let target = portal_target(self.config.mode, self.require_https);
         let Some(client) = build_site_client(&target) else {
             // build_site_client has already logged why.
@@ -2597,9 +2607,10 @@ impl RefBoxApp {
                 Err(e) => {
                     // Expected whenever there is no route to the portal — a
                     // custom site on a closed poolside network, or manual games
-                    // offline. Nothing else changes and nothing is shown.
+                    // offline. Nothing is shown; while the portal is the source
+                    // the list is asked for again (see `PortalUiTick`).
                     error!("Failed to get event list: {e}");
-                    Message::NoAction
+                    Message::EventListFailed
                 }
             }
         })
@@ -2628,7 +2639,9 @@ impl RefBoxApp {
         crate::updater::swap::newest_backup(&self.updater_install_dir()?, running)
     }
 
-    fn request_teams_list(&self, event_id: EventId) -> Task<Message> {
+    fn request_teams_list(&mut self, event_id: EventId) -> Task<Message> {
+        self.event_fetch_retries
+            .issued(&event_id, EventFetch::Teams);
         if let Some(client) = &self.uwhportal_client {
             // The site this request goes out against, carried on the reply.
             let issued_at = self.site_generation;
@@ -2646,7 +2659,11 @@ impl RefBoxApp {
                     }
                     Err(e) => {
                         error!("Failed to get teams list: {e}");
-                        Message::NoAction
+                        if site_did_not_answer(e.as_ref()) {
+                            Message::EventFetchUnreachable(event_id, EventFetch::Teams, issued_at)
+                        } else {
+                            Message::NoAction
+                        }
                     }
                 }
             })
@@ -2692,7 +2709,9 @@ impl RefBoxApp {
         }
     }
 
-    fn request_schedule(&self, event_id: EventId) -> Task<Message> {
+    fn request_schedule(&mut self, event_id: EventId) -> Task<Message> {
+        self.event_fetch_retries
+            .issued(&event_id, EventFetch::Schedule);
         // The privileged schedule endpoint is the only per-event authenticated fetch, and it is
         // where a wrong key shows up as a court list that never loads. It carries the key filed
         // for the event it asks about, on a client of its own, so asking about an event other than
@@ -2708,7 +2727,15 @@ impl RefBoxApp {
                     Ok(s) => s,
                     Err(e) => {
                         error!("Failed to get schedule: {e}");
-                        return Message::NoAction;
+                        return if site_did_not_answer(e.as_ref()) {
+                            Message::EventFetchUnreachable(
+                                event_id,
+                                EventFetch::Schedule,
+                                issued_at,
+                            )
+                        } else {
+                            Message::NoAction
+                        };
                     }
                 };
                 // Fetch referee display names from the public /referees endpoint.
@@ -3077,6 +3104,7 @@ impl RefBoxApp {
         // and must NOT be invalidated. (Same asymmetry `1f4bdc62` fixed for the
         // portal fetch; keep the two consistent.)
         self.site_generation = self.site_generation.wrapping_add(1);
+        self.event_fetch_retries.clear();
     }
 
     /// Publish the site and the key store to the background uploader.
@@ -3601,9 +3629,9 @@ impl RefBoxApp {
                     self.last_played = anchor;
                     self.last_played_start = anchor_start;
 
-                    if let Some(ref event_id) = self.current_event_id {
+                    if let Some(event_id) = self.current_event_id.clone() {
                         let event_id_str = event_id.full().to_string();
-                        tasks.push(self.request_schedule(event_id.clone()));
+                        tasks.push(self.request_schedule(event_id));
                         if game_number.is_empty() {
                             warn!("Game ended with no game number; not posting to the portal");
                         } else if let Err(e) = self.portal_manager.enqueue_game_end(
@@ -5085,6 +5113,8 @@ impl RefBoxApp {
             require_https,
             source: startup_source,
             events: EventStore::default(),
+            event_list_retry: RetryClock::default(),
+            event_fetch_retries: EventFetchRetries::default(),
             schedule: None,
             game_rosters: BlackWhiteBundle {
                 black: Vec::new(),
@@ -6396,7 +6426,43 @@ impl RefBoxApp {
                 // Fires once a second whatever the clock is doing, so the DELAY
                 // indicator's show/hide memory keeps up while the clock is stopped.
                 self.refresh_delay_state();
-                Task::none()
+
+                // Ask again for what a site that could not be reached never sent.
+                let now = Instant::now();
+                let mut tasks = vec![];
+                if event_list_retry_due(
+                    self.event_list_retry,
+                    self.source,
+                    self.edited_settings.as_ref().map(|edited| edited.source),
+                    self.events.portal_list_loaded(),
+                    now,
+                ) {
+                    tasks.push(self.request_event_list());
+                }
+                let source = self.reply_source();
+                if site_serves(self.current_site.kind, source) {
+                    let staged = self
+                        .edited_settings
+                        .as_ref()
+                        .and_then(|edited| edited.current_event_id.as_ref());
+                    let due = self.event_fetch_retries.take_due(now, |event, fetch| {
+                        still_wanted(
+                            &self.events,
+                            source,
+                            self.current_event_id.as_ref(),
+                            staged,
+                            event,
+                            fetch,
+                        )
+                    });
+                    for (event_id, fetch) in due {
+                        tasks.push(match fetch {
+                            EventFetch::Schedule => self.request_schedule(event_id),
+                            EventFetch::Teams => self.request_teams_list(event_id),
+                        });
+                    }
+                }
+                Task::batch(tasks)
             }
             Message::PortalRowTapped(id) => {
                 if self.portal_manager.has_startup_problem() {
@@ -6509,9 +6575,10 @@ impl RefBoxApp {
                         if let AppState::GameDetailsPage(ref mut is_refreshing) = self.app_state {
                             *is_refreshing = true;
                         }
-                        // request_schedule yields NoAction when the fetch fails;
+                        // request_schedule yields NoAction when the site refuses;
                         // translate that into a refresh-finished signal so the
-                        // "Refreshing..." button cannot stick on a network error.
+                        // "Refreshing..." button cannot stick. A site that could not
+                        // be reached yields EventFetchUnreachable, which clears it too.
                         self.request_schedule(event_id).map(|msg| match msg {
                             Message::NoAction => Message::PortalRefreshFinished,
                             other => other,
@@ -8396,7 +8463,26 @@ impl RefBoxApp {
                 }
                 task
             }
+            Message::EventListFailed => {
+                self.event_list_retry.failed(Instant::now());
+                Task::none()
+            }
+            Message::EventFetchUnreachable(event_id, fetch, issued_at) => {
+                // Before the currency check: a REFRESH ends here when the site could
+                // not be reached, whichever site that was.
+                if fetch == EventFetch::Schedule {
+                    if let AppState::GameDetailsPage(ref mut is_refreshing) = self.app_state {
+                        *is_refreshing = false;
+                    }
+                }
+                if reply_is_current(issued_at, self.site_generation) {
+                    self.event_fetch_retries
+                        .unreachable(event_id, fetch, Instant::now());
+                }
+                Task::none()
+            }
             Message::RecvEventList(e_list) => {
+                self.event_list_retry.issued();
                 let mut tasks = vec![];
                 let e_map: BTreeMap<_, _> = e_list.into_iter().map(|e| (e.id.clone(), e)).collect();
                 // Teams are NOT fetched here any more. This handler used to fire
@@ -8900,9 +8986,10 @@ impl RefBoxApp {
                                 .as_ref()
                                 .and_then(|settings| settings.current_event_id.as_ref())
                                 .or(self.current_event_id.as_ref())
+                                .cloned()
                             {
                                 info!("Requesting schedule for event_id: {}", event_id.full());
-                                task = self.request_schedule(event_id.clone())
+                                task = self.request_schedule(event_id)
                             }
 
                             // A successful re-login lands on the edit-config
@@ -12682,6 +12769,8 @@ mod zero_gap_gate_tests {
             Message::TimeoutReviveHoldElapsed(0, Color::Black),
             Message::PortalUiTick,
             Message::PortalRefreshFinished,
+            Message::EventListFailed,
+            Message::EventFetchUnreachable(EventId::from_partial("evt-A"), EventFetch::Schedule, 0),
             Message::StartClock,
             Message::KeypadButtonPress(KeypadButton::One),
             Message::NoAction,

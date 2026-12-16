@@ -249,6 +249,20 @@ fn classify_error(e: Box<dyn std::error::Error>) -> health::PortalCallError {
     }
 }
 
+/// True only when no answer came back. False for an unusable address, any HTTP answer,
+/// and an answer whose body is not the expected data.
+pub(crate) fn site_did_not_answer(e: &(dyn std::error::Error + 'static)) -> bool {
+    let Some(req_err) = e.downcast_ref::<reqwest::Error>() else {
+        return false;
+    };
+    // A reply cut off part way is a decode error too, so the kind alone cannot tell
+    // it from a complete reply that is not the expected data.
+    let not_the_expected_data = req_err.is_decode()
+        && std::error::Error::source(req_err)
+            .is_some_and(|source| source.is::<serde_json::Error>());
+    !req_err.is_builder() && !not_the_expected_data
+}
+
 /// Why the request never left the machine, or `None` if it did leave.
 ///
 /// A builder-kind `reqwest` error is raised inside `Client::execute` before
@@ -1518,6 +1532,67 @@ mod tests {
             classify_error(err),
             health::PortalCallError::Unreachable(_)
         ));
+    }
+
+    /// The error from reading `response` as data, served once by a site on this machine
+    /// that then closes the connection.
+    async fn reading_as_data_fails(response: &'static str) -> reqwest::Error {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let site = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0; 1024];
+            let _ = socket.read(&mut request).await.unwrap();
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let reply = test_client(false).get(url).send().await.unwrap();
+        let err = reply.json::<serde_json::Value>().await.unwrap_err();
+        site.await.unwrap();
+        err
+    }
+
+    #[tokio::test]
+    async fn no_answer_is_worth_asking_again() {
+        let err = test_client(false)
+            .get("http://127.0.0.1:1/")
+            .send()
+            .await
+            .unwrap_err();
+        assert!(site_did_not_answer(&err), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn an_unusable_address_is_not_worth_asking_again() {
+        let err = test_client(false)
+            .get("localhost:9099")
+            .send()
+            .await
+            .unwrap_err();
+        assert!(!site_did_not_answer(&err), "{err:?}");
+    }
+
+    #[test]
+    fn an_error_the_site_sent_is_an_answer() {
+        let err: Box<dyn std::error::Error> = "refused".into();
+        assert!(!site_did_not_answer(err.as_ref()));
+    }
+
+    #[tokio::test]
+    async fn a_web_page_instead_of_data_is_an_answer() {
+        let err =
+            reading_as_data_fails("HTTP/1.1 200 OK\r\nContent-Length: 13\r\n\r\n<html></html>")
+                .await;
+        assert!(!site_did_not_answer(&err), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_reply_cut_off_part_way_is_not_an_answer() {
+        let err =
+            reading_as_data_fails("HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n<html></html>")
+                .await;
+        assert!(site_did_not_answer(&err), "{err:?}");
     }
 
     fn mk_young_item() -> QueuedItem {

@@ -5982,12 +5982,12 @@ impl RefBoxApp {
                 task
             }
             Message::AddGoalInConfirm => {
-                // Opens with TEAM SCORE on and no team: the page cannot know who scored, and
-                // the operator need only tap a team to add a goal with no scorer.
+                // Opens with nothing selected: the page cannot know who scored, so the
+                // operator taps the team, then the scorer or TEAM SCORE.
                 self.app_state = AppState::KeypadPage(
                     KeypadPage::AddScore {
                         color: None,
-                        team_score: true,
+                        team_score: false,
                         confirming: true,
                     },
                     0,

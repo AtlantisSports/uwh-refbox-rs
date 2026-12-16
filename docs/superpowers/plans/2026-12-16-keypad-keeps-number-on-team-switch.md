@@ -2,7 +2,7 @@
 
 > **For agentic workers:** one task, carried out by the `implementer` helper, reviewed and committed by the engine session. Moves to `docs/superpowers/plans/2026-12-16-keypad-keeps-number-on-team-switch.md` on the branch.
 
-**Status:** behaviour ruled by the PO 2026-12-16 (option 1, all four pages). PLAN (Tasks 1 and 2) AND BRANCH APPROVED by the PO 2026-12-16 ("1", as written: with cap numbers off, a saved #7 warning that changes team stays a #7 warning).
+**Status:** BUILT (Tasks 1 to 3) and walked by the PO 2026-12-16. Behaviour ruled by the PO 2026-12-16 (option 1, all four pages). PLAN (Tasks 1 and 2) AND BRANCH APPROVED by the PO 2026-12-16 ("1", as written: with cap numbers off, a saved #7 warning that changes team stays a #7 warning).
 
 **Goal:** On the goal, penalty, warning and foul pages, tapping a team button keeps the player number, unless the player number buttons are showing and the number is not on the new team's list.
 

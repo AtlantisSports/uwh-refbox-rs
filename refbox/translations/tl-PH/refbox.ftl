@@ -219,12 +219,12 @@ end-current-game-and-apply-change = TAPUSIN ANG KASALUKUYANG LARO AT ILAPAT ANG 
 keep-current-game-and-apply-change = PANATILIHIN ANG KASALUKUYANG LARO AT ILAPAT ANG PAGBABAGO
 ok = OK
 switch-and-clear-selection = LUMIPAT AT TANGGALIN ANG PINILI
-confirm-score = Tama ba ang puntosing ito?
-    Kumpirmahin sa punong referee.
-
-    Itim: { $score_black }        Puti: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Kumpirmahin ang panghuling puntos sa punong referee
+confirm-final-score-countdown = Ang ipinapakitang puntos ay awtomatikong makukumpirma sa loob ng { $countdown }
+add-new-goal = MAGDAGDAG NG BAGONG GOAL
+confirm = KUMPIRMAHIN
+confirm-tie = KUMPIRMAHIN ANG TABLA
+confirm-tie-extra-time = Kapag nakumpirma ang tabla, tutuloy sa extra time
 yes = OO
 no = HINDI
 
@@ -260,10 +260,6 @@ light-score-line-2 = { light-team-name-caps }
 # Mga Parusa
 black-penalties = MGA PARUSA NG ITIM
 white-penalties = MGA PARUSA NG PUTI
-
-# Pag-edit ng Puntos
-final-score = Pakilagay ang panghuling puntos
-confirmation-count-down = Tandaan: Ang hindi nabagong puntos ay awtomatikong makukumpirma sa loob ng { $countdown }
 
 # Mga Pinagsamang Elemento
 ## Timeout ribbon
@@ -435,7 +431,6 @@ portal-page-attention-info = Hindi pa tinatanggap ang resulta ng laro
 portal-page-attention-stats-info = Tinanggap na ang puntos. Ang estadistika lang ng laro (mga gol, parusa) ang hindi naipadala.
 portal-page-attention-score = Naka-imbak na resulta: Puti { $white } - Itim { $black }
 portal-page-attention-remediation = Maaari kang Subukang Muli kung naberipika ang koneksyon, o itapon upang alisin ang error
-portal-advisory-at-game-end = May problema sa koneksyon. Ipipila pa rin ang puntos — humanap ng admin para ayusin.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 KALAHATI

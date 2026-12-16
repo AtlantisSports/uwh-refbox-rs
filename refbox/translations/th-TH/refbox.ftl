@@ -218,12 +218,12 @@ end-current-game-and-apply-change = สิ้นสุดเกมปัจจ�
 keep-current-game-and-apply-change = เก็บเกมปัจจุบันและใช้การเปลี่ยนแปลง
 ok = ตกลง
 switch-and-clear-selection = เปลี่ยนและล้างการเลือก
-confirm-score = คะแนนนี้ถูกต้องหรือไม่?
-    ยืนยันกับหัวหน้าผู้ตัดสิน
-
-    ทีมดำ: { $score_black }        ทีมขาว: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = ยืนยันคะแนนสุดท้ายกับหัวหน้าผู้ตัดสิน
+confirm-final-score-countdown = คะแนนที่แสดงจะได้รับการยืนยันโดยอัตโนมัติใน { $countdown }
+add-new-goal = เพิ่มประตูใหม่
+confirm = ยืนยัน
+confirm-tie = ยืนยันผลเสมอ
+confirm-tie-extra-time = เมื่อยืนยันผลเสมอจะเข้าสู่ช่วงต่อเวลาพิเศษ
 yes = ใช่
 no = ไม่
 
@@ -259,10 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # โทษ
 black-penalties = โทษทีมดำ
 white-penalties = โทษทีมขาว
-
-# แก้ไขคะแนน
-final-score = กรุณาป้อนคะแนนสุดท้าย
-confirmation-count-down = หมายเหตุ: คะแนนที่ไม่เปลี่ยนแปลงจะได้รับการยืนยันอัตโนมัติใน { $countdown }
 
 # องค์ประกอบร่วม
 ## แถบพักทีม
@@ -433,7 +429,6 @@ portal-page-attention-info = ผลเกมยังไม่ได้รับ
 portal-page-attention-stats-info = คะแนนได้รับการยอมรับแล้ว เหลือเพียงสถิติของเกม (ประตู, โทษ) ที่ยังไม่ได้ส่ง
 portal-page-attention-score = ผลเกมที่จัดเก็บไว้: ขาว { $white } - ดำ { $black }
 portal-page-attention-remediation = คุณสามารถลองอีกครั้งหากการเชื่อมต่อได้รับการยืนยัน หรือทิ้งเพื่อล้างข้อผิดพลาด
-portal-advisory-at-game-end = ตรวจพบปัญหาการเชื่อมต่อ คะแนนจะยังคงอยู่ในคิว — ติดต่อผู้ดูแลเพื่อแก้ไข
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 ครึ่ง

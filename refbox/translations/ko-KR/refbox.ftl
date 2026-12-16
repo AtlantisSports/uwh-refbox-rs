@@ -221,12 +221,12 @@ end-current-game-and-apply-change = 현재 경기 종료 및 변경 사항 적�
 keep-current-game-and-apply-change = 현재 경기 유지 및 변경 사항 적용
 ok = 확인
 switch-and-clear-selection = 전환하고 선택 지우기
-confirm-score = 이 점수가 맞습니까?
-    주심과 확인하세요.
-
-    검정 팀: { $score_black }        흰 팀: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = 주심과 최종 점수를 확인하세요
+confirm-final-score-countdown = 표시된 점수는 { $countdown } 후 자동으로 확인됩니다
+add-new-goal = 새 득점 추가
+confirm = 확인
+confirm-tie = 동점 확인
+confirm-tie-extra-time = 동점을 확인하면 연장전으로 진행됩니다
 yes = 예
 no = 아니요
 
@@ -262,10 +262,6 @@ light-score-line-2 = { light-team-name-caps }
 # 페널티
 black-penalties = 검정 팀 페널티
 white-penalties = 흰 팀 페널티
-
-# 점수 편집
-final-score = 최종 점수를 입력하세요
-confirmation-count-down = 참고: 변경되지 않은 점수는 { $countdown } 후 자동으로 확인됩니다
 
 # 공유 요소
 ## 타임아웃 리본
@@ -437,7 +433,6 @@ portal-page-attention-info = 경기 결과가 수락되지 않았습니다
 portal-page-attention-stats-info = 점수는 수락되었습니다. 경기 통계만 전송되지 않았습니다.
 portal-page-attention-score = 저장된 경기 결과: 흰 { $white } - 검정 { $black }
 portal-page-attention-remediation = 연결이 확인되면 재시도하거나, 오류를 지우려면 버리기를 선택하세요
-portal-advisory-at-game-end = 연결 문제가 감지되었습니다. 점수는 계속 대기열에 있습니다 — 관리자에게 문의하세요.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 하프

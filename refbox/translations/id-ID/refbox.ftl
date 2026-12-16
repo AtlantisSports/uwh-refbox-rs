@@ -218,12 +218,12 @@ end-current-game-and-apply-change = AKHIRI PERTANDINGAN DAN TERAPKAN PERUBAHAN
 keep-current-game-and-apply-change = LANJUTKAN PERTANDINGAN DAN TERAPKAN PERUBAHAN
 ok = OKE
 switch-and-clear-selection = BERALIH DAN HAPUS PILIHAN
-confirm-score = Apakah skor ini sudah benar?
-    Konfirmasi dengan wasit kepala.
-
-    Hitam: { $score_black }        Putih: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Konfirmasi skor akhir dengan wasit kepala
+confirm-final-score-countdown = Skor yang ditampilkan akan dikonfirmasi secara otomatis dalam { $countdown }
+add-new-goal = TAMBAH GOL BARU
+confirm = KONFIRMASI
+confirm-tie = KONFIRMASI SERI
+confirm-tie-extra-time = Mengonfirmasi hasil seri akan berlanjut ke perpanjangan waktu
 yes = YA
 no = TIDAK
 
@@ -259,10 +259,6 @@ light-score-line-2 = { light-team-name-caps }
 # Penalti
 black-penalties = PENALTI HITAM
 white-penalties = PENALTI PUTIH
-
-# Edit Skor
-final-score = Masukkan skor akhir
-confirmation-count-down = Catatan: Skor yang tidak berubah akan dikonfirmasi secara otomatis dalam { $countdown }
 
 # Elemen Bersama
 ## Pita time-out
@@ -434,7 +430,6 @@ portal-page-attention-info = Hasil pertandingan belum diterima
 portal-page-attention-stats-info = Skor sudah diterima. Hanya statistik pertandingan (gol, penalti) yang belum terkirim.
 portal-page-attention-score = Hasil pertandingan tersimpan: Putih { $white } - Hitam { $black }
 portal-page-attention-remediation = Anda dapat Coba Lagi jika koneksi sudah terverifikasi, atau buang untuk menghapus galat
-portal-advisory-at-game-end = Masalah koneksi terdeteksi. Skor tetap akan diantrekan — temui admin untuk menyelesaikan.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 BABAK

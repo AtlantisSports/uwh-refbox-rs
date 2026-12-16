@@ -239,9 +239,13 @@ pub enum Message {
     EndTimeout,
     CancelTimeout,
     ConfirmScores(TickUpdate),
-    ScoreConfirmation {
-        correct: bool,
+    /// The green button on the score-confirmation page. `tie` is what the button read when it
+    /// was tapped, so a tap is not taken for a result the operator did not see.
+    ConfirmFinalScore {
+        tie: bool,
     },
+    /// ADD NEW GOAL on the score-confirmation page.
+    AddGoalInConfirm,
     AutoConfirmScores(TickUpdate),
     RecvEventList(Vec<Event>),
     /// The portal's event list could not be fetched. Starts the wait before it
@@ -561,7 +565,8 @@ impl Message {
             | Self::PenaltyShot(_)
             | Self::EndTimeout
             | Self::CancelTimeout
-            | Self::ScoreConfirmation { .. }
+            | Self::ConfirmFinalScore { .. }
+            | Self::AddGoalInConfirm
             | Self::StopClock
             | Self::StartClock
             | Self::BeepTestStart
@@ -699,7 +704,8 @@ impl Message {
             | Self::EndTimeout
             | Self::CancelTimeout
             | Self::ConfirmScores(_)
-            | Self::ScoreConfirmation { .. }
+            | Self::ConfirmFinalScore { .. }
+            | Self::AddGoalInConfirm
             | Self::AutoConfirmScores(_)
             | Self::StopClock
             | Self::StartClock
@@ -791,6 +797,7 @@ impl PartialEq for Message {
             | (Self::RequestRemoteId, Self::RequestRemoteId)
             | (Self::UpdateAudioOutput, Self::UpdateAudioOutput)
             | (Self::EndTimeout, Self::EndTimeout)
+            | (Self::AddGoalInConfirm, Self::AddGoalInConfirm)
             | (Self::CancelTimeout, Self::CancelTimeout)
             | (Self::StopClock, Self::StopClock)
             | (Self::StartClock, Self::StartClock)
@@ -929,9 +936,7 @@ impl PartialEq for Message {
                 a == b
             }
             (Self::ConfirmScores(a), Self::ConfirmScores(b)) => a == b,
-            (Self::ScoreConfirmation { correct: a }, Self::ScoreConfirmation { correct: b }) => {
-                a == b
-            }
+            (Self::ConfirmFinalScore { tie: a }, Self::ConfirmFinalScore { tie: b }) => a == b,
             (Self::AutoConfirmScores(a), Self::AutoConfirmScores(b)) => a == b,
             (Self::EditParameter(a), Self::EditParameter(b)) => a == b,
             (Self::SelectParameter(a), Self::SelectParameter(b)) => a == b,
@@ -1104,7 +1109,8 @@ impl PartialEq for Message {
             | (Self::EndTimeout, _)
             | (Self::CancelTimeout, _)
             | (Self::ConfirmScores(_), _)
-            | (Self::ScoreConfirmation { .. }, _)
+            | (Self::ConfirmFinalScore { .. }, _)
+            | (Self::AddGoalInConfirm, _)
             | (Self::AutoConfirmScores(_), _)
             | (Self::RecvEventList(_), _)
             | (Self::EventListFailed { .. }, _)
@@ -1250,7 +1256,7 @@ pub enum ListableParameter {
 pub enum ScreenKind {
     MainPage,
     TimeEdit,
-    ScoreEdit { is_confirmation: bool },
+    ScoreEdit,
     PenaltyOverview,
     WarningOverview,
     FoulOverview,

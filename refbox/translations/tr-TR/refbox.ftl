@@ -219,12 +219,12 @@ end-current-game-and-apply-change = MEVCUT OYUNU BİTİR VE DEĞİŞİKLİĞİ U
 keep-current-game-and-apply-change = MEVCUT OYUNU DEVAM ETTİR VE DEĞİŞİKLİĞİ UYGULA
 ok = TAMAM
 switch-and-clear-selection = GEÇ VE SEÇİMİ TEMİZLE
-confirm-score = Bu skor doğru mu?
-    Başhakem ile onaylayın.
-
-    Siyah: { $score_black }        Beyaz: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = Final skorunu başhakem ile onaylayın
+confirm-final-score-countdown = Gösterilen skor { $countdown } içinde otomatik olarak onaylanacaktır
+add-new-goal = YENİ GOL EKLE
+confirm = ONAYLA
+confirm-tie = BERABERLİĞİ ONAYLA
+confirm-tie-extra-time = Beraberlik onaylanırsa uzatmaya geçilir
 yes = EVET
 no = HAYIR
 
@@ -260,10 +260,6 @@ light-score-line-2 = { light-team-name-caps }
 # Cezalar
 black-penalties = SİYAH CEZALAR
 white-penalties = BEYAZ CEZALAR
-
-# Skor Düzenleme
-final-score = Lütfen final skorunu girin
-confirmation-count-down = Not: Değiştirilmemiş skor { $countdown } içinde otomatik olarak onaylanacaktır
 
 # Paylaşılan Öğeler
 ## Mola şeridi
@@ -435,7 +431,6 @@ portal-page-attention-info = Oyun sonucu kabul edilmedi
 portal-page-attention-stats-info = Skor kabul edildi. Yalnızca oyun istatistikleri (goller, cezalar) gönderilmedi.
 portal-page-attention-score = Saklanan oyun sonucu: Beyaz { $white } - Siyah { $black }
 portal-page-attention-remediation = Bağlantı doğrulandıysa Tekrar Dene'yi seçebilir veya hatayı temizlemek için iptal edebilirsiniz
-portal-advisory-at-game-end = Bağlantı sorunu algılandı. Skor yine de sıraya alınacak — çözmek için bir yöneticiye başvurun.
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 DEVRE

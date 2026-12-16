@@ -219,12 +219,12 @@ end-current-game-and-apply-change = 現在の試合を終了して変更を適�
 keep-current-game-and-apply-change = 現在の試合を続けて変更を適用
 ok = OK
 switch-and-clear-selection = 切り替えて選択を消去
-confirm-score = このスコアは正しいですか？
-    主審に確認してください。
-
-    黒: { $score_black }        白: { $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = 最終スコアを主審に確認してください
+confirm-final-score-countdown = 表示中のスコアは { $countdown } 後に自動的に確定されます
+add-new-goal = 新しい得点を追加
+confirm = 確定
+confirm-tie = 同点を確定
+confirm-tie-extra-time = 同点を確定すると延長に進みます
 yes = はい
 no = いいえ
 
@@ -260,10 +260,6 @@ light-score-line-2 = { light-team-name-caps }
 # 退水記録
 black-penalties = 黒チーム退水
 white-penalties = 白チーム退水
-
-# 得点編集
-final-score = 最終スコアを入力してください
-confirmation-count-down = 注意: 変更されていないスコアは { $countdown } 後に自動的に確定されます
 
 # 共通要素
 ## タイムアウト帯
@@ -435,7 +431,6 @@ portal-page-attention-info = 試合結果が受理されていません
 portal-page-attention-stats-info = スコアは受理されました。試合の統計（得点、退水）のみ未送信です。
 portal-page-attention-score = 保存された試合結果: 白 { $white } - 黒 { $black }
 portal-page-attention-remediation = 接続が確認できれば再送信、またはエラーをクリアするには破棄してください
-portal-advisory-at-game-end = 接続の問題を検出しました。スコアはキューに残ります — 管理者に解決を依頼してください。
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2ハーフ

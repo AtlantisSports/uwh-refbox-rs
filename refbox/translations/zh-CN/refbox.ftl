@@ -219,12 +219,12 @@ end-current-game-and-apply-change = 结束当前比赛并应用更改
 keep-current-game-and-apply-change = 保留当前比赛并应用更改
 ok = 确定
 switch-and-clear-selection = 切换并清除所选内容
-confirm-score = 此比分是否正确？
-    请与主裁判确认。
-
-    黑队：{ $score_black }        白队：{ $score_white }
-
-    { confirmation-count-down }
+confirm-final-score = 请与主裁判确认最终比分
+confirm-final-score-countdown = 显示的比分将在 { $countdown } 后自动确认
+add-new-goal = 添加新进球
+confirm = 确认
+confirm-tie = 确认平局
+confirm-tie-extra-time = 确认平局后将进入加时
 yes = 是
 no = 否
 
@@ -260,10 +260,6 @@ light-score-line-2 = { light-team-name-caps }
 # 罚时
 black-penalties = 黑队罚时记录
 white-penalties = 白队罚时记录
-
-# 比分编辑
-final-score = 请输入最终比分
-confirmation-count-down = 注意：未修改的比分将在 { $countdown } 后自动确认
 
 # 共享元素
 ## 暂停提示条
@@ -434,7 +430,6 @@ portal-page-attention-info = 比赛结果尚未被接受
 portal-page-attention-stats-info = 比分已被接受。尚未发送的是比赛统计（进球、罚时）。
 portal-page-attention-score = 已存储比赛结果：白队 { $white } - 黑队 { $black }
 portal-page-attention-remediation = 若连接已确认，可重试；或放弃以清除错误
-portal-advisory-at-game-end = 检测到连接问题。比分仍会排队 — 请联系管理员解决。
 
 # 2 Halves / 1 Period selector (Half Length editor)
 two-halves = 2 个半场

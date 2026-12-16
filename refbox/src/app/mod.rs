@@ -312,11 +312,10 @@ pub struct RefBoxApp {
     /// Monotonic source of revive-timer tokens (never reset; guards stale timers).
     timeout_revive_token: u64,
     portal_manager: PortalManager,
-    /// Where closing the portal detail page should land. `Some` only when the
-    /// page was opened by SEE QUEUED RESULTS on the results-waiting warning, so
-    /// the operator returns to the Settings page they were switching from;
-    /// `None` (opened from the portal tile) returns to the main page.
-    portal_detail_return: Option<ConfigPage>,
+    /// Where closing the portal detail page should land. `None` (the portal
+    /// tile tapped anywhere but the pages `PortalDetailReturn` lists) returns
+    /// to the main page.
+    portal_detail_return: Option<PortalDetailReturn>,
     /// Receiver half of the portal-manager background task's event
     /// channel. Wrapped in `Arc<Mutex<Option<_>>>` so an iced
     /// Subscription factory can clone the Arc, `.take()` the Receiver
@@ -382,7 +381,6 @@ enum AppState {
     TimeEdit(bool, Duration, Option<Duration>),
     ScoreEdit {
         scores: BlackWhiteBundle<u8>,
-        is_confirmation: bool,
     },
     PenaltyOverview(BlackWhiteBundle<usize>),
     WarningOverview(BlackWhiteBundle<usize>),
@@ -416,7 +414,9 @@ enum AppState {
     SuddenDeathEditor(SuddenDeathEdit),
     ParameterList(ListableParameter, usize),
     ConfirmationPage(ConfirmationKind),
-    ConfirmScores(BlackWhiteBundle<u8>),
+    /// The score-confirmation page. It holds no score of its own: every change goes to the
+    /// engine at once, so whatever confirms the score confirms the one on the page.
+    ConfirmScores,
     /// `scroll_index` is the current scroll offset into the detail-row
     /// list (see `make_scroll_list` in `shared_elements.rs`).
     PortalDetailPage {
@@ -533,11 +533,7 @@ fn screen_kind(state: &AppState) -> ScreenKind {
     match state {
         AppState::MainPage => ScreenKind::MainPage,
         AppState::TimeEdit(..) => ScreenKind::TimeEdit,
-        AppState::ScoreEdit {
-            is_confirmation, ..
-        } => ScreenKind::ScoreEdit {
-            is_confirmation: *is_confirmation,
-        },
+        AppState::ScoreEdit { .. } => ScreenKind::ScoreEdit,
         AppState::PenaltyOverview(_) => ScreenKind::PenaltyOverview,
         AppState::WarningOverview(_) => ScreenKind::WarningOverview,
         AppState::FoulOverview(_) => ScreenKind::FoulOverview,
@@ -595,7 +591,7 @@ fn screen_kind(state: &AppState) -> ScreenKind {
             ConfirmationKind::RestartGame => ConfirmationKindTag::RestartGame,
             ConfirmationKind::RestartLockedByGame(_) => ConfirmationKindTag::RestartLockedByGame,
         }),
-        AppState::ConfirmScores(_) => ScreenKind::ConfirmScores,
+        AppState::ConfirmScores => ScreenKind::ConfirmScores,
         AppState::PortalDetailPage { .. } => ScreenKind::PortalDetailPage,
         AppState::PortalAttentionAction { .. } => ScreenKind::PortalAttentionAction,
         AppState::BeepTestPage => ScreenKind::BeepTestPage,
@@ -1191,12 +1187,24 @@ fn use_manual_number(tm: &mut TournamentManager, typed: &str) {
     }
 }
 
-/// Where closing the portal detail page lands: back on the Settings page it
-/// was opened from (by SEE QUEUED RESULTS), or the main page otherwise.
-fn portal_detail_close_target(ret: Option<ConfigPage>) -> AppState {
+/// The page the portal detail page goes back to, where that is not the main page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PortalDetailReturn {
+    /// Opened by SEE QUEUED RESULTS on the results-waiting warning: the Settings page the
+    /// operator was switching from.
+    Settings(ConfigPage),
+    /// Opened while the score was being confirmed.
+    ConfirmScores,
+}
+
+/// Where closing the portal detail page lands: back on the page it was opened from, or the
+/// main page otherwise. The score-confirmation page only while `confirm_open`: once the score
+/// is confirmed there is nothing left to do there.
+fn portal_detail_close_target(ret: Option<PortalDetailReturn>, confirm_open: bool) -> AppState {
     match ret {
-        Some(page) => AppState::EditGameConfig(page),
-        None => AppState::MainPage,
+        Some(PortalDetailReturn::Settings(page)) => AppState::EditGameConfig(page),
+        Some(PortalDetailReturn::ConfirmScores) if confirm_open => AppState::ConfirmScores,
+        Some(PortalDetailReturn::ConfirmScores) | None => AppState::MainPage,
     }
 }
 
@@ -1231,16 +1239,27 @@ fn power_page_close_target(settings_open: bool) -> AppState {
 /// the warning is holding back: closing the detail page goes back to the
 /// warning's Settings page, with the staged edits intact. From the warning
 /// that is the page it came from; from the detail or attention page it is
-/// whatever was already recorded. From anywhere else the tile returns to the
-/// main page, as it always has.
+/// whatever was already recorded.
+///
+/// From the score-confirmation page, or the add-goal page it opens, the operator
+/// comes back to the score-confirmation page: it is the only place the score can
+/// still be fixed. From anywhere else the tile returns to the main page, as it
+/// always has.
 fn portal_detail_return_on_open(
     state: &AppState,
-    current: Option<ConfigPage>,
-) -> Option<ConfigPage> {
+    current: Option<PortalDetailReturn>,
+) -> Option<PortalDetailReturn> {
     match state {
         AppState::ConfirmationPage(ConfirmationKind::ResultsWaiting(pending)) => {
-            Some(pending.return_page())
+            Some(PortalDetailReturn::Settings(pending.return_page()))
         }
+        AppState::ConfirmScores
+        | AppState::KeypadPage(
+            KeypadPage::AddScore {
+                confirming: true, ..
+            },
+            _,
+        ) => Some(PortalDetailReturn::ConfirmScores),
         AppState::PortalDetailPage { .. } | AppState::PortalAttentionAction { .. } => current,
         _ => None,
     }
@@ -2943,6 +2962,22 @@ impl RefBoxApp {
         !matches!(self.source, GameSource::Manual)
     }
 
+    /// The team names the score-confirmation page shows for `game_number`. None for a manual
+    /// game, whose number can match a game of a schedule that is still loaded. From the source
+    /// and event in use, never the ones staged in Settings, which can still be open underneath.
+    fn confirm_page_names(&self, game_number: &str) -> BlackWhiteBundle<Option<String>> {
+        match &self.current_event_id {
+            Some(event_id) if self.uses_remote() => known_game_names(
+                self.schedule.as_ref().map(|schedule| &schedule.games),
+                self.events
+                    .get(self.source, event_id)
+                    .and_then(|event| event.teams.as_ref()),
+                game_number,
+            ),
+            _ => BlackWhiteBundle::default(),
+        }
+    }
+
     /// The timing the main page and Game info show: the config for the Current
     /// row, and the Game Block for the Next row.
     ///
@@ -3098,7 +3133,8 @@ impl RefBoxApp {
             ConfirmationOption::SeeQueuedResults => {
                 // Closing the detail page brings the operator back here, to
                 // the Settings page they were switching from.
-                self.portal_detail_return = Some(pending.return_page());
+                self.portal_detail_return =
+                    Some(PortalDetailReturn::Settings(pending.return_page()));
                 self.app_state = AppState::PortalDetailPage { scroll_index: 0 };
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
@@ -5898,7 +5934,6 @@ impl RefBoxApp {
                 let tm = self.tm.lock();
                 self.app_state = AppState::ScoreEdit {
                     scores: tm.get_scores(),
-                    is_confirmation: false,
                 };
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
@@ -5932,7 +5967,7 @@ impl RefBoxApp {
                         // cannot fail in sudden death — it accepts a stopped clock and clears any
                         // active timeout. The period check above guarantees we are in it.
                         tm.add_deciding_goal(color, 0, now).unwrap();
-                        AppState::ConfirmScores(tm.get_scores())
+                        AppState::ConfirmScores
                     } else {
                         tm.add_score(color, 0, now);
                         AppState::MainPage
@@ -5946,54 +5981,63 @@ impl RefBoxApp {
                 trace!("AppState changed to {:?}", self.app_state);
                 task
             }
-            Message::ChangeScore { color, increase } => {
-                if let AppState::ScoreEdit { ref mut scores, .. } = self.app_state {
+            Message::AddGoalInConfirm => {
+                // Opens with TEAM SCORE on and no team: the page cannot know who scored, and
+                // the operator need only tap a team to add a goal with no scorer.
+                self.app_state = AppState::KeypadPage(
+                    KeypadPage::AddScore {
+                        color: None,
+                        team_score: true,
+                        confirming: true,
+                    },
+                    0,
+                );
+                trace!("AppState changed to {:?}", self.app_state);
+                Task::none()
+            }
+            Message::ChangeScore { color, increase } => match self.app_state {
+                AppState::ScoreEdit { ref mut scores } => {
                     if increase {
                         scores[color] = scores[color].saturating_add(1);
                     } else {
                         scores[color] = scores[color].saturating_sub(1);
                     }
-                } else {
-                    unreachable!()
+                    trace!("AppState changed to {:?}", self.app_state);
+                    Task::none()
                 }
-                trace!("AppState changed to {:?}", self.app_state);
-                Task::none()
-            }
+                AppState::ConfirmScores => {
+                    let mut tm = self.tm.lock();
+                    let now = Instant::now();
+                    if !tm.change_score_in_confirm(color, increase, now) {
+                        warn!("The score was confirmed before this change, so it was not made");
+                        return Task::none();
+                    }
+                    let snapshot = tm.generate_snapshot(now);
+                    std::mem::drop(tm);
+                    match snapshot {
+                        Some(snapshot) => self.apply_snapshot(snapshot),
+                        None => {
+                            error!("Could not generate a snapshot after a score change");
+                            Task::none()
+                        }
+                    }
+                }
+                _ => unreachable!(),
+            },
             Message::ScoreEditComplete { canceled } => {
                 let mut tasks = vec![];
                 let mut tm = self.tm.lock();
-                let mut now = Instant::now();
+                let now = Instant::now();
 
-                self.app_state = if let AppState::ScoreEdit {
-                    scores,
-                    is_confirmation,
-                } = self.app_state
-                {
-                    if is_confirmation {
-                        tm.set_scores(scores, now);
-                        if let Err(e) = tm.end_confirm_pause(now) {
-                            // The background updater can end this pause first. If its tick
-                            // ended the pause but then failed to build a snapshot, the
-                            // message that would have closed this page was lost with the
-                            // error, so the page is still up while the engine has moved on.
-                            // Acting on a pause that is already over gives the operator the
-                            // outcome they asked for, so carry on rather than crash.
-                            debug!("Confirm pause had already ended: {e}");
-                        }
-                        tm.start_clock(now);
-
-                        // Update `tm` after game ends to get into Between Games
-                        now += Duration::from_millis(2);
-                        tm.update(now).unwrap();
-                        AppState::MainPage
-                    } else if !canceled {
+                self.app_state = if let AppState::ScoreEdit { scores } = self.app_state {
+                    if !canceled {
                         if tm.current_period() == GamePeriod::SuddenDeath
                             && (scores.black != scores.white)
                         {
                             // Safe: see Message::AddNewScore — pause_for_confirm cannot fail in
                             // sudden death, and the period check above guarantees we are in it.
                             tm.set_deciding_scores(scores, now).unwrap();
-                            AppState::ConfirmScores(scores)
+                            AppState::ConfirmScores
                         } else {
                             tm.set_scores(scores, now);
                             AppState::MainPage
@@ -6558,28 +6602,26 @@ impl RefBoxApp {
                         let mut tm = self.tm.lock();
                         let now = Instant::now();
 
-                        // `confirming` is tested first: in sudden death both hold, and
-                        // `add_deciding_goal` ignores a goal while the window is open.
-                        let decides_sudden_death =
-                            !confirming && tm.current_period() == GamePeriod::SuddenDeath;
-                        let added = if confirming {
-                            tm.add_goal_in_confirm(color, player, now)
-                        } else if decides_sudden_death {
-                            // Safe: add_deciding_goal's only Err comes from pause_for_confirm,
-                            // which cannot fail in sudden death (it accepts a stopped clock and
-                            // clears any active timeout), and the period check above guarantees
-                            // we are in it.
-                            tm.add_deciding_goal(color, player, now).unwrap();
-                            true
-                        } else {
-                            tm.add_score(color, player, now);
-                            true
+                        let kind = goal_kind(confirming, tm.current_period());
+                        let added = match kind {
+                            GoalKind::InConfirm => tm.add_goal_in_confirm(color, player, now),
+                            GoalKind::DecidesSuddenDeath => {
+                                // Safe: add_deciding_goal's only Err comes from
+                                // pause_for_confirm, which cannot fail in sudden death (it
+                                // accepts a stopped clock and clears any active timeout), and
+                                // `goal_kind` guarantees we are in it.
+                                tm.add_deciding_goal(color, player, now).unwrap();
+                                true
+                            }
+                            GoalKind::InPlay => {
+                                tm.add_score(color, player, now);
+                                true
+                            }
                         };
                         let app_state = page_after_add_goal(
                             confirming,
-                            decides_sudden_death,
+                            kind == GoalKind::DecidesSuddenDeath,
                             tm.in_score_confirm_pause(),
-                            tm.get_scores(),
                         );
 
                         if added {
@@ -6608,13 +6650,8 @@ impl RefBoxApp {
                             _
                         )
                     );
-                    let tm = self.tm.lock();
-                    page_after_add_goal(
-                        confirming,
-                        false,
-                        tm.in_score_confirm_pause(),
-                        tm.get_scores(),
-                    )
+                    let window_open = self.tm.lock().in_score_confirm_pause();
+                    page_after_add_goal(confirming, false, window_open)
                 };
                 trace!("AppState changed to {:?}", self.app_state);
                 task
@@ -6721,9 +6758,8 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::OpenPortalDetailPage => {
-                // Opened from the tile. Closing returns to the main page,
-                // unless the tile was tapped on the results-waiting warning
-                // or on a page SEE QUEUED RESULTS led to.
+                // Opened from the tile. Closing returns to the main page, with
+                // the exceptions `portal_detail_return_on_open` lists.
                 self.portal_detail_return =
                     portal_detail_return_on_open(&self.app_state, self.portal_detail_return);
                 self.app_state = AppState::PortalDetailPage { scroll_index: 0 };
@@ -6731,7 +6767,8 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::ClosePortalDetailPage => {
-                match portal_detail_close_target(self.portal_detail_return.take()) {
+                let confirm_open = self.tm.lock().in_score_confirm_pause();
+                match portal_detail_close_target(self.portal_detail_return.take(), confirm_open) {
                     // The tile may have been tapped from inside Settings, which this leaves.
                     AppState::MainPage => self.close_settings(),
                     target => {
@@ -8652,7 +8689,7 @@ impl RefBoxApp {
                     if stale {
                         return task;
                     }
-                    self.app_state = AppState::ConfirmScores(self.snapshot.scores);
+                    self.app_state = AppState::ConfirmScores;
                     trace!("AppState changed to {:?}", self.app_state);
                 } else if stale {
                     warn!("Dropping a stale score-confirmation tick for a restarted game");
@@ -8671,7 +8708,7 @@ impl RefBoxApp {
                     let mut tm = self.tm.lock();
                     let now = Instant::now();
                     if let Err(e) = tm.end_confirm_pause(now) {
-                        // See `Message::ScoreConfirmation`: the updater can have ended this
+                        // See `Message::ConfirmFinalScore`: the updater can have ended this
                         // pause already, leaving the page up. Not a crash.
                         debug!("Confirm pause had already ended: {e}");
                     }
@@ -8684,36 +8721,42 @@ impl RefBoxApp {
                 }
                 task
             }
-            Message::ScoreConfirmation { correct } => {
+            Message::ConfirmFinalScore { tie } => {
+                let mut tm = self.tm.lock();
+                let now = Instant::now();
+                let scores = tm.get_scores();
+                if !confirm_tap_matches(tie, scores) {
+                    info!(
+                        "Ignoring a score confirmation: the button was drawn for {}, and the \
+                         score is now {scores}",
+                        if tie { "a tie" } else { "a decided game" }
+                    );
+                    return Task::none();
+                }
                 info!("Manual Score confirmation");
-                self.app_state = if let AppState::ConfirmScores(scores) = self.app_state {
-                    if correct {
-                        let now = Instant::now();
-                        let mut tm = self.tm.lock();
-
-                        tm.set_scores(scores, now);
-                        if let Err(e) = tm.end_confirm_pause(now) {
-                            // The background updater can end this pause first. If its tick
-                            // ended the pause but then failed to build a snapshot, the
-                            // message that would have closed this page was lost with the
-                            // error, so the page is still up while the engine has moved on.
-                            // Acting on a pause that is already over gives the operator the
-                            // outcome they asked for, so carry on rather than crash.
-                            debug!("Confirm pause had already ended: {e}");
-                        }
-                        AppState::MainPage
-                    } else {
-                        AppState::ScoreEdit {
-                            scores,
-                            is_confirmation: true,
-                        }
+                if let Err(e) = tm.end_confirm_pause(now) {
+                    // The background updater can end this pause first. If its tick
+                    // ended the pause but then failed to build a snapshot, the
+                    // message that would have closed this page was lost with the
+                    // error, so the page is still up while the engine has moved on.
+                    // Acting on a pause that is already over gives the operator the
+                    // outcome they asked for, so carry on rather than crash.
+                    debug!("Confirm pause had already ended: {e}");
+                }
+                let snapshot = tm.generate_snapshot(now);
+                std::mem::drop(tm);
+                let task = match snapshot {
+                    Some(snapshot) => self.apply_snapshot(snapshot),
+                    None => {
+                        // Only when the pause was already over and the break's clock has run
+                        // out since. The next tick brings the app up to date.
+                        warn!("No snapshot after confirming the score; waiting for the next tick");
+                        Task::none()
                     }
-                } else {
-                    unreachable!()
                 };
-
+                self.app_state = AppState::MainPage;
                 trace!("AppState changed to {:?}", self.app_state);
-                Task::none()
+                task
             }
             Message::AutoConfirmScores(update) => {
                 info!("Autoconfirming");
@@ -8835,7 +8878,7 @@ impl RefBoxApp {
                 let task = self.apply_snapshot(snapshot);
 
                 if opens {
-                    self.app_state = AppState::ConfirmScores(self.snapshot.scores);
+                    self.app_state = AppState::ConfirmScores;
                     trace!("AppState changed to {:?}", self.app_state);
                 }
 
@@ -10397,16 +10440,8 @@ impl RefBoxApp {
                 self.time_edit_old.0,
                 self.time_edit_old.1,
             ),
-            AppState::ScoreEdit {
-                scores,
-                is_confirmation,
-            } => build_score_edit_view(
-                data,
-                scores,
-                is_confirmation,
-                self.snapshot.conf_pause_time,
-                self.snapshot.scores,
-            ),
+            AppState::ScoreEdit { scores } =>
+                build_score_edit_view(data, scores, self.snapshot.scores),
             AppState::PenaltyOverview(indices) => build_penalty_overview_page(
                 data,
                 self.pen_edit.get_printable_lists(Instant::now()).unwrap(),
@@ -10549,13 +10584,25 @@ impl RefBoxApp {
             AppState::ConfirmationPage(ref kind) => {
                 build_confirmation_page(data, kind)
             }
-            AppState::ConfirmScores(scores) =>
+            AppState::ConfirmScores => {
+                // Read under one lock, so the scores, the button and the note always agree.
+                let (scores, outcome, show_countdown, game_number) = {
+                    let tm = self.tm.lock();
+                    (
+                        tm.get_scores(),
+                        tm.confirm_outcome(),
+                        tm.confirm_countdown_running(),
+                        tm.game_number(),
+                    )
+                };
                 build_score_confirmation_page(
                     data,
                     scores,
-                    self.snapshot.conf_pause_time,
-                    self.uses_remote() && self.current_event_id.is_some(),
-                ),
+                    self.confirm_page_names(&game_number),
+                    outcome,
+                    show_countdown,
+                )
+            }
             AppState::PortalDetailPage { scroll_index } =>
                 build_portal_detail_page(
                     data,
@@ -10710,10 +10757,7 @@ impl RefBoxApp {
         .padding(PADDING);
 
         match self.app_state {
-            AppState::ScoreEdit {
-                is_confirmation, ..
-            } if is_confirmation => {}
-            AppState::ConfirmScores(_) => {}
+            AppState::ConfirmScores => {}
             // The power page has its own Back button and no game controls.
             AppState::PowerPage => {}
             // BeepTest mode has its own bottom action row; the timeout ribbon
@@ -13169,6 +13213,35 @@ fn goal_tap_is_a_repeat(
     repeat
 }
 
+/// What a goal entered on the add-goal page is to the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GoalKind {
+    /// Added while the score is being confirmed.
+    InConfirm,
+    /// Ends sudden death, and opens the score-confirmation window.
+    DecidesSuddenDeath,
+    InPlay,
+}
+
+/// `confirming` is tested first: in sudden death both hold, and `add_deciding_goal` ignores a
+/// goal while the window is open.
+fn goal_kind(confirming: bool, period: GamePeriod) -> GoalKind {
+    if confirming {
+        GoalKind::InConfirm
+    } else if period == GamePeriod::SuddenDeath {
+        GoalKind::DecidesSuddenDeath
+    } else {
+        GoalKind::InPlay
+    }
+}
+
+/// Whether a tap on the confirm button still means what the operator saw. The score can change
+/// between the button being drawn and the tap landing; the page then shows its new label and
+/// waits for another tap.
+fn confirm_tap_matches(tie: bool, scores: BlackWhiteBundle<u8>) -> bool {
+    tie != scores.are_not_equal()
+}
+
 /// Where APPLY or CANCEL on the add-goal page goes. Opened from the score-confirmation page
 /// (`confirming`), back there while the window is still open. Opened during play, the main
 /// page, unless the goal decided sudden death and so opened the window itself.
@@ -13176,10 +13249,9 @@ fn page_after_add_goal(
     confirming: bool,
     decided_sudden_death: bool,
     window_open: bool,
-    scores: BlackWhiteBundle<u8>,
 ) -> AppState {
     if decided_sudden_death || (confirming && window_open) {
-        AppState::ConfirmScores(scores)
+        AppState::ConfirmScores
     } else {
         AppState::MainPage
     }
@@ -13191,7 +13263,6 @@ mod page_after_add_goal_tests {
 
     #[test]
     fn page_after_add_goal_table() {
-        let scores = BlackWhiteBundle { black: 2, white: 1 };
         // (confirming, decided sudden death, window open, goes to the confirm page)
         let table = [
             // Opened from the confirm page: back there while there is a score to confirm.
@@ -13204,9 +13275,9 @@ mod page_after_add_goal_tests {
             (false, true, true, true),
         ];
         for (confirming, decided_sudden_death, window_open, confirm_page) in table {
-            let page = page_after_add_goal(confirming, decided_sudden_death, window_open, scores);
+            let page = page_after_add_goal(confirming, decided_sudden_death, window_open);
             let expected = if confirm_page {
-                matches!(page, AppState::ConfirmScores(s) if s == scores)
+                matches!(page, AppState::ConfirmScores)
             } else {
                 matches!(page, AppState::MainPage)
             };
@@ -13216,6 +13287,40 @@ mod page_after_add_goal_tests {
                  window open {window_open}: {page:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod confirm_page_tests {
+    use super::*;
+
+    /// A goal from the confirm page is added inside the open window, in sudden death too:
+    /// there the window is already open, so the engine would ignore a second deciding goal.
+    #[test]
+    fn goal_kind_table() {
+        for (confirming, period, kind) in [
+            (true, GamePeriod::SuddenDeath, GoalKind::InConfirm),
+            (true, GamePeriod::SecondHalf, GoalKind::InConfirm),
+            (false, GamePeriod::SuddenDeath, GoalKind::DecidesSuddenDeath),
+            (false, GamePeriod::SecondHalf, GoalKind::InPlay),
+            (false, GamePeriod::BetweenGames, GoalKind::InPlay),
+        ] {
+            assert_eq!(goal_kind(confirming, period), kind, "{confirming} {period}");
+        }
+    }
+
+    #[test]
+    fn a_confirm_tap_counts_only_for_the_label_it_was_drawn_with() {
+        let level = BlackWhiteBundle { black: 3, white: 3 };
+        for decided in [
+            BlackWhiteBundle { black: 4, white: 3 },
+            BlackWhiteBundle { black: 3, white: 4 },
+        ] {
+            assert!(confirm_tap_matches(false, decided));
+            assert!(!confirm_tap_matches(true, decided));
+        }
+        assert!(confirm_tap_matches(true, level));
+        assert!(!confirm_tap_matches(false, level));
     }
 }
 
@@ -14807,12 +14912,31 @@ mod source_tap_tests {
 
     #[test]
     fn closing_the_detail_page_opened_from_the_warning_returns_to_settings() {
+        for confirm_open in [true, false] {
+            assert!(matches!(
+                portal_detail_close_target(
+                    Some(PortalDetailReturn::Settings(ConfigPage::App)),
+                    confirm_open
+                ),
+                AppState::EditGameConfig(ConfigPage::App)
+            ));
+            assert!(matches!(
+                portal_detail_close_target(None, confirm_open),
+                AppState::MainPage
+            ));
+        }
+    }
+
+    /// Otherwise there would be no way back to fix the score.
+    #[test]
+    fn closing_the_detail_page_opened_from_the_confirm_page_returns_there_while_it_is_open() {
+        let ret = Some(PortalDetailReturn::ConfirmScores);
         assert!(matches!(
-            portal_detail_close_target(Some(ConfigPage::App)),
-            AppState::EditGameConfig(ConfigPage::App)
+            portal_detail_close_target(ret, true),
+            AppState::ConfirmScores
         ));
         assert!(matches!(
-            portal_detail_close_target(None),
+            portal_detail_close_target(ret, false),
             AppState::MainPage
         ));
     }
@@ -14832,27 +14956,43 @@ mod source_tap_tests {
             event_id: "e1".to_string(),
             game_number: "3".to_string(),
         };
-        let cases: Vec<(AppState, Option<ConfigPage>, Option<ConfigPage>)> = vec![
+        let settings = |page| Some(PortalDetailReturn::Settings(page));
+        let confirm = Some(PortalDetailReturn::ConfirmScores);
+        let add_goal = |confirming| {
+            AppState::KeypadPage(
+                KeypadPage::AddScore {
+                    color: None,
+                    team_score: true,
+                    confirming,
+                },
+                0,
+            )
+        };
+        let cases: Vec<(
+            AppState,
+            Option<PortalDetailReturn>,
+            Option<PortalDetailReturn>,
+        )> = vec![
             // On the warning: return to the page the switch came from.
             (
                 AppState::ConfirmationPage(ConfirmationKind::ResultsWaiting(PendingSwitch::Tap(
                     GameSource::Custom,
                 ))),
                 None,
-                Some(ConfigPage::Game),
+                settings(ConfigPage::Game),
             ),
             (
                 AppState::ConfirmationPage(ConfirmationKind::ResultsWaiting(PendingSwitch::Apply(
                     ConfigPage::App,
                 ))),
                 None,
-                Some(ConfigPage::App),
+                settings(ConfigPage::App),
             ),
             // On the detail or attention page: keep what was recorded.
             (
                 AppState::PortalDetailPage { scroll_index: 2 },
-                Some(ConfigPage::App),
-                Some(ConfigPage::App),
+                settings(ConfigPage::App),
+                settings(ConfigPage::App),
             ),
             (AppState::PortalDetailPage { scroll_index: 0 }, None, None),
             (
@@ -14860,15 +15000,25 @@ mod source_tap_tests {
                     item_id: item,
                     discard_armed: false,
                 },
-                Some(ConfigPage::Game),
-                Some(ConfigPage::Game),
+                settings(ConfigPage::Game),
+                settings(ConfigPage::Game),
             ),
+            (
+                AppState::PortalDetailPage { scroll_index: 0 },
+                confirm,
+                confirm,
+            ),
+            // While the score is being confirmed: back to the confirm page, from the add-goal
+            // page it opens too, but not from the same page opened during play.
+            (AppState::ConfirmScores, None, confirm),
+            (add_goal(true), settings(ConfigPage::Game), confirm),
+            (add_goal(false), None, None),
             // Anywhere else: the main page, even with a stale value recorded.
-            (AppState::MainPage, Some(ConfigPage::Game), None),
+            (AppState::MainPage, settings(ConfigPage::Game), None),
             (AppState::EditGameConfig(ConfigPage::Game), None, None),
             (
                 AppState::ConfirmationPage(ConfirmationKind::GameNumberChangedFromApply),
-                Some(ConfigPage::Game),
+                settings(ConfigPage::Game),
                 None,
             ),
         ];
@@ -16474,11 +16624,9 @@ mod screen_kind_tests {
         same_kind(
             AppState::ScoreEdit {
                 scores: BlackWhiteBundle { black: 0, white: 0 },
-                is_confirmation: false,
             },
             AppState::ScoreEdit {
                 scores: BlackWhiteBundle { black: 3, white: 5 },
-                is_confirmation: false,
             },
         );
         // Overviews: their scroll indices.
@@ -16539,11 +16687,6 @@ mod screen_kind_tests {
                 backup_available: true,
             },
         );
-        // ConfirmScores: the scores.
-        same_kind(
-            AppState::ConfirmScores(BlackWhiteBundle { black: 0, white: 0 }),
-            AppState::ConfirmScores(BlackWhiteBundle { black: 4, white: 2 }),
-        );
         // ConfirmationPage: the payload.
         same_kind(
             AppState::ConfirmationPage(ConfirmationKind::Error("one".to_string())),
@@ -16577,12 +16720,8 @@ mod screen_kind_tests {
         different_kind(
             AppState::ScoreEdit {
                 scores: BlackWhiteBundle { black: 1, white: 1 },
-                is_confirmation: true,
             },
-            AppState::ScoreEdit {
-                scores: BlackWhiteBundle { black: 1, white: 1 },
-                is_confirmation: false,
-            },
+            AppState::ConfirmScores,
         );
         different_kind(
             AppState::ParameterEditor(LengthParameter::Half, Duration::from_secs(600), false),
@@ -16592,10 +16731,7 @@ mod screen_kind_tests {
             AppState::ConfirmationPage(ConfirmationKind::Error("x".to_string())),
             AppState::ConfirmationPage(ConfirmationKind::RestartGame),
         );
-        different_kind(
-            AppState::MainPage,
-            AppState::ConfirmScores(BlackWhiteBundle { black: 1, white: 1 }),
-        );
+        different_kind(AppState::MainPage, AppState::ConfirmScores);
     }
 }
 
@@ -16613,10 +16749,6 @@ mod untag_tests {
 
     fn scores() -> BlackWhiteBundle<u8> {
         BlackWhiteBundle { black: 2, white: 1 }
-    }
-
-    fn confirm_scores() -> AppState {
-        AppState::ConfirmScores(scores())
     }
 
     fn penalty_keypad(number: u32) -> AppState {
@@ -16703,7 +16835,7 @@ mod untag_tests {
             for message in messages.clone() {
                 let tagged = tap(&keypad, message);
                 assert_eq!(
-                    untag(tagged.clone(), screen_kind(&confirm_scores())),
+                    untag(tagged.clone(), screen_kind(&AppState::ConfirmScores)),
                     None,
                     "{tagged:?}"
                 );
@@ -16741,7 +16873,7 @@ mod untag_tests {
         for (keypad, cancel) in cancels {
             let tagged = tap(&keypad, cancel);
             assert_eq!(
-                untag(tagged.clone(), screen_kind(&confirm_scores())),
+                untag(tagged.clone(), screen_kind(&AppState::ConfirmScores)),
                 None,
                 "{tagged:?}"
             );
@@ -16806,7 +16938,7 @@ mod untag_tests {
             assert_eq!(
                 untag(
                     tap(&AppState::MainPage, release.clone()),
-                    screen_kind(&confirm_scores())
+                    screen_kind(&AppState::ConfirmScores)
                 ),
                 Some(release)
             );
@@ -16846,7 +16978,11 @@ mod untag_tests {
             Message::PortalUiTick,
             Message::RecvSchedule(event, schedule, 0),
         ];
-        for now_on in [AppState::MainPage, confirm_scores(), penalty_keypad(7)] {
+        for now_on in [
+            AppState::MainPage,
+            AppState::ConfirmScores,
+            penalty_keypad(7),
+        ] {
             for message in messages.clone() {
                 assert_eq!(untag(message.clone(), screen_kind(&now_on)), Some(message));
             }
@@ -16891,18 +17027,25 @@ mod untag_tests {
                 "{tagged:?} onto {new:?}"
             );
         };
-        let score_edit = |is_confirmation| AppState::ScoreEdit {
-            scores: scores(),
-            is_confirmation,
-        };
+        let score_edit = AppState::ScoreEdit { scores: scores() };
 
-        // confirmation_after_the_window_closed_is_dropped
-        for correct in [true, false] {
+        // confirmation_after_the_window_closed_is_dropped, the second half of a double tap
+        // included
+        for message in [
+            Message::ConfirmFinalScore { tie: true },
+            Message::ConfirmFinalScore { tie: false },
+            Message::AddGoalInConfirm,
+            Message::ChangeScore {
+                color: Color::White,
+                increase: true,
+            },
+        ] {
             dropped(
-                &confirm_scores(),
-                Message::ScoreConfirmation { correct },
+                &AppState::ConfirmScores,
+                message.clone(),
                 &AppState::MainPage,
             );
+            passed(&AppState::ConfirmScores, message, &AppState::ConfirmScores);
         }
 
         // stale_add_goal_cancel_does_not_leave_the_confirm_screen
@@ -16910,25 +17053,20 @@ mod untag_tests {
             dropped(
                 &add_goal_page(),
                 Message::AddScoreComplete { canceled },
-                &confirm_scores(),
+                &AppState::ConfirmScores,
             );
         }
 
         // repeat_score_edit_done_is_dropped
         let done = Message::ScoreEditComplete { canceled: false };
-        dropped(&score_edit(true), done.clone(), &AppState::MainPage);
-        dropped(&score_edit(true), done, &confirm_scores());
+        dropped(&score_edit, done.clone(), &AppState::MainPage);
+        dropped(&score_edit, done, &AppState::ConfirmScores);
 
         // first_tap_on_its_own_screen_passes
         passed(
-            &confirm_scores(),
-            Message::ScoreConfirmation { correct: true },
-            &confirm_scores(),
-        );
-        passed(
-            &score_edit(true),
+            &score_edit,
             Message::ScoreEditComplete { canceled: false },
-            &score_edit(true),
+            &score_edit,
         );
         for canceled in [true, false] {
             passed(
@@ -16940,34 +17078,34 @@ mod untag_tests {
 
         // edit_taps_after_the_screen_changed_are_dropped
         dropped(
-            &score_edit(false),
+            &score_edit,
             Message::ChangeScore {
                 color: Color::White,
                 increase: true,
             },
-            &confirm_scores(),
+            &AppState::ConfirmScores,
         );
         for message in [
             Message::KeypadButtonPress(KeypadButton::One),
             Message::SelectPlayerNumber(7),
             Message::ChangeColor(Some(Color::White)),
         ] {
-            dropped(&add_goal_page(), message, &confirm_scores());
+            dropped(&add_goal_page(), message, &AppState::ConfirmScores);
         }
         dropped(
             &time_edit(60),
             Message::TimeEditComplete { canceled: false },
-            &confirm_scores(),
+            &AppState::ConfirmScores,
         );
 
         // edit_taps_on_their_own_screen_pass
         passed(
-            &score_edit(false),
+            &score_edit,
             Message::ChangeScore {
                 color: Color::White,
                 increase: true,
             },
-            &score_edit(false),
+            &score_edit,
         );
         for message in [
             Message::KeypadButtonPress(KeypadButton::One),

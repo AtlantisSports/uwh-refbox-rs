@@ -144,19 +144,6 @@ pub(crate) fn token_status_after_error(e: Box<dyn std::error::Error>) -> TokenSt
     }
 }
 
-/// What the row shows after a login that got no usable answer. `None` = leave it as it is.
-pub(crate) fn token_status_after_failed_login(
-    holds_key: bool,
-    e: Box<dyn std::error::Error>,
-) -> Option<TokenStatus> {
-    match token_status_after_error(e) {
-        TokenStatus::NoConnection if holds_key => Some(TokenStatus::NoConnection),
-        // With no key there is nothing to recheck: the row asks for a login again.
-        TokenStatus::NoConnection => Some(TokenStatus::Rejected),
-        _ => None,
-    }
-}
-
 /// Whether to check the key again. Only while the operator is looking at "No Connection".
 pub(crate) fn token_recheck_due(
     clock: RetryClock,
@@ -415,20 +402,6 @@ mod test {
     #[test]
     fn an_error_answer_is_a_rejection() {
         assert_eq!(token_status_after_error("401".into()), Rejected);
-    }
-
-    #[tokio::test]
-    async fn a_login_that_could_not_connect() {
-        let e = asking_fails(UNREACHABLE).await;
-        assert_eq!(token_status_after_failed_login(true, e), Some(NoConnection));
-        let e = asking_fails(UNREACHABLE).await;
-        assert_eq!(token_status_after_failed_login(false, e), Some(Rejected));
-        for holds_key in [true, false] {
-            assert_eq!(
-                token_status_after_failed_login(holds_key, "500".into()),
-                None
-            );
-        }
     }
 
     #[test]

@@ -49,6 +49,10 @@ telling a server error apart from a rejection (it counts as a rejection, as in t
   by BACK or by the Portal tile.
 - A login attempt that cannot reach the site ends on "No Connection", or on "Tap to Connect" if no token is held, never on "Checking...".
 
+
+## Added from review
+- A login turned down by the site, and CANCEL back to another event, also leave the row true: the key is checked afresh for the event shown.
+
 ## Approaches
 1. **Chosen: the refbox's existing once-a-second tick**, with the "is a retry due?" rule in one small function that tests can call.
 2. Retry when the background check turns green: no extra requests, but that check is about the linked event, so a refbox with no

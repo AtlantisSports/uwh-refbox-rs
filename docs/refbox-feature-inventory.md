@@ -1003,8 +1003,9 @@ Remote layout (a row of source buttons, then three full-width rows):
   page to enter a code. Red means the site rejected the key (any error answer counts, a server error
   included) or no key is held, and also greys COURT and GAME. "No Connection" means the site could not
   be reached, so nothing is known about the key: COURT and GAME stay usable, and the key is checked
-  again every 15 seconds while this page is open, with the label left as it is during each check. A
-  login attempt that cannot reach the site ends on "No Connection", or on red when no key is held ·
+  again 15 seconds after each failed check ended while this page is open, with the label left as it is
+  meanwhile. After a login that brings no key, and after CANCEL brings back another event, the box is
+  checked afresh for the event shown ·
   Remote layout. Pressable, and showing a status, only when an event is held;
   otherwise the box is blank and greyed. Tapping during a game opens SCR-CONFIRM-11 instead ·
   Portal login page (SCR-PORTALLOGIN), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
@@ -1871,10 +1872,9 @@ check `refbox/src/app/mod.rs:5880`, reopened `refbox/src/app/mod.rs:7802`. It us
   Options page; (b) the code is wrong, or the site was not expecting this refbox: SCR-CONFIRM-05;
   (c) the site sends a key that is empty or cannot be used: SCR-CONFIRM-06. (d) No answer within 10
   seconds, a network failure, or any other error answer from the site (any other status, or a reply
-  without a key or a known reason): nothing is shown on screen (a log line only), and ACCESS TOKEN
-  keeps showing "Checking..." until Settings is left and opened again, which checks a saved key
-  afresh, or shows "Tap to Connect" with no check if there is none. Switching to another Settings
-  page and back to Game Options does not re-check. (e) An
+  without a key or a known reason): nothing is shown on screen (a log line only). After (b), (c) and
+  (d), if the held event is still the one the code was sent for, ACCESS TOKEN checks the saved key
+  afresh and shows the result, or shows "Tap to Connect" at once if there is none. (e) An
   answer from a site the refbox has since switched away from is thrown away silently and the screen
   does not change. (f) If the operator has left Settings before the answer arrives (during the
   up-to-10-second wait), nothing on screen changes, whatever the answer, and one log line says so:
@@ -3221,7 +3221,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   greyed; the site not reached, or the request refused before leaving the computer: a red tile only,
   with REFRESH still usable, cleared by the next check that reaches the site. Nothing else is shown.
   The key is also checked, separately, when Settings is opened, an event is picked and the site
-  changes, and every 15 seconds while Game Options shows "No Connection" (SCR-GAMEOPTS-16) · 6v6 / 3v3 / Rugby / Beep Test (custom site) · SCR-BANNER-08,
+  changes, after a login that brings no key, when CANCEL brings back another event, and 15 seconds
+  after each failed check while Game Options shows "No Connection" (SCR-GAMEOPTS-16) · 6v6 / 3v3 / Rugby / Beep Test (custom site) · SCR-BANNER-08,
   SCR-PORTALDETAIL-04,
   SCR-GAMEOPTS-16, SCR-GAMEINFO-04, SCR-GAMEINFO-06 · timing
   `refbox/src/portal_manager/health.rs:20`, `refbox/src/portal_manager/health.rs:24`,
@@ -3255,7 +3256,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   an event already staged; and at launch for a restored Portal link, once the event list has arrived
   and only if the event is in it. When the site could not be reached and the schedule or the team list
   is still missing, the missing one is asked for again 15 seconds after the last attempt ended, until
-  it loads. This holds for the Portal and custom sites, and only for the event in use. A site that
+  it loads. This holds for the Portal and custom sites, and only for the event linked or picked in
+  Settings. A site that
   answers, even with an error, is not asked again. A schedule or team list already loaded is never
   fetched on a timer. Each schedule fetch also asks the site
   for referee names; if that fails the schedule still loads and referees show "-". A failed schedule

@@ -9654,7 +9654,8 @@ impl RefBoxApp {
             // On MANUAL the tile is `Some` while results are still waiting to be
             // sent, so the operator can reach the waiting-results page and
             // discard them; with nothing waiting it stays `None` (ruling
-            // 2026-11-06). See `portal_tile_shown`.
+            // 2026-11-06). In Beep Test it is always `None`. See
+            // `portal_tile_shown`.
             portal_indicator: if portal_tile_shown(
                 self.config.mode,
                 self.uses_remote(),

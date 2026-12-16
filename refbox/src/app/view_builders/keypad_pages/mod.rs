@@ -174,8 +174,9 @@ pub(in super::super) fn build_keypad_page<'a>(
                 Length::Shrink
             }),
             match page {
-                KeypadPage::AddScore { color, team_score } =>
-                    make_score_add_page(color, team_score, player_num),
+                KeypadPage::AddScore {
+                    color, team_score, ..
+                } => make_score_add_page(color, team_score, player_num),
                 KeypadPage::Penalty(origin, color, kind, foul) => {
                     make_penalty_edit_page(
                         EntryFooter {
@@ -325,14 +326,14 @@ fn widest_panel_value(page: &KeypadPage) -> String {
 fn panel_role(page: &KeypadPage, collect_scorer_cap_num: bool) -> PanelRole {
     match page {
         // A team goal names no individual, so it takes the same greyed panel an
-        // equal foul and a team warning do.
-        KeypadPage::AddScore { color, team_score } => {
-            if *team_score {
-                PanelRole::TeamEntry
-            } else {
-                PanelRole::Player(*color)
-            }
-        }
+        // equal foul and a team warning do. So does a goal with no team tapped yet:
+        // a cap number means nothing without a team.
+        KeypadPage::AddScore {
+            color, team_score, ..
+        } => match color {
+            Some(color) if !*team_score => PanelRole::Player(*color),
+            _ => PanelRole::TeamEntry,
+        },
         KeypadPage::Penalty(_, color, _, _) => PanelRole::Player(*color),
         KeypadPage::FoulAdd { .. } | KeypadPage::WarningAdd { .. } if !collect_scorer_cap_num => {
             PanelRole::TeamEntry
@@ -550,8 +551,9 @@ mod tests {
     fn a_new_entry_is_never_unchanged() {
         let pages = [
             KeypadPage::AddScore {
-                color: GameColor::Black,
+                color: Some(GameColor::Black),
                 team_score: false,
+                confirming: false,
             },
             KeypadPage::Penalty(
                 None,
@@ -654,8 +656,9 @@ mod tests {
         let cases: &[(KeypadPage, PanelRole)] = &[
             (
                 KeypadPage::AddScore {
-                    color: GameColor::Black,
+                    color: Some(GameColor::Black),
                     team_score: false,
+                    confirming: false,
                 },
                 PanelRole::Player(GameColor::Black),
             ),
@@ -663,8 +666,27 @@ mod tests {
             // warning does.
             (
                 KeypadPage::AddScore {
-                    color: GameColor::Black,
+                    color: Some(GameColor::Black),
                     team_score: true,
+                    confirming: false,
+                },
+                PanelRole::TeamEntry,
+            ),
+            // No team tapped yet: a cap number would mean nothing, whatever
+            // TEAM SCORE is set to.
+            (
+                KeypadPage::AddScore {
+                    color: None,
+                    team_score: false,
+                    confirming: true,
+                },
+                PanelRole::TeamEntry,
+            ),
+            (
+                KeypadPage::AddScore {
+                    color: None,
+                    team_score: true,
+                    confirming: true,
                 },
                 PanelRole::TeamEntry,
             ),
@@ -793,8 +815,9 @@ mod tests {
             ),
             (
                 KeypadPage::AddScore {
-                    color: GameColor::Black,
+                    color: Some(GameColor::Black),
                     team_score: false,
+                    confirming: false,
                 },
                 PanelRole::Player(GameColor::Black),
             ),
@@ -833,12 +856,14 @@ mod tests {
     fn nothing_a_page_can_show_is_longer_than_the_value_width_reserved_for_it() {
         let pages = [
             KeypadPage::AddScore {
-                color: GameColor::Black,
+                color: Some(GameColor::Black),
                 team_score: false,
+                confirming: false,
             },
             KeypadPage::AddScore {
-                color: GameColor::Black,
+                color: Some(GameColor::Black),
                 team_score: true,
+                confirming: false,
             },
             KeypadPage::Penalty(
                 None,
@@ -908,8 +933,9 @@ mod tests {
     #[test]
     fn panel_value_shows_a_dash_where_no_player_is_named() {
         let page = KeypadPage::AddScore {
-            color: GameColor::Black,
+            color: Some(GameColor::Black),
             team_score: false,
+            confirming: false,
         };
 
         // Team entry — an equal foul or a team warning names nobody, ever.

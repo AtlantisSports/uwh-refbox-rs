@@ -224,12 +224,41 @@ pub(in super::super) fn team_timeout_in_grace(
     (team_timeout_duration.as_secs() as u16).saturating_sub(remaining) < TIMEOUT_GRACE_SECS
 }
 
+/// Whether the score-confirmation window is open. Keyed on the window and not on the
+/// page, so every page the operator can reach while it is open is covered.
+fn confirm_window_open(snapshot: &GameSnapshot) -> bool {
+    snapshot.conf_pause_time.is_some()
+}
+
+/// Whether a tap on the time bar edits the time or, in rugby, plays or pauses the clock.
+/// Not while the score is being confirmed: starting the clock then would end the game
+/// without a confirmed score.
+fn time_bar_takes_taps(snapshot: &GameSnapshot, editing_time: bool) -> bool {
+    !editing_time && !confirm_window_open(snapshot)
+}
+
 pub(in super::super) fn build_timeout_ribbon<'a>(
     snapshot: &GameSnapshot,
     tm: &SharedGame,
     mode: Mode,
     revive_hold: Option<(GameColor, RevivePhase)>,
 ) -> Row<'a, Message> {
+    // The period is over, but the engine would still accept a timeout until the score is
+    // confirmed, so the buttons are drawn greyed with nothing to press.
+    if confirm_window_open(snapshot) {
+        return row![
+            make_multi_label_button((fl!("dark-timeout-line-1"), fl!("dark-timeout-line-2")))
+                .style(black_button),
+            make_multi_label_button((fl!("ref-timeout-line-1"), fl!("ref-timeout-line-2")))
+                .style(yellow_button),
+            make_multi_label_button((fl!("penalty-shot-line-1"), fl!("penalty-shot-line-2")))
+                .style(red_button),
+            make_multi_label_button((fl!("light-timeout-line-1"), fl!("light-timeout-line-2")))
+                .style(white_button),
+        ]
+        .spacing(SPACING);
+    }
+
     let tm = tm.lock();
     let black_phase = match revive_hold {
         Some((GameColor::Black, p)) => Some(p),
@@ -1053,15 +1082,17 @@ pub(super) fn make_game_time_button<'a>(
 
     let button_style = if make_red { red_button } else { gray_button };
 
+    let takes_taps = time_bar_takes_taps(snapshot, editing_time);
+
     let time_button = button(content)
         .width(Length::Fill)
         .height(button_height)
         .style(button_style)
         .padding(PADDING)
-        .on_press(if editing_time {
-            Message::NoAction
-        } else {
+        .on_press(if takes_taps {
             Message::EditTime
+        } else {
+            Message::NoAction
         });
 
     // The health tile is rendered on a remote source with a linked event, or
@@ -1096,7 +1127,10 @@ pub(super) fn make_game_time_button<'a>(
             .height(button_height)
             .width(Length::Fixed(MIN_BUTTON_SIZE));
         if !editing_time {
-            play_pause_button = play_pause_button.on_press(if clock.running {
+            // Still pressable when it ignores taps, so it keeps its look like the time does.
+            play_pause_button = play_pause_button.on_press(if !takes_taps {
+                Message::NoAction
+            } else if clock.running {
                 Message::StopClock
             } else {
                 Message::StartClock
@@ -2290,6 +2324,29 @@ mod tests {
         assert!(!game_clock_is_red(GamePeriod::SuddenDeath, 7, true));
         for sd_counts_down in [true, false] {
             assert!(game_clock_is_red(GamePeriod::SecondHalf, 8, sd_counts_down));
+        }
+    }
+
+    /// While the score-confirmation window is open the timeout buttons are locked and
+    /// the time bar takes no taps, whatever page is up. A window in its last second
+    /// reports 0 and is still open.
+    #[test]
+    fn game_controls_are_locked_while_the_confirm_window_is_open() {
+        use super::{confirm_window_open, time_bar_takes_taps};
+        use uwh_common::game_snapshot::GameSnapshot;
+        for (conf_pause_time, open) in [(None, false), (Some(0), true), (Some(90), true)] {
+            let snapshot = GameSnapshot {
+                conf_pause_time,
+                ..Default::default()
+            };
+            assert_eq!(confirm_window_open(&snapshot), open, "{conf_pause_time:?}");
+            assert_eq!(
+                time_bar_takes_taps(&snapshot, false),
+                !open,
+                "{conf_pause_time:?}"
+            );
+            // A page that edits the time never took taps on the bar.
+            assert!(!time_bar_takes_taps(&snapshot, true), "{conf_pause_time:?}");
         }
     }
 

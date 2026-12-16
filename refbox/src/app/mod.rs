@@ -5910,8 +5910,9 @@ impl RefBoxApp {
                     // TEAM SCORE only when there is no individual to credit.
                     self.app_state = AppState::KeypadPage(
                         KeypadPage::AddScore {
-                            color,
+                            color: Some(color),
                             team_score: false,
+                            confirming: false,
                         },
                         0,
                     );
@@ -6471,14 +6472,13 @@ impl RefBoxApp {
             Message::ChangeColor(new_color) => {
                 let (old_color, old_num) = match self.app_state {
                     AppState::KeypadPage(
-                        KeypadPage::AddScore { color, .. }
-                        | KeypadPage::Penalty(_, color, _, _)
-                        | KeypadPage::WarningAdd { color, .. },
+                        KeypadPage::Penalty(_, color, _, _) | KeypadPage::WarningAdd { color, .. },
                         player_num,
                     ) => (Some(color), player_num),
-                    AppState::KeypadPage(KeypadPage::FoulAdd { color, .. }, player_num) => {
-                        (color, player_num)
-                    }
+                    AppState::KeypadPage(
+                        KeypadPage::AddScore { color, .. } | KeypadPage::FoulAdd { color, .. },
+                        player_num,
+                    ) => (color, player_num),
                     _ => {
                         unreachable!()
                     }
@@ -6507,8 +6507,12 @@ impl RefBoxApp {
                     AppState::KeypadPage(
                         KeypadPage::AddScore { ref mut color, .. },
                         ref mut player_num,
-                    )
-                    | AppState::KeypadPage(
+                    ) => {
+                        // Only the foul page sends no colour; a goal is always a team's.
+                        *color = Some(new_color.expect("Invalid color value"));
+                        *player_num = new_num;
+                    }
+                    AppState::KeypadPage(
                         KeypadPage::Penalty(_, ref mut color, _, _),
                         ref mut player_num,
                     )
@@ -6536,37 +6540,81 @@ impl RefBoxApp {
             Message::AddScoreComplete { canceled } => {
                 let mut task = Task::none();
                 self.app_state = if !canceled {
-                    if let AppState::KeypadPage(KeypadPage::AddScore { color, .. }, player) =
-                        self.app_state
+                    if let AppState::KeypadPage(
+                        KeypadPage::AddScore {
+                            color, confirming, ..
+                        },
+                        player,
+                    ) = self.app_state
                     {
+                        // Defense in depth: the view greys APPLY until a team is tapped.
+                        let Some(color) = color else {
+                            warn!("Ignoring a goal with no team chosen");
+                            return Task::none();
+                        };
+                        // Safe: the keypad caps its value at `max_val()` = 99, so it always
+                        // fits a u8.
+                        let player = player.try_into().unwrap();
                         let mut tm = self.tm.lock();
                         let now = Instant::now();
 
-                        let app_state = if tm.current_period() == GamePeriod::SuddenDeath {
-                            // Two unwraps, both safe. `try_into`: the keypad caps its value at
-                            // `max_val()` = 99, so it always fits a u8 — same expression as the
-                            // non-sudden-death line below. `add_deciding_goal`: its only Err comes
-                            // from pause_for_confirm, which cannot fail in sudden death (it accepts
-                            // a stopped clock and clears any active timeout), and the period check
-                            // above guarantees we are in it.
-                            tm.add_deciding_goal(color, player.try_into().unwrap(), now)
-                                .unwrap();
-                            AppState::ConfirmScores(tm.get_scores())
+                        // `confirming` is tested first: in sudden death both hold, and
+                        // `add_deciding_goal` ignores a goal while the window is open.
+                        let decides_sudden_death =
+                            !confirming && tm.current_period() == GamePeriod::SuddenDeath;
+                        let added = if confirming {
+                            tm.add_goal_in_confirm(color, player, now)
+                        } else if decides_sudden_death {
+                            // Safe: add_deciding_goal's only Err comes from pause_for_confirm,
+                            // which cannot fail in sudden death (it accepts a stopped clock and
+                            // clears any active timeout), and the period check above guarantees
+                            // we are in it.
+                            tm.add_deciding_goal(color, player, now).unwrap();
+                            true
                         } else {
-                            tm.add_score(color, player.try_into().unwrap(), now);
-                            AppState::MainPage
+                            tm.add_score(color, player, now);
+                            true
                         };
-                        let snapshot = tm.generate_snapshot(now).unwrap();
+                        let app_state = page_after_add_goal(
+                            confirming,
+                            decides_sudden_death,
+                            tm.in_score_confirm_pause(),
+                            tm.get_scores(),
+                        );
 
-                        std::mem::drop(tm);
-                        task = self.apply_snapshot(snapshot);
+                        if added {
+                            let snapshot = tm.generate_snapshot(now).unwrap();
+                            std::mem::drop(tm);
+                            task = self.apply_snapshot(snapshot);
+                        } else {
+                            warn!(
+                                "The score was confirmed before this {color} goal by \
+                                 #{player} was applied, so it was not added"
+                            );
+                        }
 
                         app_state
                     } else {
                         unreachable!()
                     }
                 } else {
-                    AppState::MainPage
+                    let confirming = matches!(
+                        self.app_state,
+                        AppState::KeypadPage(
+                            KeypadPage::AddScore {
+                                confirming: true,
+                                ..
+                            },
+                            _
+                        )
+                    );
+                    let tm = self.tm.lock();
+                    page_after_add_goal(
+                        confirming,
+                        false,
+                        tm.in_score_confirm_pause(),
+                        tm.get_scores(),
+                    )
                 };
                 trace!("AppState changed to {:?}", self.app_state);
                 task
@@ -13121,6 +13169,56 @@ fn goal_tap_is_a_repeat(
     repeat
 }
 
+/// Where APPLY or CANCEL on the add-goal page goes. Opened from the score-confirmation page
+/// (`confirming`), back there while the window is still open. Opened during play, the main
+/// page, unless the goal decided sudden death and so opened the window itself.
+fn page_after_add_goal(
+    confirming: bool,
+    decided_sudden_death: bool,
+    window_open: bool,
+    scores: BlackWhiteBundle<u8>,
+) -> AppState {
+    if decided_sudden_death || (confirming && window_open) {
+        AppState::ConfirmScores(scores)
+    } else {
+        AppState::MainPage
+    }
+}
+
+#[cfg(test)]
+mod page_after_add_goal_tests {
+    use super::*;
+
+    #[test]
+    fn page_after_add_goal_table() {
+        let scores = BlackWhiteBundle { black: 2, white: 1 };
+        // (confirming, decided sudden death, window open, goes to the confirm page)
+        let table = [
+            // Opened from the confirm page: back there while there is a score to confirm.
+            (true, false, true, true),
+            (true, false, false, false),
+            // Opened during play: the main page, even if the window has opened since.
+            (false, false, false, false),
+            (false, false, true, false),
+            // The goal that decides sudden death opens the confirm page itself.
+            (false, true, true, true),
+        ];
+        for (confirming, decided_sudden_death, window_open, confirm_page) in table {
+            let page = page_after_add_goal(confirming, decided_sudden_death, window_open, scores);
+            let expected = if confirm_page {
+                matches!(page, AppState::ConfirmScores(s) if s == scores)
+            } else {
+                matches!(page, AppState::MainPage)
+            };
+            assert!(
+                expected,
+                "confirming {confirming}, decided {decided_sudden_death}, \
+                 window open {window_open}: {page:?}"
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod goal_repeat_tests {
     use super::*;
@@ -16561,8 +16659,9 @@ mod untag_tests {
     fn add_goal_page() -> AppState {
         AppState::KeypadPage(
             KeypadPage::AddScore {
-                color: Color::Black,
+                color: Some(Color::Black),
                 team_score: false,
+                confirming: false,
             },
             7,
         )

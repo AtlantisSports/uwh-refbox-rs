@@ -80,8 +80,8 @@ Every change goes to the game engine at once, so this page, the scoreboard, the 
 - **+ and -** change the total by one. + never adds a goal to the goal list.
 - **ADD NEW GOAL** opens the same add-goal page as during play, whether TRACK CAP NUMBER is on or off. Its CANCEL and APPLY both come back
   here (APPLY replaces DONE on this page: PO's footer button standard, 2026-12-16, built by engine); APPLY adds the goal to the score and to the goal list.
-  **It opens with TEAM SCORE selected and no team selected.** APPLY is greyed out until a team is tapped. To name the scorer, the operator
-  taps TEAM SCORE off and picks the cap number, as during play. Opened during play, the page still starts as today (team known, TEAM SCORE off).
+  **It opens with nothing selected: no team, and TEAM SCORE off** (PO, 2026-12-17, on the walk; it first opened with TEAM SCORE selected). The
+  operator taps the team, then the cap number or TEAM SCORE; APPLY is greyed out until both are chosen. Opened during play, the page still starts as today (team known, TEAM SCORE off).
   **[call]** With TEAM SCORE off and no team tapped yet, the number panel stays greyed out: a cap number means nothing without a team.
 - **[call]** On that page, when opened from here, the time bar at the top does nothing (no time edit, no rugby play/pause), as on this page.
   Starting the clock there would end the game without a confirmed score.

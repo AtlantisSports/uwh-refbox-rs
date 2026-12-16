@@ -214,3 +214,4 @@ assert!(score_add_can_commit(Some(GameColor::Black), true, 0));
 - Changed traces: `single_half`, `single_half_decided`, `single_half_drawn`, `single_half_to_overtime` (confirm window after the only period); `game_ending_rugby_penalty_shot` (the countdown moves after END TIMEOUT).
   New: `tied_second_half_leaves_35_seconds` (no existing trace had a break of 1:00 or more).
 - Task 4: the old DONE's `start_clock` and `update(+2 ms)` were leftovers from before a3bb6b72 and are gone. `WqyZenHei-Subset.ttf` was regenerated for three new characters.
+- PO walk, 2026-12-17: ADD NEW GOAL opens with nothing selected (`team_score: false`), not with TEAM SCORE on as Task 4 says.

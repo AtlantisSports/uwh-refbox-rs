@@ -517,7 +517,7 @@ returns here, SCR-PORTALDETAIL-10) and no timeout ribbon.
   `refbox/src/app/mod.rs:6008`, `refbox/src/tournament_manager/mod.rs:461`
 - **SCR-SCORECONFIRM-08** · "ADD NEW GOAL" `add-new-goal` (blue) · Opens the Add Score page to add a
   last-second goal with its scorer, whether TRACK CAP NUMBER is on or off. The countdown keeps running ·
-  Always · Add Score page (SCR-ADDSCORE), with TEAM SCORE on and no team chosen ·
+  Always · Add Score page (SCR-ADDSCORE), with no team chosen and TEAM SCORE off ·
   `refbox/src/app/view_builders/confirmation.rs:302`, handler `refbox/src/app/mod.rs:5984`
 - **SCR-SCORECONFIRM-09** · "Confirming a tie proceeds to extra time" `confirm-tie-extra-time` (left of
   the green button) · Tells the operator that the game goes on after the tie is confirmed · Only while
@@ -610,7 +610,7 @@ banner and the timeout ribbon.
 How you reach it: two ways. (1) "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRACK CAP
 NUMBER `track-cap-number` is on (SCR-MAIN-11): it opens with that team chosen, TEAM SCORE off and no
 player. (2) "ADD NEW GOAL" on Score Confirmation (SCR-SCORECONFIRM-08), whatever that setting is: it
-opens with TEAM SCORE on and no team chosen. Built by
+opens with nothing chosen: no team, and TEAM SCORE off. Built by
 `refbox/src/app/view_builders/keypad_pages/score_add.rs:13`; close handler
 `refbox/src/app/mod.rs:6584`. Left panel: the keypad panel (SCR-KEYPAD).
 
@@ -621,8 +621,8 @@ opens with TEAM SCORE on and no team chosen. Built by
 - **SCR-ADDSCORE-02** · "TEAM / SCORE" `team-score-line-1` + `team-score-line-2` (between the two team
   buttons) · Marks the goal as the team's, with no individual scorer (an unknown scorer, or a penalty
   goal). Turning it on clears any player number and greys the keypad panel; tap again to turn it off and
-  choose a player. The panel also stays greyed until a team is chosen · Always. Starts on when the page
-  is opened from Score Confirmation, off otherwise · — ·
+  choose a player. The panel also stays greyed until a team is chosen · Always. Off when the page
+  opens · — ·
   `refbox/src/app/view_builders/keypad_pages/score_add.rs:45`, handler `refbox/src/app/mod.rs:8091`
 - **SCR-ADDSCORE-03** · "CANCEL" `cancel` (red) · Closes without adding a goal · Always · Main screen,
   or back to Score Confirmation when opened from there ·

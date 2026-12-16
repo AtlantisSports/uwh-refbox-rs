@@ -116,6 +116,7 @@ access-token = ERİŞİM TOKENİ:
 access-token-connected = Bağlandı
 access-token-tap-to-connect = Bağlanmak için dokunun
 access-token-checking = Denetleniyor...
+access-token-no-connection = Bağlantı yok
 custom-site = SİTE:
 custom-site-url-title = SİTE URL
 custom-site-placeholder = https://siteniz/api/1234-A

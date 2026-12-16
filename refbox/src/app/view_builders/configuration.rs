@@ -3,6 +3,7 @@ use super::{ViewData, fl, message::*, shared_elements::*, theme::*};
 use crate::app::EventStore;
 use crate::app::PageEntrySnapshot;
 use crate::app::languages::Language;
+use crate::app::offline_recovery::TokenStatus;
 use crate::app::theme::button::{
     blue_button_dimmed, green_button_dimmed, light_gray_button_dimmed,
 };
@@ -58,7 +59,7 @@ pub(in super::super) struct EditableSettings {
     /// The custom site as staged by the editor. Unlike `remembered_remote` this
     /// IS snapshotted, so Cancel discards a half-typed URL.
     pub custom_site: CustomSite,
-    pub uwhportal_token_valid: Option<bool>,
+    pub token_status: TokenStatus,
     pub current_event_id: Option<EventId>,
     pub current_court: Option<String>,
     pub schedule: Option<Schedule>,
@@ -130,13 +131,13 @@ impl EditableSettings {
     /// switched off, per ADR 017 (Portal Data Lifecycle). The saved credential
     /// itself is untouched — only the pickers and the validity cache reset.
     ///
-    /// The indicator resets to `Some(false)` rather than `None`. `None` renders
-    /// as "Checking...", which promises a check that cannot happen: this same
+    /// The indicator resets to `Rejected` rather than `Checking`. `Checking`
+    /// renders as "Checking...", which promises a check that cannot happen: this same
     /// reset clears the event id, and a token is only ever verified against an
     /// event. The portal path recovers once the operator picks one from the
     /// event list; a custom site has no such list — its event is adopted only
     /// when the site is applied — so the row would sit on "Checking..."
-    /// permanently, looking like a hang. `Some(false)` is the resting state the
+    /// permanently, looking like a hang. `Rejected` is the resting state the
     /// other two seeding sites already use when there is no event to check
     /// against.
     ///
@@ -145,10 +146,10 @@ impl EditableSettings {
     /// is un-pressable and draws neither label nor colour, and COURT and GAME are
     /// already dead on the missing event id alone — `game_btn_msg` tests
     /// `current_event_id.is_some()` and `pool_btn_msg` short-circuits on it — so
-    /// `token_rejected` changes nothing here either. In this state `Some(false)`
-    /// and `None` are indistinguishable to the operator.
+    /// `token_rejected` changes nothing here either. In this state `Rejected`
+    /// and `Checking` are indistinguishable to the operator.
     ///
-    /// `Some(false)` is kept because it is the resting value the other seeding
+    /// `Rejected` is kept because it is the resting value the other seeding
     /// sites use, not because it is observable here. Every path that later
     /// produces an event re-seeds the flag before it can be read.
     pub(in super::super) fn clear_for_remote_switch(&mut self) {
@@ -156,7 +157,7 @@ impl EditableSettings {
         self.current_court = None;
         self.schedule = None;
         self.game_number = String::new();
-        self.uwhportal_token_valid = Some(false);
+        self.token_status = TokenStatus::Rejected;
     }
 
     /// Whether a freshly-arrived schedule should auto-select its court for the
@@ -779,9 +780,9 @@ fn make_event_config_page<'a>(
     // hands its schedule to an unauthenticated request the operator would
     // otherwise be offered courts and games we were never authorised to have.
     // EVENT is deliberately exempt: it has to be selectable before a token can
-    // be obtained at all. `None` (still checking) does not grey anything —
+    // be obtained at all. `Checking` and `NoConnection` do not grey anything —
     // only an outright rejection does.
-    let token_rejected = settings.uwhportal_token_valid == Some(false);
+    let token_rejected = settings.token_status.locks_pickers();
 
     // Game-number picker — placed in the centre cell of the action row
     // (Cancel | Game | Apply) in both portal modes per ADR-009 Task 14 layout.
@@ -955,9 +956,14 @@ fn make_event_config_page<'a>(
             let (txt, style): (String, fn(&iced::Theme) -> iced::widget::container::Style) =
                 if token_row_actionable {
                     match auth {
-                        Some(true) => (fl!("access-token-connected"), green_container),
-                        Some(false) => (fl!("access-token-tap-to-connect"), red_container),
-                        None => (fl!("access-token-checking"), gray_container),
+                        TokenStatus::Connected => (fl!("access-token-connected"), green_container),
+                        TokenStatus::Rejected => {
+                            (fl!("access-token-tap-to-connect"), red_container)
+                        }
+                        TokenStatus::Checking => (fl!("access-token-checking"), gray_container),
+                        TokenStatus::NoConnection => {
+                            (fl!("access-token-no-connection"), gray_container)
+                        }
                     }
                 } else {
                     (String::new(), disabled_container)
@@ -984,14 +990,11 @@ fn make_event_config_page<'a>(
         };
 
         let auth_state_button = button(
-            row![
-                uwhportal_auth_text,
-                auth_container(settings.uwhportal_token_valid),
-            ]
-            .padding(PADDING)
-            .spacing(SPACING)
-            .width(Length::Fill)
-            .height(Length::Fill),
+            row![uwhportal_auth_text, auth_container(settings.token_status)]
+                .padding(PADDING)
+                .spacing(SPACING)
+                .width(Length::Fill)
+                .height(Length::Fill),
         )
         .height(Length::Fill)
         .width(Length::Fill)
@@ -3890,11 +3893,11 @@ mod tests {
     // ---------------------------------------------------------------------
 
     /// Switching manual games off must leave the ACCESS TOKEN row on
-    /// `Some(false)`, never on `None`. Neither is visible in this state — the row
+    /// `Rejected`, never on `Checking`. Neither is visible in this state — the row
     /// is un-pressable with no event, so it draws neither label nor colour — so
     /// this pins the resting value rather than anything on screen. The
     /// same reset clears the event id, and a token is only ever verified
-    /// against an event, so a `None` here promises a check that can never be
+    /// against an event, so a `Checking` here promises a check that can never be
     /// made. Under a custom site nothing else resolves it — its event is
     /// adopted only when the site is applied — so the row would read
     /// "Checking..." for as long as the operator left it there.
@@ -3905,16 +3908,16 @@ mod tests {
             current_event_id: Some(EventId::from_partial("evt-A")),
             current_court: Some("CourtA".to_string()),
             game_number: "7".to_string(),
-            uwhportal_token_valid: None,
+            token_status: TokenStatus::Checking,
             ..Default::default()
         };
 
         edited.clear_for_remote_switch();
 
         assert_eq!(
-            edited.uwhportal_token_valid,
-            Some(false),
-            "an indicator with no event to check against must rest on Some(false)"
+            edited.token_status,
+            TokenStatus::Rejected,
+            "an indicator with no event to check against must rest on Rejected"
         );
         assert!(edited.current_event_id.is_none());
         assert!(edited.current_court.is_none());

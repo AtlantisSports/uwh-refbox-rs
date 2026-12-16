@@ -238,7 +238,7 @@ impl UwhPortalIo {
 /// The retry/cadence logic treats both the same (retry later); only the
 /// `verify_token` token-status path acts on the distinction. See ADR 011
 /// amendment (2026-04-21).
-fn classify_error(e: Box<dyn std::error::Error>) -> health::PortalCallError {
+pub(crate) fn classify_error(e: Box<dyn std::error::Error>) -> health::PortalCallError {
     if let Some(req_err) = e.downcast_ref::<reqwest::Error>() {
         if let Some(detail) = never_sent(req_err) {
             return health::PortalCallError::NotSent(detail);

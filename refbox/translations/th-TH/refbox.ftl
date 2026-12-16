@@ -115,6 +115,7 @@ access-token = โทเค็นการเข้าถึง:
 access-token-connected = เชื่อมต่อแล้ว
 access-token-tap-to-connect = แตะเพื่อเชื่อมต่อ
 access-token-checking = กำลังตรวจสอบ...
+access-token-no-connection = ไม่มีการเชื่อมต่อ
 custom-site = ไซต์:
 custom-site-url-title = URL ไซต์
 custom-site-placeholder = https://your-site/api/1234-A

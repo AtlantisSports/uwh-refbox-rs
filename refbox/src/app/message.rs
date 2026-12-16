@@ -1,4 +1,8 @@
-use super::{fl, languages::Language, offline_recovery::EventFetch};
+use super::{
+    fl,
+    languages::Language,
+    offline_recovery::{EventFetch, TokenStatus},
+};
 use crate::{
     config::{BeepTestPreset, GameSource},
     portal_manager::{ItemId, PortalEvent},
@@ -273,12 +277,13 @@ pub enum Message {
     /// filing it under whatever event happens to be selected when the answer
     /// lands would risk filing it under one that never issued it.
     RecvPortalToken(PortalTokenResponse, EventId, u64),
-    /// Result of a portal token-validity check for a specific event. Carries
+    /// What a token check, or a login that could not reach the site, says about
+    /// the token for a specific event. Carries
     /// the `EventId` it was checked for so a late reply for a previously
     /// selected event can be dropped instead of overwriting the current one,
     /// and the site generation it was issued under so a reply from a site the
     /// refbox has left cannot paint a verdict about the site it is on now.
-    RecvTokenValid(EventId, bool, u64),
+    RecvTokenStatus(EventId, TokenStatus, u64),
     StopClock,
     StartClock,
     /// Operator pressed Start in BeepTest mode.
@@ -450,7 +455,7 @@ impl Message {
             | Self::RecvTeamRoster(_, _, _)
             | Self::RecvSchedule(_, _, _)
             | Self::RecvPortalToken(_, _, _)
-            | Self::RecvTokenValid(_, _, _)
+            | Self::RecvTokenStatus(_, _, _)
             | Self::GotRemoteId(_)
             | Self::BeepTestTick
             | Self::SpacebarPressed
@@ -609,7 +614,7 @@ impl Message {
             | Self::RecvTeamRoster(_, _, _)
             | Self::RecvSchedule(_, _, _)
             | Self::RecvPortalToken(_, _, _)
-            | Self::RecvTokenValid(_, _, _)
+            | Self::RecvTokenStatus(_, _, _)
             | Self::TimeUpdaterStarted(_)
             | Self::PortalEvent(_)
             | Self::PortalUiTick
@@ -968,7 +973,7 @@ impl PartialEq for Message {
             (Self::RecvPortalToken(a, b, c), Self::RecvPortalToken(d, e, f)) => {
                 a == d && b == e && c == f
             }
-            (Self::RecvTokenValid(a, b, c), Self::RecvTokenValid(d, e, f)) => {
+            (Self::RecvTokenStatus(a, b, c), Self::RecvTokenStatus(d, e, f)) => {
                 a == d && b == e && c == f
             }
             (Self::SetCourtCount(a), Self::SetCourtCount(b)) => a == b,
@@ -1076,7 +1081,7 @@ impl PartialEq for Message {
             | (Self::RecvTeamRoster(_, _, _), _)
             | (Self::RecvSchedule(_, _, _), _)
             | (Self::RecvPortalToken(_, _, _), _)
-            | (Self::RecvTokenValid(_, _, _), _)
+            | (Self::RecvTokenStatus(_, _, _), _)
             | (Self::StopClock, _)
             | (Self::StartClock, _)
             | (Self::BeepTestStart, _)

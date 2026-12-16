@@ -91,7 +91,8 @@ use event_store::EventStore;
 
 mod offline_recovery;
 use offline_recovery::{
-    EventFetch, EventFetchRetries, RetryClock, event_list_retry_due, still_wanted,
+    EventFetch, EventFetchRetries, RetryClock, TokenStatus, event_list_retry_due, still_wanted,
+    token_recheck_due, token_status_after_error, token_status_after_failed_login,
 };
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -222,6 +223,8 @@ pub struct RefBoxApp {
     event_list_retry: RetryClock,
     /// Schedules and team lists to ask for again because the site could not be reached.
     event_fetch_retries: EventFetchRetries,
+    /// When to check the access token again after the site could not be reached.
+    token_recheck: RetryClock,
     schedule: Option<Schedule>,
     /// The running game's copy of both teams' cap numbers, taken at kickoff so
     /// a mid-game REFRESH cannot move the grid under the operator's hand. Empty
@@ -2794,6 +2797,9 @@ impl RefBoxApp {
             // read back off `self` when the reply lands -- see the field
             // comment on `Message::RecvPortalToken`.
             let event = event_id.clone();
+            let holds_key =
+                key_for_event(&self.config, self.current_site.base_url.expose(), event_id)
+                    .is_some();
             // why this cannot panic: see `request_teams_list` above.
             let request = client.lock().unwrap().login_to_portal(event_id, code);
             let site = login_site_name(self.current_site.kind, self.config.mode);
@@ -2805,7 +2811,10 @@ impl RefBoxApp {
                     }
                     Err(e) => {
                         error!("Failed to get an access key from {site}: {e}");
-                        Message::NoAction
+                        match token_status_after_failed_login(holds_key, e) {
+                            Some(status) => Message::RecvTokenStatus(event, status, issued_at),
+                            None => Message::NoAction,
+                        }
                     }
                 }
             })
@@ -3151,20 +3160,20 @@ impl RefBoxApp {
         // Asked of the store, for the site the refbox is now on. The shared client no longer
         // carries a credential of its own -- the background task loads one per call -- so there
         // is nothing there to ask.
-        let (valid, task) = match self.current_event_id.clone() {
+        let (status, task) = match self.current_event_id.clone() {
             Some(id)
                 if self.uwhportal_client.is_some()
                     && key_for_event(&self.config, self.current_site.base_url.expose(), &id)
                         .is_some() =>
             {
-                (None, self.check_uwhportal_auth(&id))
+                (TokenStatus::Checking, self.check_uwhportal_auth(&id))
             }
             // No key for this site and event, or no event to check one against:
             // the resting state, same as opening the editor in that condition.
-            _ => (Some(false), Task::none()),
+            _ => (TokenStatus::Rejected, Task::none()),
         };
         if let Some(ref mut settings) = self.edited_settings {
-            settings.uwhportal_token_valid = valid;
+            settings.token_status = status;
         }
         task
     }
@@ -3423,7 +3432,8 @@ impl RefBoxApp {
         task
     }
 
-    fn check_uwhportal_auth(&self, event_id: &EventId) -> Task<Message> {
+    fn check_uwhportal_auth(&mut self, event_id: &EventId) -> Task<Message> {
+        self.token_recheck.issued();
         if self.uwhportal_client.is_some() {
             // The site this check goes out against, carried on the reply. Read
             // here, at the moment of issue, because that is the only point at
@@ -3440,10 +3450,18 @@ impl RefBoxApp {
                 // answers an unauthenticated probe with `200` — which arrives
                 // as a green "Connected" painted over nothing. Report the
                 // rejected state here instead, without sending the request.
-                return Task::done(Message::RecvTokenValid(event_id.clone(), false, issued_at));
+                return Task::done(Message::RecvTokenStatus(
+                    event_id.clone(),
+                    TokenStatus::Rejected,
+                    issued_at,
+                ));
             }
             let Some(client) = client_for_event(&self.current_site, &self.config, event_id) else {
-                return Task::done(Message::RecvTokenValid(event_id.clone(), false, issued_at));
+                return Task::done(Message::RecvTokenStatus(
+                    event_id.clone(),
+                    TokenStatus::Rejected,
+                    issued_at,
+                ));
             };
             let request = client.verify_token(event_id);
             // Tag the result with the event it was checked for so the handler
@@ -3453,11 +3471,11 @@ impl RefBoxApp {
                 match request.await {
                     Ok(()) => {
                         info!("Portal token validated");
-                        Message::RecvTokenValid(event_id, true, issued_at)
+                        Message::RecvTokenStatus(event_id, TokenStatus::Connected, issued_at)
                     }
                     Err(e) => {
                         error!("Portal token validity check failed: {e}");
-                        Message::RecvTokenValid(event_id, false, issued_at)
+                        Message::RecvTokenStatus(event_id, token_status_after_error(e), issued_at)
                     }
                 }
             })
@@ -4733,7 +4751,7 @@ impl RefBoxApp {
     /// Like `capture_snapshot_for`, but taken from the settings in use instead of the
     /// edits. Locks `self.tm`, so never call it while a `tm` guard is held.
     fn capture_live_snapshot_for(&mut self, page: ConfigPage) {
-        let live = self.live_editable_settings(None);
+        let live = self.live_editable_settings(TokenStatus::Checking);
         let Some(edited) = self.edited_settings.as_ref() else {
             return;
         };
@@ -4761,7 +4779,7 @@ impl RefBoxApp {
     /// The settings as they are live (applied) right now, in the editor's
     /// shape. Locks `self.tm` for the game config, so never call it while a
     /// `tm` guard is held.
-    fn live_editable_settings(&self, uwhportal_token_valid: Option<bool>) -> EditableSettings {
+    fn live_editable_settings(&self, token_status: TokenStatus) -> EditableSettings {
         EditableSettings {
             config: self.tm.lock().config().clone(),
             game_number: if self.snapshot.current_period == GamePeriod::BetweenGames {
@@ -4775,7 +4793,7 @@ impl RefBoxApp {
             source: self.source,
             remembered_remote: self.config.remembered_remote,
             custom_site: self.config.custom_site.clone(),
-            uwhportal_token_valid,
+            token_status,
             current_event_id: self.current_event_id.clone(),
             current_court: self.current_court.clone(),
             schedule: self.schedule.clone(),
@@ -4810,26 +4828,26 @@ impl RefBoxApp {
         // store. Reading the shared client instead made the row report an event the refbox holds
         // a good key for as disconnected, because that client's key had been cleared by an
         // earlier visit to the picker.
-        let uwhportal_token_valid = if self.uwhportal_client.is_some() {
-            match self.current_event_id.as_ref() {
+        let token_status = if self.uwhportal_client.is_some() {
+            match self.current_event_id.clone() {
                 Some(event_id)
                     if key_for_event(
                         &self.config,
                         self.current_site.base_url.expose(),
-                        event_id,
+                        &event_id,
                     )
                     .is_some() =>
                 {
-                    task = self.check_uwhportal_auth(event_id);
-                    None
+                    task = self.check_uwhportal_auth(&event_id);
+                    TokenStatus::Checking
                 }
-                _ => Some(false),
+                _ => TokenStatus::Rejected,
             }
         } else {
-            Some(false)
+            TokenStatus::Rejected
         };
 
-        let edited_settings = self.live_editable_settings(uwhportal_token_valid);
+        let edited_settings = self.live_editable_settings(token_status);
 
         self.edited_settings = Some(edited_settings);
 
@@ -5129,6 +5147,7 @@ impl RefBoxApp {
             events: EventStore::default(),
             event_list_retry: RetryClock::default(),
             event_fetch_retries: EventFetchRetries::default(),
+            token_recheck: RetryClock::default(),
             schedule: None,
             game_rosters: BlackWhiteBundle {
                 black: Vec::new(),
@@ -6476,6 +6495,24 @@ impl RefBoxApp {
                         });
                     }
                 }
+                let game_page_open =
+                    matches!(self.app_state, AppState::EditGameConfig(ConfigPage::Game));
+                // The row keeps saying "No Connection" until the answer arrives.
+                let recheck = self
+                    .edited_settings
+                    .as_ref()
+                    .filter(|edited| {
+                        token_recheck_due(
+                            self.token_recheck,
+                            edited.token_status,
+                            game_page_open,
+                            now,
+                        )
+                    })
+                    .and_then(|edited| edited.current_event_id.clone());
+                if let Some(event_id) = recheck {
+                    tasks.push(self.check_uwhportal_auth(&event_id));
+                }
                 Task::batch(tasks)
             }
             Message::PortalRowTapped(id) => {
@@ -7479,7 +7516,7 @@ impl RefBoxApp {
                                 Some(event_id) => {
                                     *requested = true;
                                     if let Some(ref mut settings) = self.edited_settings {
-                                        settings.uwhportal_token_valid = None;
+                                        settings.token_status = TokenStatus::Checking;
                                     }
                                     task = self.request_uwhportal_token(&event_id, code);
                                 }
@@ -7588,7 +7625,7 @@ impl RefBoxApp {
                         // the checking state when the fetch is suppressed would
                         // promise a check that is not coming — the same untruth
                         // `EditableSettings::clear_for_remote_switch` avoids by
-                        // resetting to the rejected state rather than `None`.
+                        // resetting to the rejected state rather than `Checking`.
                         // Here, when suppressed, the previous verdict is left
                         // standing.
                         //
@@ -7609,8 +7646,11 @@ impl RefBoxApp {
                                 )
                                 .is_some();
                             // why this cannot panic: see `select_event` above.
-                            self.edited_settings.as_mut().unwrap().uwhportal_token_valid =
-                                if have_key { None } else { Some(false) };
+                            self.edited_settings.as_mut().unwrap().token_status = if have_key {
+                                TokenStatus::Checking
+                            } else {
+                                TokenStatus::Rejected
+                            };
                         }
 
                         if let Some(pools) = self
@@ -9006,7 +9046,7 @@ impl RefBoxApp {
                                 // it is the same untruth the suppressed-fetch case avoids. Its
                                 // own verdict, set when it was staged, is left standing.
                                 if settings.current_event_id.as_ref() == Some(&issued_for_event) {
-                                    settings.uwhportal_token_valid = Some(true);
+                                    settings.token_status = TokenStatus::Connected;
                                 }
                             }
 
@@ -9056,7 +9096,7 @@ impl RefBoxApp {
                 }
                 task
             }
-            Message::RecvTokenValid(event_id, valid, issued_at) => {
+            Message::RecvTokenStatus(event_id, status, issued_at) => {
                 if !reply_is_current(issued_at, self.site_generation) {
                     warn!(
                         "Discarding the token verdict for event {}: it was checked \
@@ -9073,7 +9113,10 @@ impl RefBoxApp {
                     // event can't paint a false OK for the current one. The
                     // schedule and auto-court paths already guard on event id.
                     if settings.current_event_id.as_ref() == Some(&event_id) {
-                        settings.uwhportal_token_valid = Some(valid);
+                        settings.token_status = status;
+                        if status == TokenStatus::NoConnection {
+                            self.token_recheck.failed(Instant::now());
+                        }
                     }
                 }
                 Task::none()
@@ -9382,7 +9425,7 @@ impl RefBoxApp {
                     source: self.source,
                     remembered_remote: self.config.remembered_remote,
                     custom_site: self.config.custom_site.clone(),
-                    uwhportal_token_valid: None,
+                    token_status: TokenStatus::Checking,
                     current_event_id: self.current_event_id.clone(),
                     current_court: self.current_court.clone(),
                     schedule: self.schedule.clone(),
@@ -9436,7 +9479,7 @@ impl RefBoxApp {
                     source: self.source,
                     remembered_remote: self.config.remembered_remote,
                     custom_site: self.config.custom_site.clone(),
-                    uwhportal_token_valid: None,
+                    token_status: TokenStatus::Checking,
                     current_event_id: self.current_event_id.clone(),
                     current_court: self.current_court.clone(),
                     schedule: self.schedule.clone(),
@@ -9529,7 +9572,7 @@ impl RefBoxApp {
                     source: self.source,
                     remembered_remote: self.config.remembered_remote,
                     custom_site: self.config.custom_site.clone(),
-                    uwhportal_token_valid: None,
+                    token_status: TokenStatus::Checking,
                     current_event_id: self.current_event_id.clone(),
                     current_court: self.current_court.clone(),
                     schedule: self.schedule.clone(),
@@ -9630,7 +9673,7 @@ impl RefBoxApp {
                     source: self.source,
                     remembered_remote: self.config.remembered_remote,
                     custom_site: self.config.custom_site.clone(),
-                    uwhportal_token_valid: None,
+                    token_status: TokenStatus::Checking,
                     current_event_id: self.current_event_id.clone(),
                     current_court: self.current_court.clone(),
                     schedule: self.schedule.clone(),
@@ -10046,7 +10089,11 @@ impl RefBoxApp {
                     | ConfigPage::App
                     | ConfigPage::Display
                     | ConfigPage::Sound => {
-                        page_matches_live(page, edited, self.live_editable_settings(None))
+                        page_matches_live(
+                            page,
+                            edited,
+                            self.live_editable_settings(TokenStatus::Checking),
+                        )
                     }
                     // Language has no sub-page, so its entry snapshot (the language
                     // the app runs in) is never re-taken from unapplied edits.

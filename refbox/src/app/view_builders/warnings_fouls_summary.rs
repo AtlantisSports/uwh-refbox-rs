@@ -23,7 +23,8 @@ fn summary_foul_names(fouls: &[(Option<GameColor>, InfractionSnapshot)]) -> Vec<
 }
 
 /// Everything inside the FOULS box, for a box of `size`: the title, the fouls
-/// reading across, and the arrows once the fouls no longer fit.
+/// reading across, and the arrows, grey while every foul fits. A box too short
+/// for the arrows goes without them.
 fn build_fouls_box<'a>(
     size: Size,
     fouls: &[(Option<GameColor>, InfractionSnapshot)],
@@ -42,11 +43,7 @@ fn build_fouls_box<'a>(
     let grid_height = size.height - title_height - 2.0 * PADDING;
     let page = foul_page(fouls.len(), rows_that_fit(grid_height), foul_line);
 
-    let controls_width = if page.scroll.is_some() {
-        MIN_BUTTON_SIZE + PADDING
-    } else {
-        0.0
-    };
+    let controls_width = MIN_BUTTON_SIZE + PADDING;
     let width = cell_width(page.columns, size.width - controls_width - 2.0 * PADDING);
 
     // A cell squashed to nothing trips a debug assert in `iced_tiny_skia`, so a
@@ -78,16 +75,13 @@ fn build_fouls_box<'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let Some(scroll) = page.scroll else {
-        return list.into();
-    };
-
     let between_arrows = size.height - 2.0 * (PADDING + MIN_BUTTON_SIZE + SPACING);
     // The same debug assert: below this the down arrow would have no height.
     if between_arrows <= -MIN_BUTTON_SIZE {
         return list.into();
     }
 
+    let scroll = page.scroll;
     let show_from = |line| Message::ShowFoulsFrom { line };
     let controls = scroll_controls(
         scroll.up_to.map(show_from),

@@ -1336,9 +1336,17 @@ fn source_tap_outcome(
 /// Whether the Portal tile is drawn. On a remote source it follows the linked
 /// event, as before. On MANUAL it appears only while results are still waiting
 /// to be sent, so the operator can open the waiting-results page and discard
-/// them (ruling 2026-11-06).
-fn portal_tile_shown(uses_remote: bool, event_linked: bool, results_waiting: bool) -> bool {
-    if uses_remote {
+/// them (ruling 2026-11-06). Never in Beep Test: the pages the tile leads to
+/// are game pages, and that mode has no way back from them.
+fn portal_tile_shown(
+    mode: Mode,
+    uses_remote: bool,
+    event_linked: bool,
+    results_waiting: bool,
+) -> bool {
+    if mode == Mode::BeepTest {
+        false
+    } else if uses_remote {
         event_linked
     } else {
         results_waiting
@@ -9648,6 +9656,7 @@ impl RefBoxApp {
             // discard them; with nothing waiting it stays `None` (ruling
             // 2026-11-06). See `portal_tile_shown`.
             portal_indicator: if portal_tile_shown(
+                self.config.mode,
                 self.uses_remote(),
                 self.current_event_id.is_some(),
                 self.portal_manager.has_queued_items(),
@@ -13558,22 +13567,35 @@ mod submission_gate_tests {
 
 #[cfg(test)]
 mod portal_tile_tests {
-    use super::portal_tile_shown;
+    use super::{Mode, portal_tile_shown};
 
-    /// `(uses_remote, event_linked, results_waiting)` → tile shown.
+    /// `(uses_remote, event_linked, results_waiting)` → tile shown, in every game mode.
     #[test]
     fn portal_tile_shown_table() {
-        for waiting in [false, true] {
-            // A remote source with a linked event: shown, as before.
-            assert!(portal_tile_shown(true, true, waiting));
+        for mode in [Mode::Hockey6V6, Mode::Hockey3V3, Mode::Rugby] {
+            for waiting in [false, true] {
+                // A remote source with a linked event: shown, as before.
+                assert!(portal_tile_shown(mode, true, true, waiting));
+            }
+            // A remote source with no event: hidden, unchanged.
+            assert!(!portal_tile_shown(mode, true, false, true));
+            for linked in [false, true] {
+                // MANUAL with results waiting: shown, so they can be discarded.
+                assert!(portal_tile_shown(mode, false, linked, true));
+                // MANUAL with nothing waiting: hidden.
+                assert!(!portal_tile_shown(mode, false, linked, false));
+            }
         }
-        // A remote source with no event: hidden, unchanged.
-        assert!(!portal_tile_shown(true, false, true));
-        for linked in [false, true] {
-            // MANUAL with results waiting: shown, so they can be discarded.
-            assert!(portal_tile_shown(false, linked, true));
-            // MANUAL with nothing waiting: hidden.
-            assert!(!portal_tile_shown(false, linked, false));
+    }
+
+    #[test]
+    fn beep_test_never_shows_the_tile() {
+        for remote in [false, true] {
+            for linked in [false, true] {
+                for waiting in [false, true] {
+                    assert!(!portal_tile_shown(Mode::BeepTest, remote, linked, waiting));
+                }
+            }
         }
     }
 }

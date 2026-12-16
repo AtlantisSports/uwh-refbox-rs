@@ -1884,6 +1884,28 @@ fn period_end_sounds(period: GamePeriod, sd_counts_down: bool) -> (bool, bool) {
     }
 }
 
+/// With CONFIRM SCORE off, whether `period` running out takes the operator to the main page.
+/// Only a one-period game raises that tick in the first half, and there it never closed the open
+/// page: a half-entered goal, foul or penalty, or Settings, stays up for the operator to finish.
+fn period_end_shows_main_page(period: GamePeriod) -> bool {
+    period != GamePeriod::FirstHalf
+}
+
+/// Whether END TIMEOUT opens the score-confirmation page. With CONFIRM SCORE off it opens only
+/// where `timeout_end_would_end_game` says so, which leaves out a tie with extra time to come,
+/// and one-period games.
+fn end_timeout_opens_confirm_page(
+    tm: &TournamentManager,
+    confirm_score: bool,
+    now: Instant,
+) -> std::result::Result<bool, TournamentManagerError> {
+    if confirm_score {
+        tm.timeout_end_opens_confirm(now)
+    } else {
+        tm.timeout_end_would_end_game(now)
+    }
+}
+
 /// START NOW normally ends a break before the 0:00 tick where `maybe_play_sound`
 /// would have buzzed, so it plays what that tick would have: the start-of-play
 /// buzzer, when AUTO SOUND START PLAY is on. `sd_counts_down` only affects the stop flag, never `.0`, so `false`
@@ -8607,7 +8629,9 @@ impl RefBoxApp {
                     }
                     tm.start_clock(now);
                     tm.update(now + Duration::from_millis(2)).unwrap(); // Need to update after game ends
-                    self.app_state = AppState::MainPage;
+                    if period_end_shows_main_page(update.snapshot.current_period) {
+                        self.app_state = AppState::MainPage;
+                    }
                     trace!("AppState changed to {:?}", self.app_state);
                 }
                 task
@@ -8720,13 +8744,8 @@ impl RefBoxApp {
             Message::EndTimeout => {
                 let mut tm = self.tm.lock();
                 let now = Instant::now();
-                // With CONFIRM SCORE off the page opens only where `timeout_end_would_end_game`
-                // says so, which leaves out a tie with extra time to come, and one-period games.
-                let opens = if self.config.confirm_score {
-                    tm.timeout_end_opens_confirm(now).unwrap()
-                } else {
-                    tm.timeout_end_would_end_game(now).unwrap()
-                };
+                let opens =
+                    end_timeout_opens_confirm_page(&tm, self.config.confirm_score, now).unwrap();
                 if opens {
                     // Arm the confirm pause so the confirm screen (below) can finish the period
                     // cleanly; a bare halt would leave `end_confirm_pause` with no pause to end,
@@ -14297,6 +14316,56 @@ mod countdown_beep_tests {
             GamePeriod::SuddenDeath,
         ] {
             assert!(!should_play_countdown_beep(p, 5, 6, true), "{p:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod period_end_page_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_one_period_game_running_out_leaves_the_open_page_up() {
+        assert!(!period_end_shows_main_page(GamePeriod::FirstHalf));
+        for period in [
+            GamePeriod::SecondHalf,
+            GamePeriod::OvertimeSecondHalf,
+            GamePeriod::SuddenDeath,
+        ] {
+            assert!(period_end_shows_main_page(period), "{period}");
+        }
+    }
+
+    /// END TIMEOUT on a rugby penalty shot that kept a second half open at 0:00. The default
+    /// config allows overtime, so a level score does not end the game.
+    #[test]
+    fn end_timeout_opens_the_page_on_a_tie_only_with_confirm_score_on() {
+        // (decided, CONFIRM SCORE on, opens the page)
+        let table = [
+            (false, true, true),
+            (false, false, false),
+            (true, true, true),
+            (true, false, true),
+        ];
+        for (decided, confirm_score, opens) in table {
+            let mut tm = TournamentManager::new(GameConfig::default());
+            let start = Instant::now();
+            tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::from_secs(2));
+            tm.start_clock(start);
+            if decided {
+                tm.add_score(uwh_common::color::Color::Black, 1, start);
+            }
+            tm.start_rugby_penalty_shot(start).unwrap();
+            let now = start + Duration::from_secs(3);
+            tm.update(now).unwrap();
+            assert_eq!(tm.current_period(), GamePeriod::SecondHalf);
+            assert_eq!(tm.game_clock_time(now), Some(Duration::ZERO));
+
+            assert_eq!(
+                end_timeout_opens_confirm_page(&tm, confirm_score, now),
+                Ok(opens),
+                "decided {decided}, CONFIRM SCORE on {confirm_score}"
+            );
         }
     }
 }

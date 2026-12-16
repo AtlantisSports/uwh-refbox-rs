@@ -835,7 +835,7 @@ fn build_parameter_rows(levels: &[Level], selected: usize) -> Vec<Element<'_, Me
 /// Mirrors the BeepTest Language picker layout: 3 rows of 4 sound
 /// buttons (from the shared `make_buzzer_grid_rows`, which the main Sound
 /// settings picker also uses), three trailing filler rows for vertical
-/// balance, and a Cancel | TEST | Apply footer.
+/// balance, and a Back or Cancel | TEST | Apply footer.
 /// There is no `make_game_time_button` header — BeepTest sub-pages have
 /// no timeout ribbon.
 ///
@@ -865,8 +865,9 @@ pub(in super::super) fn build_beep_test_buzzer_picker<'a>(
         .push(row![horizontal_space()].height(Length::Fill))
         .push(row![horizontal_space()].height(Length::Fill));
 
-    // Footer: Cancel | TEST | Apply (Apply gated by has_changes).
-    let cancel = make_chrome_button(fl!("cancel"))
+    // Footer: Back or Cancel | TEST | Apply (label and Apply both driven by
+    // has_changes).
+    let cancel = make_chrome_button(cancel_or_back_label(has_changes))
         .style(red_button)
         .width(Length::Fill)
         .on_press(Message::BeepTestBuzzerCancel);

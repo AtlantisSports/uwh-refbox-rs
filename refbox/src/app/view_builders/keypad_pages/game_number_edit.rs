@@ -46,12 +46,14 @@ pub(super) fn make_game_number_edit_page<'a>(
             .into()
     };
 
+    let has_changes = game_number_has_changes(value, courts, original.as_ref());
+
     column![
         row![court_button(1), court_button(2)].spacing(SPACING),
         row![court_button(3), court_button(4)].spacing(SPACING),
         vertical_space(),
         row![
-            make_chrome_button(fl!("cancel"))
+            make_chrome_button(cancel_or_back_label(has_changes))
                 .style(red_button)
                 .width(Length::Fill)
                 .on_press(Message::ParameterEditComplete { canceled: true }),
@@ -59,8 +61,7 @@ pub(super) fn make_game_number_edit_page<'a>(
                 .style(green_button)
                 .width(Length::Fill)
                 .on_press_maybe(
-                    game_number_has_changes(value, courts, original.as_ref())
-                        .then_some(Message::ParameterEditComplete { canceled: false }),
+                    has_changes.then_some(Message::ParameterEditComplete { canceled: false }),
                 ),
         ]
         .spacing(SPACING),

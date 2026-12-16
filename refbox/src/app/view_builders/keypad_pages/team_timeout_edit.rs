@@ -17,7 +17,11 @@ pub(super) fn make_team_timeout_edit_page<'a>(
     duration: Duration,
     timeouts_counted_per_half: bool,
     count: u32,
+    original: Option<(Duration, bool, u32)>,
 ) -> Element<'a, Message> {
+    let has_changes =
+        team_timeouts_have_changes(duration, timeouts_counted_per_half, count, original);
+
     // Count 0 means "no team timeouts": the period and length controls are
     // meaningless, so they render disabled (greyed, non-pressable). The count
     // buttons themselves stay active. Any non-zero count shows "1" selected.
@@ -134,25 +138,80 @@ pub(super) fn make_team_timeout_edit_page<'a>(
     ]
     .spacing(SPACING);
 
+    // With nothing changed this reads DONE but sends the same message: it returns
+    // to Game Options, whose own edits may not be applied yet. `ConfigEditComplete`
+    // would leave Settings and drop them.
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::ParameterEditComplete { canceled: false }),
+        Some(Message::ParameterEditComplete { canceled: false }),
+    );
+
     column![
         count_row,
         counted_per_row,
         length_row,
         vertical_space(),
         row![
-            make_chrome_button(fl!("cancel"))
+            make_chrome_button(cancel_or_back_label(has_changes))
                 .style(red_button)
                 .width(Length::Fill)
                 .on_press(Message::ParameterEditComplete { canceled: true }),
             horizontal_space(),
-            make_chrome_button(fl!("apply"))
+            make_chrome_button(confirm.label())
                 .style(green_button)
                 .width(Length::Fill)
-                .on_press(Message::ParameterEditComplete { canceled: false }),
+                .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]
     .spacing(SPACING)
     .height(Length::Fill)
     .into()
+}
+
+/// Returns true when any of the three staged values differs from those stored
+/// when the editor opened. An unknown original counts as a change, as it does in
+/// `game_number_has_changes`.
+fn team_timeouts_have_changes(
+    duration: Duration,
+    per_half: bool,
+    count: u32,
+    original: Option<(Duration, bool, u32)>,
+) -> bool {
+    original != Some((duration, per_half, count))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ONE_MINUTE: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn the_same_three_values_are_no_change() {
+        let original = Some((ONE_MINUTE, true, 1));
+        assert!(!team_timeouts_have_changes(ONE_MINUTE, true, 1, original));
+    }
+
+    #[test]
+    fn each_value_differing_alone_is_a_change() {
+        let original = Some((ONE_MINUTE, true, 1));
+        let half_minute = Duration::from_secs(30);
+        assert!(team_timeouts_have_changes(half_minute, true, 1, original));
+        assert!(team_timeouts_have_changes(ONE_MINUTE, false, 1, original));
+        assert!(team_timeouts_have_changes(ONE_MINUTE, true, 0, original));
+    }
+
+    #[test]
+    fn a_stored_count_above_one_differs_from_one() {
+        // Both show "1" highlighted, but applying would still change the count.
+        let original = Some((ONE_MINUTE, true, 3));
+        assert!(team_timeouts_have_changes(ONE_MINUTE, true, 1, original));
+    }
+
+    #[test]
+    fn a_missing_original_is_a_change() {
+        assert!(team_timeouts_have_changes(ONE_MINUTE, true, 1, None));
+    }
 }

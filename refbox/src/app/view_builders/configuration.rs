@@ -395,10 +395,12 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
     // — see `site_serves` in `mod.rs`, which built this from `self.current_site`
     // (not available to view builders). Only the Game page needs it.
     client_serves_staged: bool,
-    // Whether DONE may stand in for a grey APPLY on this page: true only while
-    // the page's edits equal the live settings (`page_matches_live` in
-    // `mod.rs`). DONE drops the edit buffer, so it must never show over edits
-    // that are not yet applied.
+    // Whether DONE may stand in for APPLY on this page. Where DONE leaves
+    // Settings: true only while the page's edits equal the live settings
+    // (`page_matches_live` in `mod.rs`), because DONE drops the edit buffer and
+    // must never show over edits that are not yet applied. On the SITE editor,
+    // where DONE sends APPLY's own message: true only while that site is already
+    // in use (`custom_site_in_use` in `mod.rs`).
     done_allowed: bool,
 ) -> Element<'a, Message> {
     let ViewData {
@@ -501,6 +503,7 @@ pub(in super::super) fn build_game_config_edit_page<'a>(
             clock,
             page_entry_snapshot,
             portal_indicator,
+            done_allowed,
         ),
     }
 }
@@ -2525,8 +2528,9 @@ fn make_buzzer_select_page<'a>(
     // from its three filler rows.
     grid = grid.push(row![horizontal_space()].height(Length::Fill));
 
-    // Footer: Cancel | TEST | Apply (Apply gated by page_has_changes).
-    let cancel = make_chrome_button(fl!("cancel"))
+    // Footer: Back or Cancel | TEST | Apply (label and Apply both driven by
+    // page_has_changes).
+    let cancel = make_chrome_button(cancel_or_back_label(has_changes))
         .style(red_button)
         .width(Length::Fill)
         .on_press(Message::CancelConfigPage(ConfigPage::Buzzer));
@@ -2561,11 +2565,16 @@ fn make_custom_site_page<'a>(
     show_invalid: bool,
     mode: Mode,
     clock: GameClockFlags,
-    // Kept, though this page's APPLY no longer consults it: the snapshot is what
-    // CANCEL reverts to, and the Cancel/Back label rollout will want it here.
-    _page_entry_snapshot: Option<&PageEntrySnapshot>,
+    page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
+    done_allowed: bool,
 ) -> Element<'a, Message> {
+    let has_changes = page_has_changes(
+        ConfigPage::CustomSite(show_invalid),
+        settings,
+        page_entry_snapshot,
+    );
+
     let mut col = column![make_game_time_button(
         snapshot,
         false,
@@ -2618,25 +2627,33 @@ fn make_custom_site_page<'a>(
         .padding(PADDING),
     );
 
-    let cancel = make_chrome_button(fl!("cancel"))
+    let cancel = make_chrome_button(cancel_or_back_label(has_changes))
         .style(red_button)
         .width(Length::Fill)
         .on_press(Message::CancelConfigPage(ConfigPage::CustomSite(
             show_invalid,
         )));
-    // Deliberately always available, unlike every other page's APPLY, which
-    // greys until something is edited. Re-applying an unchanged address is how an
-    // operator gets back onto their site after the event was cleared — the path
-    // back from MANUAL — and greying it there left them stranded with the address
-    // they wanted sitting on screen and no control that would act on it. Applying
-    // an unchanged address is idempotent: it re-validates, re-commits the same
-    // value, and repoints nothing, so offering it always costs nothing.
-    let apply = make_chrome_button(fl!("apply"))
+    // Deliberately never grey, unlike most pages' APPLY. Re-applying an unchanged
+    // address is how an operator gets back onto their site after the event was
+    // cleared — the path back from MANUAL — and greying it there left them
+    // stranded with the address they wanted sitting on screen and no control that
+    // would act on it. So an unedited address that is not in use keeps a lit
+    // APPLY, and only a site already in use (`done_allowed`) reads DONE.
+    //
+    // DONE sends the same message as APPLY, not `ConfigEditComplete`, which would
+    // leave Settings and drop Game Options edits not yet applied. For a site in
+    // use that message is idempotent: it re-validates, re-commits the same value,
+    // and repoints nothing.
+    let apply_message = Message::ApplyConfigPage(ConfigPage::CustomSite(show_invalid));
+    let confirm = confirm_button(
+        has_changes || !done_allowed,
+        Some(apply_message.clone()),
+        Some(apply_message),
+    );
+    let apply = make_chrome_button(confirm.label())
         .style(green_button)
         .width(Length::Fill)
-        .on_press(Message::ApplyConfigPage(ConfigPage::CustomSite(
-            show_invalid,
-        )));
+        .on_press_maybe(confirm.message());
 
     col.push(row![cancel, horizontal_space(), apply].spacing(SPACING))
         .into()

@@ -1373,7 +1373,9 @@ pub(super) fn cancel_or_back_label(has_changes: bool) -> String {
 }
 
 /// What a settings page's green footer button is: `APPLY` (enabled when it
-/// carries a message, grey when it does not) or `DONE`, which leaves Settings.
+/// carries a message, grey when it does not) or `DONE`, which is always enabled.
+/// Where `DONE` goes is the page's choice: most leave Settings, but SITE URL and
+/// Team Timeouts send the message their `APPLY` sends and return to Game Options.
 #[derive(Debug, Clone)]
 pub(super) enum ConfirmButton {
     Apply(Option<Message>),
@@ -1412,7 +1414,8 @@ impl ConfirmButton {
 /// keeps a grey APPLY rather than offering DONE). A page with nothing pending
 /// shows `DONE` sending `done`; a page with no `done` keeps a grey APPLY.
 /// Like `cancel_or_back_label`, driven off the page's *has-changes* predicate,
-/// NOT its Apply-enabled flag.
+/// NOT its Apply-enabled flag. SITE URL also counts an unedited address that is
+/// not in use as a change here, because its `APPLY` still has work to do.
 pub(super) fn confirm_button(
     has_changes: bool,
     apply: Option<Message>,

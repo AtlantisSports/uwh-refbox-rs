@@ -13,7 +13,8 @@ fn waited_long_enough(failed_at: Instant, now: Instant) -> bool {
     now.duration_since(failed_at) >= DEGRADED_CADENCE
 }
 
-/// When the last attempt failed. `None` = nothing to repeat: never failed, or one is in flight.
+/// When the last attempt failed. `None` = nothing to repeat: none has failed, one is in
+/// flight, or the last one succeeded.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RetryClock(Option<Instant>);
 
@@ -22,6 +23,7 @@ impl RetryClock {
         self.0 = Some(now);
     }
 
+    /// An attempt was sent, or one has succeeded.
     pub(crate) fn issued(&mut self) {
         self.0 = None;
     }

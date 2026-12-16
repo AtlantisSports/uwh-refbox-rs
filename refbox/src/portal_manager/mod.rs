@@ -249,8 +249,8 @@ fn classify_error(e: Box<dyn std::error::Error>) -> health::PortalCallError {
     }
 }
 
-/// True only when no answer came back. False for an unusable address, any HTTP answer,
-/// and an answer whose body is not the expected data.
+/// True only when no complete answer came back. False for an unusable address, any HTTP
+/// answer (endless redirects included), and an answer whose body is not the expected data.
 pub(crate) fn site_did_not_answer(e: &(dyn std::error::Error + 'static)) -> bool {
     let Some(req_err) = e.downcast_ref::<reqwest::Error>() else {
         return false;
@@ -260,7 +260,7 @@ pub(crate) fn site_did_not_answer(e: &(dyn std::error::Error + 'static)) -> bool
     let not_the_expected_data = req_err.is_decode()
         && std::error::Error::source(req_err)
             .is_some_and(|source| source.is::<serde_json::Error>());
-    !req_err.is_builder() && !not_the_expected_data
+    !req_err.is_builder() && !req_err.is_redirect() && !not_the_expected_data
 }
 
 /// Why the request never left the machine, or `None` if it did leave.
@@ -1534,19 +1534,30 @@ mod tests {
         ));
     }
 
-    /// The error from reading `response` as data, served once by a site on this machine
-    /// that then closes the connection.
-    async fn reading_as_data_fails(response: &'static str) -> reqwest::Error {
+    /// The address of a site on this machine that gives `response` to each of `requests`
+    /// requests, closing the connection after each.
+    async fn site_answering(
+        response: &'static str,
+        requests: usize,
+    ) -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let url = format!("http://{}", listener.local_addr().unwrap());
         let site = tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let mut request = [0; 1024];
-            let _ = socket.read(&mut request).await.unwrap();
-            socket.write_all(response.as_bytes()).await.unwrap();
+            for _ in 0..requests {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = [0; 1024];
+                let _ = socket.read(&mut request).await.unwrap();
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
         });
+        (url, site)
+    }
+
+    /// The error from reading `response` as data.
+    async fn reading_as_data_fails(response: &'static str) -> reqwest::Error {
+        let (url, site) = site_answering(response, 1).await;
         let reply = test_client(false).get(url).send().await.unwrap();
         let err = reply.json::<serde_json::Value>().await.unwrap_err();
         site.await.unwrap();
@@ -1573,10 +1584,39 @@ mod tests {
         assert!(!site_did_not_answer(&err), "{err:?}");
     }
 
-    #[test]
-    fn an_error_the_site_sent_is_an_answer() {
-        let err: Box<dyn std::error::Error> = "refused".into();
-        assert!(!site_did_not_answer(err.as_ref()));
+    /// Through the real client, so a change in how it reports a refusal shows up here.
+    #[tokio::test]
+    async fn an_error_the_site_sent_is_an_answer() {
+        let (url, site) = site_answering(
+            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 4\r\n\r\noops",
+            1,
+        )
+        .await;
+        let client = uwh_common::uwhportal::UwhPortalClient::new(
+            &url,
+            None,
+            false,
+            std::time::Duration::from_secs(10),
+        )
+        .unwrap();
+        let event = uwh_common::uwhportal::schedule::EventId::from_partial("evt-A");
+        let err = client.get_event_teams(&event).await.unwrap_err();
+        site.await.unwrap();
+        assert!(!site_did_not_answer(err.as_ref()), "{err:?}");
+    }
+
+    /// reqwest follows 10 redirects, then gives up.
+    #[tokio::test]
+    async fn a_site_that_only_redirects_is_an_answer() {
+        let (url, site) = site_answering(
+            "HTTP/1.1 302 Found\r\nLocation: /again\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            20,
+        )
+        .await;
+        let err = test_client(false).get(url).send().await.unwrap_err();
+        site.abort();
+        assert!(err.is_redirect(), "{err:?}");
+        assert!(!site_did_not_answer(&err), "{err:?}");
     }
 
     #[tokio::test]

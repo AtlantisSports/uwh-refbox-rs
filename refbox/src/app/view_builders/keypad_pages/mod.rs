@@ -52,6 +52,9 @@ pub(in super::super) fn build_keypad_page<'a>(
     player_num: u32,
     config: &Config,
     original_game: Option<(String, u8)>,
+    // The team-timeout length, whether it is counted per half, and the count, as
+    // they were when the editor opened.
+    original_timeouts: Option<(std::time::Duration, bool, u32)>,
     rosters: &BlackWhiteBundle<Vec<u8>>,
 ) -> Element<'a, Message> {
     let track_fouls_and_warnings = config.fouls_tracked();
@@ -77,7 +80,7 @@ pub(in super::super) fn build_keypad_page<'a>(
         let (dur, per_half) = (*dur, *per_half);
         return column![
             make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
-            make_team_timeout_edit_page(dur, per_half, player_num),
+            make_team_timeout_edit_page(dur, per_half, player_num, original_timeouts),
         ]
         .spacing(SPACING)
         .height(Length::Fill)

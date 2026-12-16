@@ -640,13 +640,16 @@ page and are saved by its APPLY. No title. Built by
   symbols) · Choose the team timeout length; the matching one is highlighted (none is when the stored
   length is something else) · Greyed when the count is 0 · — ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:14`, `team_timeout_edit.rs:102`
-- **SCR-TEAMTIMEOUTS-04** · "CANCEL" `cancel` (red) · Returns without keeping the choices · Always (does
-  not change to BACK) · Game Options page (SCR-GAMEOPTS) ·
-  `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:143`, return
-  `refbox/src/app/mod.rs:7126`
-- **SCR-TEAMTIMEOUTS-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game Options page ·
-  Always pressable (no has-changes check on this page) · Game Options page (SCR-GAMEOPTS) ·
-  `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:148`
+- **SCR-TEAMTIMEOUTS-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the
+  choices · Always pressable. Reads CANCEL once the count, the period or the length differs from when the
+  page opened, BACK otherwise · Game Options page (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:156`, return
+  `refbox/src/app/mod.rs:7417`
+- **SCR-TEAMTIMEOUTS-05** · "DONE" `done` or "APPLY" `apply` (green) · Returns and keeps the choices for
+  the Game Options page; changes already held there stay held · Always pressable. Reads APPLY once the
+  count, the period or the length differs from when the page opened, DONE otherwise · Game Options page
+  (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:161`, rule
+  `team_timeout_edit.rs:176`
 
 ### Game Number page
 
@@ -661,9 +664,10 @@ Changes go back to that page and are saved by its APPLY. No title. Built by
   chosen one is highlighted · Always · — ·
   `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:28`, meaning
   `refbox/src/config.rs:437`
-- **SCR-GAMENUMBER-02** · "CANCEL" `cancel` (red) · Returns without keeping the changes · Always ·
-  Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:54`,
-  return `refbox/src/app/mod.rs:7123`
+- **SCR-GAMENUMBER-02** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the changes ·
+  Always pressable. Reads CANCEL once the number or the court count differs from when the page opened,
+  BACK otherwise · Game Options page (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:56`, return `refbox/src/app/mod.rs:7414`
 - **SCR-GAMENUMBER-03** · "APPLY" `apply` (green) · Returns and keeps the number and court count for the
   Game Options page · Greyed until the number or the court count differs from when the page opened ·
   Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:58`,
@@ -853,7 +857,8 @@ saves it; the page's BACK/CANCEL throws it away. Each page compares the working 
 snapshot taken when the page was opened (`refbox/src/app/view_builders/configuration.rs:285`,
 snapshot `refbox/src/app/mod.rs:4416`): the left footer button reads "BACK" `back` while nothing
 differs and "CANCEL" `cancel` once something does
-(`refbox/src/app/view_builders/shared_elements.rs:1273`), and APPLY is greyed while nothing differs.
+(`refbox/src/app/view_builders/shared_elements.rs:1273`). While nothing differs the green button is a
+greyed "APPLY" `apply`, or "DONE" `done` on the pages whose own entry says so.
 After APPLY or CANCEL on a page, the app moves to that page's parent (Game Options, App Options, User
 Options and Language go to the Settings main page; Display Options and Sound Options go to User
 Options; Buzzer Sound and Remotes go to Sound Options; Site URL goes to Game Options) and takes a new
@@ -1133,17 +1138,20 @@ APPLY saves them under its usual conditions. Returning compares the page with th
   for the app to accept · After APPLY with an unusable address, until the next keystroke · — ·
   `refbox/src/app/view_builders/configuration.rs:2601`, rule `refbox/src/app/custom_site.rs:75`,
   handler `refbox/src/app/mod.rs:6330`
-- **SCR-SITEURL-04** · "CANCEL" `cancel` (red) · Returns without keeping what was typed · Always (does
-  not change to BACK) · Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2613`
-- **SCR-SITEURL-05** · "APPLY" `apply` (green) · Saves the address and makes the custom site the game
-  source at once (without the Game Options APPLY), points the refbox at it, takes the event named in
-  the address and fetches its teams and schedule. Re-applying an unchanged address is allowed; it is
+- **SCR-SITEURL-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping what was typed ·
+  Always pressable. Reads CANCEL once the address differs from when the page opened, BACK otherwise ·
+  Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2630`
+- **SCR-SITEURL-05** · "DONE" `done` or "APPLY" `apply` (green) · Saves the address and makes the custom site
+  the game source at once (without the Game Options APPLY), points the refbox at it, takes the event
+  named in the address and fetches its teams and schedule. Re-applying an unchanged address is allowed; it is
   how to reconnect after coming back from MANUAL. Refused, with the page kept: an unusable address
   (SCR-SITEURL-03). A confirmation opens instead when the change would move the refbox to another
-  site during a game (SCR-CONFIRM-09) or results are waiting (SCR-CONFIRM-10) · Always pressable,
-  even when nothing changed · Game Options (SCR-GAMEOPTS), or the confirmation named ·
-  `refbox/src/app/view_builders/configuration.rs:2626`, handler `refbox/src/app/mod.rs:6317`,
-  `refbox/src/app/mod.rs:6393`, adoption `refbox/src/app/mod.rs:6467`
+  site during a game (SCR-CONFIRM-09) or results are waiting (SCR-CONFIRM-10) · Always pressable. Reads
+  DONE while the address is unchanged and that site is already in use, APPLY otherwise: once the address
+  is changed, and also with it unchanged when coming back from MANUAL, when no event is held, or when
+  the address is unusable · Game Options (SCR-GAMEOPTS), or the confirmation named ·
+  `refbox/src/app/view_builders/configuration.rs:2653`, rule `refbox/src/app/mod.rs:1103`, handler
+  `refbox/src/app/mod.rs:6585`, `refbox/src/app/mod.rs:6661`, adoption `refbox/src/app/mod.rs:6738`
 
 ### App Options page
 
@@ -1417,8 +1425,9 @@ How you reach it: BUZZER SOUND on Sound Options (SCR-SOUNDOPTS-02), when sound i
   names) · Tap to choose a sound; the chosen one is blue · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2510`, grid
   `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:7563`
-- **SCR-BUZZER-02** · "CANCEL" `cancel` (red) · Returns without keeping the choice · Always (does not
-  change to BACK) · Sound Options (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2521`
+- **SCR-BUZZER-02** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the choice ·
+  Always pressable. Reads CANCEL once the choice differs from when the page opened, BACK otherwise ·
+  Sound Options (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2533`
 - **SCR-BUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound. It uses the saved SOUND ENABLED and
   volumes, not changes held on Sound Options · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2525`, handler `refbox/src/app/mod.rs:7569`,
@@ -2193,10 +2202,11 @@ by `refbox/src/app/view_builders/beep_test_settings.rs:844`. It looks like the B
   (fixed names) · Tap to choose a sound; the chosen one is blue · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:854`, grid
   `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:9086`
-- **SCR-BEEPBUZZER-02** · "CANCEL" `cancel` (red) · Returns and sets the held buzzer back to the saved
-  one. Note: this also drops a buzzer chosen on an earlier visit to this page and not yet saved on the
-  sound page · Always (does not change to BACK) · Beep Test sound page (SCR-BEEPSOUND) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:867`, handler `refbox/src/app/mod.rs:9107`
+- **SCR-BEEPBUZZER-02** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns and sets the held buzzer
+  back to the saved one. Note: this also drops a buzzer chosen on an earlier visit to this page and not
+  yet saved on the sound page · Always pressable. Reads CANCEL once the choice differs from the saved
+  buzzer sound, BACK otherwise · Beep Test sound page (SCR-BEEPSOUND) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:870`, handler `refbox/src/app/mod.rs:9460`
 - **SCR-BEEPBUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound, as SCR-BUZZER-03 · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:871`, handler `refbox/src/app/mod.rs:9093`
 - **SCR-BEEPBUZZER-04** · "APPLY" `apply` (green) · Returns to the sound page with the chosen sound

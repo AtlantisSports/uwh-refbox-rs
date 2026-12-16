@@ -1093,6 +1093,27 @@ fn apply_rejects_address(page: ConfigPage, url: &str) -> bool {
     matches!(page, ConfigPage::CustomSite(_)) && custom_site::parse_custom_site(url).is_err()
 }
 
+/// Whether the address on the SITE editor is the site already in use, so that
+/// an APPLY there would change nothing and the button may read DONE.
+///
+/// False whenever APPLY still has work to do on an unedited address: coming
+/// back from MANUAL, after the event was cleared, or when the address is
+/// unusable and APPLY is what says so. `source` and `event_held` are the live
+/// ones, not those staged in the editor.
+fn custom_site_in_use(
+    source: GameSource,
+    event_held: bool,
+    site_moves: bool,
+    committed_url: &str,
+    edited_url: &str,
+) -> bool {
+    source == GameSource::Custom
+        && event_held
+        && !site_moves
+        && committed_url == edited_url
+        && custom_site::parse_custom_site(edited_url).is_ok()
+}
+
 /// Where closing the portal detail page lands: back on the Settings page it
 /// was opened from (by SEE QUEUED RESULTS), or the main page otherwise.
 fn portal_detail_close_target(ret: Option<ConfigPage>) -> AppState {
@@ -9838,6 +9859,13 @@ impl RefBoxApp {
                     self.edited_settings
                         .as_ref()
                         .map(|e| (e.game_number.clone(), e.courts)),
+                    self.edited_settings.as_ref().map(|e| {
+                        (
+                            e.config.team_timeout_duration,
+                            e.config.timeouts_counted_per_half,
+                            u32::from(e.config.num_team_timeouts_allowed),
+                        )
+                    }),
                     &rosters,
                 )
             }
@@ -9863,8 +9891,11 @@ impl RefBoxApp {
             AppState::PowerPage => build_power_page(data),
             AppState::EditGameConfig(page) => {
                 let edited = self.edited_settings.as_ref().unwrap();
-                // DONE drops the edit buffer, so it may show only while the page's
-                // edits equal the live settings (see `page_matches_live`).
+                // On the pages whose DONE leaves Settings, DONE drops the edit
+                // buffer, so it may show only while the page's edits equal the
+                // live settings (see `page_matches_live`). The SITE editor's DONE
+                // sends its APPLY instead and drops nothing; it may show only
+                // while that site is already in use (see `custom_site_in_use`).
                 // `live_editable_settings` locks `self.tm`; the only other guard in
                 // this function is scoped to the `clock_running` block above and is
                 // already dropped here.
@@ -9878,6 +9909,13 @@ impl RefBoxApp {
                     // Language has no sub-page, so its entry snapshot (the language
                     // the app runs in) is never re-taken from unapplied edits.
                     ConfigPage::Language => true,
+                    ConfigPage::CustomSite(_) => custom_site_in_use(
+                        self.source,
+                        self.current_event_id.is_some(),
+                        self.pending_site_change(page).is_some(),
+                        &self.config.custom_site.url,
+                        &edited.custom_site.url,
+                    ),
                     _ => false,
                 };
                 build_game_config_edit_page(
@@ -13876,6 +13914,76 @@ mod source_tap_tests {
             "http://192.168.1.5:8080/api/1234-A"
         ));
         assert!(!apply_rejects_address(ConfigPage::Game, "not a url"));
+    }
+
+    const SITE_A: &str = "http://192.168.1.5:8080/api/1234-A";
+    const SITE_B: &str = "http://192.168.1.5:8080/api/5678-B";
+
+    #[test]
+    fn an_unedited_site_already_connected_is_in_use() {
+        assert!(custom_site_in_use(
+            GameSource::Custom,
+            true,
+            false,
+            SITE_A,
+            SITE_A
+        ));
+    }
+
+    #[test]
+    fn a_site_is_not_in_use_while_another_source_is() {
+        // Coming back from MANUAL: APPLY is the only control that reconnects,
+        // so it must stay lit even though the address is unedited.
+        for source in [GameSource::Manual, GameSource::Portal] {
+            assert!(
+                !custom_site_in_use(source, true, false, SITE_A, SITE_A),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_site_with_no_event_held_is_not_in_use() {
+        assert!(!custom_site_in_use(
+            GameSource::Custom,
+            false,
+            false,
+            SITE_A,
+            SITE_A
+        ));
+    }
+
+    #[test]
+    fn a_site_the_refbox_would_move_to_is_not_in_use() {
+        assert!(!custom_site_in_use(
+            GameSource::Custom,
+            true,
+            true,
+            SITE_A,
+            SITE_A
+        ));
+    }
+
+    #[test]
+    fn an_edited_address_is_not_in_use() {
+        assert!(!custom_site_in_use(
+            GameSource::Custom,
+            true,
+            false,
+            SITE_A,
+            SITE_B
+        ));
+    }
+
+    #[test]
+    fn an_unusable_address_is_not_in_use() {
+        assert!(!custom_site_in_use(
+            GameSource::Custom,
+            true,
+            false,
+            "not a url",
+            "not a url"
+        ));
     }
 
     #[test]

@@ -1,6 +1,5 @@
-use super::foul_columns::{cell_width, foul_page, measured, rows_that_fit};
+use super::summary_columns::{cell_width, measured, rows_that_fit, summary_page};
 use super::*;
-use iced::widget::scrollable;
 use iced::{
     Element, Length, Padding, Pixels, Size,
     alignment::{Horizontal, Vertical},
@@ -9,31 +8,33 @@ use iced::{
 use iced_core::text::LineHeight;
 use uwh_common::{color::Color as GameColor, game_snapshot::InfractionSnapshot};
 
-/// Every distinct foul name the page shows, handed to each foul cell so that
-/// all the names are sized together (PO walk 2026-12-14). Every name shown must
-/// be in it: a name left out could be drawn larger than the rest.
-fn summary_foul_names(fouls: &[(Option<GameColor>, InfractionSnapshot)]) -> Vec<String> {
-    let mut names: Vec<String> = fouls
+/// Every distinct infraction name in one box's list, handed to each of its cells
+/// so that all the names are sized together (PO walk 2026-12-14). Every name
+/// shown must be in it: a name left out could be drawn larger than the rest.
+fn summary_names(entries: &[(Option<GameColor>, InfractionSnapshot)]) -> Vec<String> {
+    let mut names: Vec<String> = entries
         .iter()
-        .map(|(_, foul)| inf_short_name(foul.infraction))
+        .map(|(_, entry)| inf_short_name(entry.infraction))
         .collect();
     names.sort_unstable();
     names.dedup();
     names
 }
 
-/// Everything inside the FOULS box, for a box of `size`: the title, the fouls
-/// reading across, and the arrows, grey while every foul fits. A box too short
-/// for the arrows goes without them.
-fn build_fouls_box<'a>(
+/// Everything inside the FOULS or the WARNINGS box, for a box of `size`: the
+/// title, the entries reading across, and the arrows, grey while every entry
+/// fits. A box too short for the arrows goes without them.
+fn build_summary_box<'a>(
     size: Size,
-    fouls: &[(Option<GameColor>, InfractionSnapshot)],
+    title: String,
+    list: SummaryList,
+    entries: &[(Option<GameColor>, InfractionSnapshot)],
     names: &[String],
-    foul_line: usize,
+    top_line: usize,
 ) -> Element<'a, Message> {
-    // Fixed, so that the room left for the fouls is known here.
+    // Fixed, so that the room left for the entries is known here.
     let title_height = LineHeight::default().to_absolute(Pixels(SMALL_PLUS_TEXT)).0;
-    let title = text(fl!("fouls"))
+    let title = text(title)
         .size(SMALL_PLUS_TEXT)
         .align_y(Vertical::Top)
         .align_x(Horizontal::Center)
@@ -41,7 +42,7 @@ fn build_fouls_box<'a>(
         .height(Length::Fixed(title_height));
 
     let grid_height = size.height - title_height - 2.0 * PADDING;
-    let page = foul_page(fouls.len(), rows_that_fit(grid_height), foul_line);
+    let page = summary_page(entries.len(), rows_that_fit(grid_height), top_line);
 
     let controls_width = MIN_BUTTON_SIZE + PADDING;
     let width = cell_width(page.columns, size.width - controls_width - 2.0 * PADDING);
@@ -49,11 +50,11 @@ fn build_fouls_box<'a>(
     // A cell squashed to nothing trips a debug assert in `iced_tiny_skia`, so a
     // box with no room for one shows the title alone.
     let grid = if width > 0.0 && grid_height > 0.0 {
-        // `shown` always lies within `0..fouls.len()` and `columns` is at least
+        // `shown` always lies within `0..entries.len()` and `columns` is at least
         // one, so neither the slice nor `chunks` can panic.
-        column(fouls[page.shown].chunks(page.columns).map(|line| {
-            row(line.iter().map(|(color, foul)| {
-                make_foul_summary_cell(foul, *color, names)
+        column(entries[page.shown].chunks(page.columns).map(|line| {
+            row(line.iter().map(|(color, entry)| {
+                make_infraction_summary_cell(entry, *color, names, list == SummaryList::Fouls)
                     .width(Length::Fixed(width))
                     .into()
             }))
@@ -65,7 +66,7 @@ fn build_fouls_box<'a>(
         column![]
     };
 
-    let list = column![
+    let titled_grid = column![
         title,
         container(grid)
             .padding(PADDING)
@@ -78,11 +79,11 @@ fn build_fouls_box<'a>(
     let between_arrows = size.height - 2.0 * (PADDING + MIN_BUTTON_SIZE + SPACING);
     // The same debug assert: below this the down arrow would have no height.
     if between_arrows <= -MIN_BUTTON_SIZE {
-        return list.into();
+        return titled_grid.into();
     }
 
     let scroll = page.scroll;
-    let show_from = |line| Message::ShowFoulsFrom { line };
+    let show_from = |line| Message::ShowSummaryFrom { list, line };
     let controls = scroll_controls(
         scroll.up_to.map(show_from),
         scroll.down_to.map(show_from),
@@ -94,7 +95,7 @@ fn build_fouls_box<'a>(
     );
 
     row![
-        list,
+        titled_grid,
         container(controls)
             .padding(Padding {
                 top: PADDING,
@@ -112,6 +113,7 @@ fn build_fouls_box<'a>(
 pub(in super::super) fn build_warnings_summary_page<'a>(
     data: ViewData<'_, '_>,
     foul_line: usize,
+    warning_line: usize,
 ) -> Element<'a, Message> {
     let ViewData {
         snapshot,
@@ -119,40 +121,35 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
         clock,
         portal_indicator,
         fouls_in_order,
+        warnings_in_order,
         ..
     } = data;
 
-    let warnings_container = container(column![
-        text(fl!("warnings"))
-            .size(SMALL_PLUS_TEXT)
-            .align_y(Vertical::Top)
-            .align_x(Horizontal::Center)
-            .width(Length::Fill),
-        scrollable(
-            row(snapshot.warnings.iter().map(|(color, warns)| column(
-                warns.iter().rev().map(|warning| make_warning_container(
-                    warning,
-                    Some(color),
-                    false
-                )
-                .into())
-            )
-            .spacing(SPACING)
-            .width(Length::Fill)
-            .padding(PADDING)
-            .into()))
-            .spacing(SPACING)
+    let foul_names = summary_names(&fouls_in_order);
+    let fouls_container = container(measured(move |size| {
+        build_summary_box(
+            size,
+            fl!("fouls"),
+            SummaryList::Fouls,
+            &fouls_in_order,
+            &foul_names,
+            foul_line,
         )
-        .style(scrollable_style)
-    ])
+    }))
     .style(light_gray_container)
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let foul_names = summary_foul_names(&fouls_in_order);
-
-    let fouls_container = container(measured(move |size| {
-        build_fouls_box(size, &fouls_in_order, &foul_names, foul_line)
+    let warning_names = summary_names(&warnings_in_order);
+    let warnings_container = container(measured(move |size| {
+        build_summary_box(
+            size,
+            fl!("warnings"),
+            SummaryList::Warnings,
+            &warnings_in_order,
+            &warning_names,
+            warning_line,
+        )
     }))
     .style(light_gray_container)
     .width(Length::Fill)
@@ -210,7 +207,7 @@ mod tests {
             (Some(GameColor::White), foul(Infraction::FreeArm)),
             (Some(GameColor::White), foul(Infraction::GrabbingTheBarrier)),
         ];
-        let names = summary_foul_names(&fouls);
+        let names = summary_names(&fouls);
         assert_eq!(names.len(), 3);
         for (_, f) in &fouls {
             assert!(names.contains(&inf_short_name(f.infraction)));
@@ -219,6 +216,6 @@ mod tests {
 
     #[test]
     fn no_fouls_share_no_names() {
-        assert!(summary_foul_names(&[]).is_empty());
+        assert!(summary_names(&[]).is_empty());
     }
 }

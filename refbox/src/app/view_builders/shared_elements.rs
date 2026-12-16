@@ -2153,21 +2153,22 @@ pub fn make_warning_container<'a>(
     .padding(0)
 }
 
-/// Width of the player-number slot at the right of a team foul row in the
-/// FOULS AND WARNINGS summary. Sized for the widest number the foul keypad
-/// accepts, "#99", at `SMALL_TEXT`: 33.2 px in Roboto and Noto Sans Thai and
+/// Width of the player-number slot at the right of a team's row in the FOULS AND
+/// WARNINGS summary. Sized for the widest number the foul and warning keypads
+/// accept, "#99", at `SMALL_TEXT`: 33.2 px in Roboto and Noto Sans Thai and
 /// 34.2 px in WenQuanYi Zen Hei. Fixed, so every team row's name gets the same
 /// width whatever its number; a wider number shrinks inside the slot.
-const FOUL_NUMBER_SLOT: f32 = 36.0;
-/// Gap between a foul name and the player-number slot.
-const FOUL_NUMBER_GAP: f32 = 4.0;
+const SUMMARY_NUMBER_SLOT: f32 = 36.0;
+/// Gap between an infraction name and the player-number slot.
+const SUMMARY_NUMBER_GAP: f32 = 4.0;
 
-/// One foul in the FOULS AND WARNINGS summary's column layout: the foul's
-/// short name and, for a team foul, the player number, in the team's colour
-/// (blue for an equal foul). The caller sets its width; its height is fixed.
+/// One foul or warning in the FOULS AND WARNINGS summary's column layout: its
+/// short name and, for a team's row, the player number, in the team's colour
+/// (blue for an equal foul). With no player, a warning shows the team letter and
+/// a foul shows nothing. The caller sets its width; its height is fixed.
 ///
-/// Every foul name on the page is drawn at one size: `names` holds each name
-/// the page shows, and the name is sized so that all of them fit its box
+/// Every name in one box is drawn at one size: `names` holds each name that box
+/// lists, and the name is sized so that all of them fit its box
 /// (PO walk 2026-12-14: names shrinking one by one gave a column of mixed
 /// sizes). That only works because every row's name box is the same width: a
 /// team row gives the player number a fixed slot, and an equal row, which has
@@ -2176,12 +2177,13 @@ const FOUL_NUMBER_GAP: f32 = 4.0;
 /// at that size is cut at the edge of its box, never drawn under the number or
 /// past the cell. A name is cut only in the two-column layout (accepted by the
 /// PO 2026-12-16); the colour and player number stay visible.
-pub fn make_foul_summary_cell<'a>(
-    foul: &InfractionSnapshot,
+pub fn make_infraction_summary_cell<'a>(
+    infraction: &InfractionSnapshot,
     color: Option<GameColor>,
     names: &[String],
+    is_foul: bool,
 ) -> Container<'a, Message> {
-    let name = fit_text(inf_short_name(foul.infraction))
+    let name = fit_text(inf_short_name(infraction.infraction))
         .size(SMALL_TEXT)
         .min_size(BANNER_MIN_TEXT)
         .shared_with(names.to_vec())
@@ -2198,17 +2200,17 @@ pub fn make_foul_summary_cell<'a>(
         row![
             Space::with_width(PADDING),
             name_box(name.align_x(Horizontal::Left)),
-            Space::with_width(FOUL_NUMBER_GAP),
-            fit_text(infraction_who(foul.player_number, true))
+            Space::with_width(SUMMARY_NUMBER_GAP),
+            fit_text(infraction_who(infraction.player_number, is_foul))
                 .size(SMALL_TEXT)
                 .min_size(BANNER_MIN_TEXT)
                 .no_wrap()
                 .align_x(Horizontal::Right)
-                .width(Length::Fixed(FOUL_NUMBER_SLOT)),
+                .width(Length::Fixed(SUMMARY_NUMBER_SLOT)),
             Space::with_width(PADDING),
         ]
     } else {
-        let side = PADDING + (FOUL_NUMBER_GAP + FOUL_NUMBER_SLOT) / 2.0;
+        let side = PADDING + (SUMMARY_NUMBER_GAP + SUMMARY_NUMBER_SLOT) / 2.0;
         row![
             Space::with_width(side),
             name_box(name),
@@ -2216,7 +2218,7 @@ pub fn make_foul_summary_cell<'a>(
         ]
     })
     .width(Length::Fill)
-    .height(super::foul_columns::CELL_HEIGHT)
+    .height(super::summary_columns::CELL_HEIGHT)
     .style(match color {
         Some(GameColor::Black) => black_container,
         Some(GameColor::White) => white_container,

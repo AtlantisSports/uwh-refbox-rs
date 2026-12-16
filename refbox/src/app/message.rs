@@ -150,10 +150,11 @@ pub enum Message {
     /// `retry_all` refuses as well).
     PortalRetryAll,
     ShowWarnings,
-    /// Put foul-list line `line` at the top of the FOULS box on the fouls and
-    /// warnings summary. It names the line to go to, not a direction: how far a
-    /// press moves depends on how many lines fit, which only the box knows.
-    ShowFoulsFrom {
+    /// Put line `line` of `list` at the top of its box on the fouls and warnings
+    /// summary. It names the line to go to, not a direction: how far a press
+    /// moves depends on how many lines fit, which only the box knows.
+    ShowSummaryFrom {
+        list: SummaryList,
         line: usize,
     },
     EditGameConfig,
@@ -466,7 +467,7 @@ impl Message {
             | Self::WarningOverview
             | Self::FoulOverview
             | Self::Scroll { .. }
-            | Self::ShowFoulsFrom { .. }
+            | Self::ShowSummaryFrom { .. }
             | Self::PenaltyOverviewComplete { .. }
             | Self::WarningOverviewComplete { .. }
             | Self::FoulOverviewComplete { .. }
@@ -582,7 +583,7 @@ impl Message {
             | Self::ChangeTime { .. }
             | Self::ChangeScore { .. }
             | Self::Scroll { .. }
-            | Self::ShowFoulsFrom { .. }
+            | Self::ShowSummaryFrom { .. }
             | Self::KeypadButtonPress(_)
             | Self::SelectPlayerNumber(_)
             | Self::ToggleBoolParameter(_)
@@ -834,7 +835,10 @@ impl PartialEq for Message {
             (Self::Scroll { which: a, up: b }, Self::Scroll { which: c, up: d }) => {
                 a == c && b == d
             }
-            (Self::ShowFoulsFrom { line: a }, Self::ShowFoulsFrom { line: b }) => a == b,
+            (
+                Self::ShowSummaryFrom { list: a, line: b },
+                Self::ShowSummaryFrom { list: c, line: d },
+            ) => a == c && b == d,
             (
                 Self::PenaltyOverviewComplete { canceled: a },
                 Self::PenaltyOverviewComplete { canceled: b },
@@ -983,7 +987,7 @@ impl PartialEq for Message {
             | (Self::WarningOverview, _)
             | (Self::FoulOverview, _)
             | (Self::Scroll { .. }, _)
-            | (Self::ShowFoulsFrom { .. }, _)
+            | (Self::ShowSummaryFrom { .. }, _)
             | (Self::PenaltyOverviewComplete { .. }, _)
             | (Self::WarningOverviewComplete { .. }, _)
             | (Self::FoulOverviewComplete { .. }, _)
@@ -1311,6 +1315,13 @@ pub enum ScrollOption {
     Equal,
     GameParameter,
     PortalDetail,
+}
+
+/// One of the two lists on the fouls and warnings summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SummaryList {
+    Fouls,
+    Warnings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

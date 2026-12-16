@@ -44,4 +44,7 @@ pub(super) struct ViewData<'a, 'b> {
     /// flags. Used only by the FOULS AND WARNINGS summary page, and empty on
     /// every other page.
     pub(super) fouls_in_order: Vec<(Option<GameColor>, InfractionSnapshot)>,
+    /// Every warning of both teams, oldest first, read and used in the same way
+    /// as `fouls_in_order`. The team is always `Some`: a warning has no Equal.
+    pub(super) warnings_in_order: Vec<(Option<GameColor>, InfractionSnapshot)>,
 }

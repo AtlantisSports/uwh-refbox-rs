@@ -1,11 +1,5 @@
 use core::sync::atomic::{AtomicU8, Ordering};
-use iced::{
-    Border, Color, Shadow, Theme,
-    widget::{
-        container::Style as ContainerStyle,
-        scrollable::{self, Scroller},
-    },
-};
+use iced::Color;
 use iced_core::border::Radius;
 use paste::paste;
 use serde::{Deserialize, Serialize};
@@ -74,8 +68,6 @@ pub const BORDER_COLOR: Color = Color::from_rgb(0.3, 0.47, 1.0);
 pub const DISABLED_COLOR: Color = GRAY;
 
 pub const WINDOW_BACKGROUND: Color = Color::from_rgb(0.82, 0.82, 0.82);
-
-pub const SCROLLBAR_COLOR: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.7);
 
 /// Convert 8-bit sRGB channels (matching the web `refbox-theme.scss`) to an
 /// iced `Color`. `const fn` so palettes can be `const`.
@@ -369,43 +361,6 @@ pub use text::{black_text, green_text, orange_text, red_text, white_text, yellow
 
 pub mod svg;
 pub use svg::{black_svg, blue_svg, disabled_svg, white_svg};
-
-pub fn scrollable_style(_theme: &Theme, _status: scrollable::Status) -> scrollable::Style {
-    let container = ContainerStyle {
-        text_color: None,
-        background: None,
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: BORDER_RADIUS_ZERO,
-        },
-        shadow: Shadow::default(),
-    };
-
-    let rail = scrollable::Rail {
-        background: None,
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: BORDER_RADIUS_ZERO,
-        },
-        scroller: Scroller {
-            color: SCROLLBAR_COLOR,
-            border: Border {
-                width: 0.0,
-                color: Color::TRANSPARENT,
-                radius: BORDER_RADIUS_ZERO,
-            },
-        },
-    };
-
-    scrollable::Style {
-        container,
-        vertical_rail: rail,
-        horizontal_rail: rail,
-        gap: None,
-    }
-}
 
 /// Serializes tests that mutate the process-wide `ACTIVE_DISPLAY_MODE`
 /// (the test harness runs tests in parallel). Acquire it at the top of any

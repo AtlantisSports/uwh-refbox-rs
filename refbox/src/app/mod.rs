@@ -847,6 +847,15 @@ fn login_site_name(kind: SiteKind, mode: Mode) -> String {
     }
 }
 
+/// The page the app opens on. BeepTest mode boots straight into the beep-test
+/// screen; Hockey and Rugby modes open on the main page.
+fn home_page(mode: Mode) -> AppState {
+    match mode {
+        Mode::BeepTest => AppState::BeepTestPage,
+        Mode::Hockey6V6 | Mode::Hockey3V3 | Mode::Rugby => AppState::MainPage,
+    }
+}
+
 /// File a login answer's access key against the site and event it was issued to.
 ///
 /// Returns `false` when the answer is stale — the refbox has moved to another site since the login
@@ -4923,13 +4932,7 @@ impl RefBoxApp {
         };
         let portal_event_rx = Arc::new(Mutex::new(Some(portal_event_rx)));
 
-        // BeepTest mode boots straight into the beep-test screen. Hockey and
-        // Rugby modes keep the historic MainPage landing.
-        let default_app_state = if config.mode == Mode::BeepTest {
-            AppState::BeepTestPage
-        } else {
-            AppState::MainPage
-        };
+        let default_app_state = home_page(config.mode);
 
         // After a startup auto-revert, land on the Updates page showing the
         // one-time rollback notice instead of the normal landing screen. The
@@ -7036,8 +7039,8 @@ impl RefBoxApp {
                         UpdateUiState::Restarting => {} // disabled — no-op
                         UpdateUiState::RolledBack => {
                             // The rollback notice was shown at startup, not reached
-                            // from settings, so Back returns to the main screen.
-                            self.app_state = AppState::MainPage;
+                            // from settings, so Back goes where startup would have.
+                            self.app_state = home_page(self.config.mode);
                             trace!("AppState changed to {:?}", self.app_state);
                         }
                         UpdateUiState::Unknown
@@ -16061,6 +16064,23 @@ mod done_gate_tests {
         let live = live();
         for page in [ConfigPage::Main, ConfigPage::User] {
             assert!(!page_matches_live(page, &live, &live), "{page:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod home_page_tests {
+    use super::*;
+
+    #[test]
+    fn beep_test_opens_on_its_own_page() {
+        assert!(matches!(home_page(Mode::BeepTest), AppState::BeepTestPage));
+    }
+
+    #[test]
+    fn games_open_on_the_main_page() {
+        for mode in [Mode::Hockey6V6, Mode::Hockey3V3, Mode::Rugby] {
+            assert!(matches!(home_page(mode), AppState::MainPage), "{mode:?}");
         }
     }
 }

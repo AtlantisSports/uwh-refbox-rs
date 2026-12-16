@@ -3,6 +3,7 @@ use crate::tournament_manager::{
     infraction::InfractionDetails,
     penalty::{Penalty, PenaltyKind, PenaltyTimePrintable},
 };
+use log::info;
 use std::{
     fmt::Debug,
     mem,
@@ -368,9 +369,12 @@ where
 
         for (color, _) in self.items.iter() {
             match T::limit_list_len(&mut tm, color, T::MAX_LIST_LEN, now) {
+                Ok(()) => {}
                 // A list still over the limit holds only penalties that have not been served.
                 // They all stay in force, and the operator is not told.
-                Ok(()) | Err(TournamentManagerError::TooManyPenalties(_)) => {}
+                Err(TournamentManagerError::TooManyPenalties(limit)) => {
+                    info!("{color:?} has more than {limit} unserved penalties; all are kept");
+                }
                 Err(e) => return Err(e.into()),
             }
         }

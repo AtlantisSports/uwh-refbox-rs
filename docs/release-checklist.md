@@ -109,7 +109,7 @@ unzip -Z refbox-raspberry-pi.zip | grep -E 'refbox$|Documents/.*\.pdf$'
       binary and its checksum also appears inside `refbox-raspberry-pi.zip` — that is normal.
 - [ ] `refbox.zip` is **absent**. It was retired on 2026-09-11; if it reappears, something has
       been reverted.
-- [ ] **On the Pi**, open Settings → App → Check Version and confirm the yellow **Check for
+- [ ] **On the Pi**, open Settings → App → CHECK VERSION and confirm the yellow **Check for
       Updates** button is present on that page. It is deliberately absent on Windows and macOS,
       where the update asset is the wrong binary — but nothing in CI runs on a Pi, so this is
       the only place that half of the gate is ever checked. If it is missing here, self-update

@@ -645,7 +645,7 @@ fn make_cancel_apply_footer<'a>(
         .on_press_maybe(confirm.message());
 
     if page == ConfigPage::App {
-        // Blue "Check Version" button opens the self-update page, mid-game too:
+        // Blue "CHECK VERSION" button opens the self-update page, mid-game too:
         // checking restarts nothing, and Install and Revert refuse on their own.
         let check = make_chrome_button(fl!("check-version"))
             .style(blue_button)

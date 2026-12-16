@@ -120,6 +120,15 @@ Rule and PO wording: engine-plan-2026-12-16-unchanged-page-buttons.md, Part 2, B
 Review focus: unchanged DONE must not turn the row orange or drop an earlier unapplied edit of the same row; a row added in this visit and reopened is an
 existing entry (BACK / DONE); DELETE unchanged; the sudden-death goal still goes to the score confirmation.
 
+## Task 3: CANCEL / APPLY on the Portal login page (added 2026-12-16 17:18, PO ruling "1" in the coordinator's chat)
+
+The login is a new entry: always CANCEL / APPLY, APPLY disabled until a code is typed, and it always means "send this code". Replaces "the Portal login
+keeps CANCEL / DONE". Both instruction texts say APPLY instead of DONE in all 15 languages, spelled as the button is.
+
+- "A code is typed" = a number above 0. The Portal's codes are six digits and never begin with 0.
+- The "Loading..." label is left as it was: the page closes in the same step, so it is never seen.
+- Files: `portal_login.rs` (with its test), its call in `keypad_pages/mod.rs`, the 15 `refbox.ftl` files, the login rows of the inventory.
+
 ## PO walk (draft)
 
 Needs two teams with lists sharing a #7, one number only White has, and one page with FORCE KEYPAD on: buttons keep a shared number; buttons clear an unshared one; keypad keeps it; EQUAL clears it; each on at least one page, and all four pages for the first.

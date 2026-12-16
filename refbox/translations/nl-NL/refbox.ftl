@@ -181,11 +181,11 @@ portal-login-instructions = Ga naar het { $portal }-portaal >> Evenementbeheer >
     { $id }
 
     Het { $portal }-portaal geeft vervolgens een bevestigingscode die u links via het nummerveld kunt invoeren.
-    Druk op Klaar nadat u de code hebt ingevoerd
+    Druk op TOEPASSEN nadat u de code hebt ingevoerd
 custom-login-instructions = Geef dit Refbox-ID door aan uw site:
     { $id }
 
-    Voer daarna de bevestigingscode van uw site in met het cijferblok en druk op KLAAR
+    Voer daarna de bevestigingscode van uw site in met het cijferblok en druk op TOEPASSEN
 
 
 # Bevestiging

@@ -1867,13 +1867,13 @@ check `refbox/src/app/mod.rs:5880`, reopened `refbox/src/app/mod.rs:7802`. It us
 - **SCR-PORTALLOGIN-03** · "Please go to the { UWH or UWR } Portal >> Event Management >> Referee
   Management, click on the + button to add a new Refbox, and enter this Refbox ID: { Refbox ID } The
   { UWH or UWR } Portal will then provide a confirmation code for you to enter to the left using the
-  number pad. Press done once you have entered the code" `portal-login-instructions` · Tells the
+  number pad. Press APPLY once you have entered the code" `portal-login-instructions` · Tells the
   operator how to get a code from the Portal. The portal name is "UWH" in Hockey 6v6 and 3v3 and "UWR"
   in Rugby · When the game source is the Portal · — ·
   `refbox/src/app/view_builders/keypad_pages/portal_login.rs:21`, name
   `refbox/src/app/view_builders/shared_elements.rs:451`
 - **SCR-PORTALLOGIN-04** · "Please provide this Refbox ID to your site: { Refbox ID } Then enter the
-  confirmation code that your site provides using the number pad and press DONE"
+  confirmation code that your site provides using the number pad and press APPLY"
   `custom-login-instructions` · The same, in general words, because the app does not know a custom
   site's menus · When the game source is a custom site · — ·
   `refbox/src/app/view_builders/keypad_pages/portal_login.rs:18`
@@ -1889,12 +1889,12 @@ check `refbox/src/app/mod.rs:5880`, reopened `refbox/src/app/mod.rs:7802`. It us
   reaches the login page without settings any more: SCR-CONFIRM-05 / -06 now appear only inside
   Settings) · `refbox/src/app/view_builders/keypad_pages/portal_login.rs:32`, landing
   `refbox/src/app/mod.rs:7175`
-- **SCR-PORTALLOGIN-07** · "DONE" `done` (green), or "Loading..." `loading` · Sends the code and the
+- **SCR-PORTALLOGIN-07** · "APPLY" `apply` (green), or "Loading..." `loading` · Sends the code and the
   Refbox ID to the site for the held event (or, if no settings are being edited, the linked event).
   The ACCESS TOKEN box on Game Options is set to "Checking..." `access-token-checking` while the
-  answer is awaited. DONE does not check for a game in progress itself. The label reads "Loading..."
+  answer is awaited. APPLY does not check for a game in progress itself. The label reads "Loading..."
   once the code has been sent, but the page is left in the same step, so in practice the operator
-  never sees it · Always pressable · Leaves at once, like CANCEL: Game Options page (SCR-GAMEOPTS)
+  never sees it · Greyed until a code is typed (any number above 0) · Leaves at once, like CANCEL: Game Options page (SCR-GAMEOPTS)
   normally, the Portal detail page (SCR-PORTALDETAIL) when no settings are being edited. When the
   site answers: (a) the key is accepted: it is saved at once against that site and event, ACCESS
   TOKEN turns "Connected" (only if the held event is still the one the code was sent for), yellow
@@ -1912,10 +1912,10 @@ check `refbox/src/app/mod.rs:5880`, reopened `refbox/src/app/mod.rs:7802`. It us
   up-to-10-second wait), nothing on screen changes, whatever the answer, and one log line says so:
   the game screen or wherever the operator is stays as it is. An accepted key is still saved against
   that site and event, results are still retried, and the schedule is still fetched again, exactly
-  as in (a); reopening Settings then shows the saved key's state. Note: DONE with no event to send
+  as in (a); reopening Settings then shows the saved key's state. Note: APPLY with no event to send
   for (none held in the settings and none linked) sends nothing, logs one line, and leaves as CANCEL
   does; no normal route reaches that case ·
-  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:36`, sent
+  `refbox/src/app/view_builders/keypad_pages/portal_login.rs:44`, rule `portal_login.rs:62`, sent
   `refbox/src/app/mod.rs:7113`, event `refbox/src/app/mod.rs:7106`, no event
   `refbox/src/app/mod.rs:7120`, Checking `refbox/src/app/mod.rs:7115`, request
   `refbox/src/app/mod.rs:2538`, every error silent `refbox/src/app/mod.rs:2560`,
@@ -1936,7 +1936,7 @@ that were sent, and any problem with the connection.
 
 How you reach it: tapping the Portal status tile in the time banner (SCR-BANNER-08) on any screen
 that shows it, this page included; SEE QUEUED RESULTS on SCR-CONFIRM-10; BACK and Retry / Discard
-on the Portal attention page (SCR-PORTALATTN); and, rarely, CANCEL or DONE on the Portal login page
+on the Portal attention page (SCR-PORTALATTN); and, rarely, CANCEL or APPLY on the Portal login page
 when no settings are being edited (SCR-PORTALLOGIN-06, -07). It always opens scrolled to the top.
 Built by `refbox/src/app/view_builders/portal_detail.rs:32`; drawn at `refbox/src/app/mod.rs:9579`.
 Shows the short time banner (not locked: tapping it opens Time Edit) and the timeout ribbon

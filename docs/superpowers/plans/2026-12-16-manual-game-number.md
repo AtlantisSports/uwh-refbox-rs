@@ -2,7 +2,7 @@
 
 > **For agentic workers:** one task, carried out by the `implementer` helper, reviewed and committed by the engine session. Moves to `docs/superpowers/plans/2026-12-16-manual-game-number.md` on the branch. Heavy process (game state): task review, then whole-branch code-review.
 
-**Status:** PO said "1" on 2026-12-16 to the branch and to fixing both bugs. PLAN APPROVED by the PO 2026-12-16 ("1", as written, incl. KEEP GAME renames the running game).
+**Status:** BUILT 2026-12-16, rebased on offline recovery (#6230) and the keypad change (#6232). PO walk passed the same day, all 7 steps. PLAN APPROVED by the PO 2026-12-16 ("1", as written, incl. KEEP GAME renames the running game).
 
 **Goal:** In MANUAL GAMES the number the operator typed is the one used, and a number they never touched is never wiped.
 

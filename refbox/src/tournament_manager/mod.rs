@@ -72,6 +72,25 @@ fn sudden_death_resumes_after_confirm(
     !scores.are_not_equal() && !ran_out
 }
 
+/// How much of the coming break is left when the window that confirms a tie closes on its own:
+/// enough for the 0:30 warning whistle to sound, with a few seconds of notice before it.
+const BREAK_LEFT_AFTER_TIE: Duration = Duration::from_secs(35);
+
+/// The shortest break that keeps `BREAK_LEFT_AFTER_TIE`. A shorter one is split in half.
+const MIN_BREAK_TO_LEAVE_TIME: Duration = Duration::from_secs(60);
+
+/// What confirming the score does, given the score as it stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfirmOutcome {
+    /// The score is not level, so the game is over.
+    GameEnds,
+    /// The score is level and no extra time is to come, so the game is over as a tie.
+    EndsTied,
+    /// The score is level and play goes on: in overtime, in sudden death, or in the sudden
+    /// death already under way once its deciding goal is taken away.
+    ExtraTime,
+}
+
 /// How many times the tick will try to build a snapshot before giving up.
 ///
 /// The same five attempts the app's original loop made, but NOT byte-identical to it: the
@@ -473,6 +492,8 @@ impl TournamentManager {
         {
             self.end_game(now);
         }
+
+        self.lengthen_confirm_pause();
     }
 
     pub fn current_period(&self) -> GamePeriod {
@@ -3283,8 +3304,8 @@ impl TournamentManager {
     ///
     /// Precondition: only call when the timeout actually ends the game (i.e.
     /// `timeout_end_would_end_game` returned true), which guarantees the period is Second Half,
-    /// Overtime Second Half or Sudden Death; other periods would hit `confirm_pause_duration`'s
-    /// `unreachable!`.
+    /// Overtime Second Half or Sudden Death; in any other period `end_confirm_pause` would only
+    /// clear the window, without ending the game.
     pub fn end_game_ending_timeout(&mut self, now: Instant) -> Result<()> {
         self.halt_clock(now, true)?;
         // The clock reading the window resumes from if the score is put back level. In a
@@ -3449,37 +3470,97 @@ impl TournamentManager {
         }
     }
 
-    /// Length of the end-of-period score-confirmation window for the current period. Shared by
+    /// Whether the current period is the last one the game is scheduled to play before its score
+    /// is confirmed. The first half is one only in a one-period game.
+    pub fn in_last_scheduled_period(&self) -> bool {
+        match self.current_period {
+            GamePeriod::SecondHalf | GamePeriod::OvertimeSecondHalf => true,
+            GamePeriod::FirstHalf => self.config.single_half,
+            GamePeriod::BetweenGames
+            | GamePeriod::HalfTime
+            | GamePeriod::PreOvertime
+            | GamePeriod::OvertimeFirstHalf
+            | GamePeriod::OvertimeHalfTime
+            | GamePeriod::PreSuddenDeath
+            | GamePeriod::SuddenDeath => false,
+        }
+    }
+
+    /// The break a level score leads to from the current period, or `None` if no extra time
+    /// can follow it. Sudden death gives `None`: when it carries on there is no break first.
+    fn extra_time_after_period(&self) -> Option<GamePeriod> {
+        if !self.in_last_scheduled_period() {
+            None
+        } else if self.config.overtime_allowed
+            && self.current_period != GamePeriod::OvertimeSecondHalf
+        {
+            Some(GamePeriod::PreOvertime)
+        } else if self.config.sudden_death_allowed {
+            Some(GamePeriod::PreSuddenDeath)
+        } else {
+            None
+        }
+    }
+
+    /// What confirming the score would do now. `None` when no score-confirmation window is
+    /// open, or when one was left open in a period that cannot end the game.
+    pub fn confirm_outcome(&self) -> Option<ConfirmOutcome> {
+        let confirm_pause = self.time_pause_confirmation.as_ref()?;
+        let extra_time = if self.current_period == GamePeriod::SuddenDeath {
+            sudden_death_resumes_after_confirm(
+                self.scores,
+                self.sd_counts_down(),
+                confirm_pause.clock_time,
+            )
+        } else if self.in_last_scheduled_period() {
+            self.extra_time_after_period().is_some()
+        } else {
+            return None;
+        };
+
+        Some(if self.scores.are_not_equal() {
+            ConfirmOutcome::GameEnds
+        } else if extra_time {
+            ConfirmOutcome::ExtraTime
+        } else {
+            ConfirmOutcome::EndsTied
+        })
+    }
+
+    /// Length of the score-confirmation window for the current period and score. Shared by
     /// the normal confirm pause (`pause_for_confirm`) and the game-ending-timeout confirm pause
     /// (`end_game_ending_timeout`) so both windows count down for the same duration.
     fn confirm_pause_duration(&self) -> Duration {
-        match self.current_period {
-            GamePeriod::SecondHalf => {
-                if self.config.overtime_allowed {
-                    min(self.config.pre_overtime_break, self.config.minimum_break) / 2
-                } else if self.config.sudden_death_allowed {
-                    min(
-                        self.config.pre_sudden_death_duration,
-                        self.config.minimum_break,
-                    ) / 2
-                } else {
-                    self.config.minimum_break / 2
-                }
-            }
-            GamePeriod::OvertimeSecondHalf => {
-                if self.config.sudden_death_allowed {
-                    min(
-                        self.config.pre_sudden_death_duration,
-                        self.config.minimum_break,
-                    ) / 2
-                } else {
-                    self.config.minimum_break / 2
-                }
-            }
-            GamePeriod::SuddenDeath => self.config.minimum_break / 2,
-            _ => {
-                unreachable!()
-            }
+        let minimum_break = self.config.minimum_break;
+        let Some(coming_break) = self
+            .extra_time_after_period()
+            .and_then(|period| period.duration(&self.config))
+        else {
+            return minimum_break / 2;
+        };
+
+        // The shorter of the two, or a tie broken late could leave the next game no break.
+        let usable_break = min(coming_break, minimum_break);
+        let tie = if usable_break >= MIN_BREAK_TO_LEAVE_TIME {
+            usable_break - BREAK_LEFT_AFTER_TIE
+        } else {
+            usable_break / 2
+        };
+
+        if self.scores.are_not_equal() {
+            // Never longer than a tie gets, so an edit that makes a tie still leaves its time.
+            min(usable_break / 2, tie)
+        } else {
+            tie
+        }
+    }
+
+    /// Gives an open score-confirmation window the length the score now calls for, if that is
+    /// longer. Never shorter, or an edit could close the page right after the tap.
+    fn lengthen_confirm_pause(&mut self) {
+        let duration = self.confirm_pause_duration();
+        if let Some(confirm_pause) = &mut self.time_pause_confirmation {
+            confirm_pause.duration_of_pause = max(confirm_pause.duration_of_pause, duration);
         }
     }
 
@@ -3583,34 +3664,14 @@ impl TournamentManager {
             self.time_pause_confirmation
         );
         if let Some(confirm_pause) = &self.time_pause_confirmation {
-            let scores = self.scores;
-            self.current_period = match self.current_period {
-                GamePeriod::SecondHalf => {
-                    if scores.are_not_equal() {
-                        GamePeriod::BetweenGames
-                    } else if self.config.overtime_allowed {
-                        GamePeriod::PreOvertime
-                    } else if self.config.sudden_death_allowed {
-                        GamePeriod::PreSuddenDeath
-                    } else {
-                        GamePeriod::BetweenGames
-                    }
+            self.current_period = match self.confirm_outcome() {
+                Some(ConfirmOutcome::GameEnds | ConfirmOutcome::EndsTied) => {
+                    GamePeriod::BetweenGames
                 }
-                GamePeriod::OvertimeSecondHalf => {
-                    if scores.are_not_equal() {
-                        GamePeriod::BetweenGames
-                    } else if self.config.sudden_death_allowed {
-                        GamePeriod::PreSuddenDeath
-                    } else {
-                        GamePeriod::BetweenGames
-                    }
-                }
-                GamePeriod::SuddenDeath => {
-                    if sudden_death_resumes_after_confirm(
-                        scores,
-                        self.sd_counts_down(),
-                        confirm_pause.clock_time,
-                    ) {
+                Some(ConfirmOutcome::ExtraTime) => match self.extra_time_after_period() {
+                    Some(break_period) => break_period,
+                    // Only a sudden death carries on without a break.
+                    None => {
                         // The tie was restored, so the deciding goal was disallowed. Clear its
                         // scorer: the recent-goal expiry in `generate_snapshot` only works on a
                         // clock counting down, so on a sudden death without a maximum it would
@@ -3618,14 +3679,12 @@ impl TournamentManager {
                         // stay on screen for up to 15 more seconds.
                         self.recent_goal = None;
                         GamePeriod::SuddenDeath
-                    } else {
-                        GamePeriod::BetweenGames
                     }
-                }
-                other => {
+                },
+                None => {
                     warn!(
                         "end_confirm_pause called while in unexpected period {:?}, clearing pause state",
-                        other
+                        self.current_period
                     );
                     self.time_pause_confirmation = None;
                     return Ok(());
@@ -16573,6 +16632,253 @@ mod test {
                 "scores {scores:?}, counts_down {counts_down}, clock at pause {clock_at_pause:?}"
             );
         }
+    }
+
+    const WHITE_AHEAD: BlackWhiteBundle<u8> = BlackWhiteBundle { black: 1, white: 2 };
+
+    /// A two-half game, or a one-period game when `period` is the first half, with both kinds
+    /// of break `brk` long.
+    fn confirm_config(period: GamePeriod, brk: Duration, minimum_break: Duration) -> GameConfig {
+        GameConfig {
+            single_half: period == GamePeriod::FirstHalf,
+            overtime_allowed: true,
+            sudden_death_allowed: true,
+            pre_overtime_break: brk,
+            pre_sudden_death_duration: brk,
+            minimum_break,
+            ..Default::default()
+        }
+    }
+
+    /// Opens the score-confirmation window by hand, because `pause_for_confirm` does not
+    /// accept every period these tables cover.
+    fn open_window_at(
+        config: GameConfig,
+        period: GamePeriod,
+        scores: BlackWhiteBundle<u8>,
+        clock_at_pause: Duration,
+        now: Instant,
+    ) -> TournamentManager {
+        let mut tm = TournamentManager::new(config);
+        tm.set_period_and_game_clock_time(period, clock_at_pause);
+        tm.set_game_start(now);
+        tm.scores = scores;
+        tm.time_pause_confirmation = Some(ConfirmPause {
+            pause_began: now,
+            duration_of_pause: tm.confirm_pause_duration(),
+            clock_time: clock_at_pause,
+        });
+        tm
+    }
+
+    fn window_length(tm: &TournamentManager) -> Duration {
+        tm.time_pause_confirmation
+            .as_ref()
+            .expect("the confirmation window should be open")
+            .duration_of_pause
+    }
+
+    const LAST_SCHEDULED_PERIODS: [GamePeriod; 3] = [
+        GamePeriod::FirstHalf,
+        GamePeriod::SecondHalf,
+        GamePeriod::OvertimeSecondHalf,
+    ];
+
+    #[test]
+    fn confirm_countdown_lengths() {
+        initialize();
+        let s = Duration::from_secs;
+        let now = Instant::now();
+        // (break to come, minimum break, level, length of the window)
+        let table = [
+            (s(180), s(600), true, s(145)),
+            (s(180), s(600), false, s(90)),
+            (s(60), s(600), true, s(25)),
+            (s(60), s(600), false, s(25)),
+            (s(45), s(600), true, Duration::from_millis(22_500)),
+            (s(45), s(600), false, Duration::from_millis(22_500)),
+            (s(180), s(90), true, s(55)),
+            (s(180), s(90), false, s(45)),
+        ];
+        for period in LAST_SCHEDULED_PERIODS {
+            for (brk, minimum_break, level, expected) in table {
+                let scores = if level { LEVEL } else { BLACK_AHEAD };
+                // The other break gets a length no row expects, so reading it would fail.
+                let mut config = confirm_config(period, brk, minimum_break);
+                if period == GamePeriod::OvertimeSecondHalf {
+                    config.pre_overtime_break = s(20);
+                } else {
+                    config.pre_sudden_death_duration = s(20);
+                }
+                let tm = open_window_at(config, period, scores, Duration::ZERO, now);
+                assert_eq!(
+                    window_length(&tm),
+                    expected,
+                    "{period}, break {brk:?}, minimum break {minimum_break:?}, level {level}"
+                );
+            }
+
+            // No break to leave time for: half the minimum break, whatever the score.
+            for scores in [LEVEL, BLACK_AHEAD] {
+                let config = GameConfig {
+                    overtime_allowed: false,
+                    sudden_death_allowed: false,
+                    ..confirm_config(period, s(180), s(600))
+                };
+                let tm = open_window_at(config, period, scores, Duration::ZERO, now);
+                assert_eq!(window_length(&tm), s(300), "{period}, no extra time");
+            }
+        }
+
+        // With no overtime, a scheduled period leads to the break before sudden death.
+        for period in [GamePeriod::FirstHalf, GamePeriod::SecondHalf] {
+            let config = GameConfig {
+                overtime_allowed: false,
+                pre_overtime_break: s(20),
+                ..confirm_config(period, s(180), s(600))
+            };
+            let tm = open_window_at(config, period, LEVEL, Duration::ZERO, now);
+            assert_eq!(window_length(&tm), s(145), "{period}, sudden death only");
+        }
+
+        for scores in [LEVEL, BLACK_AHEAD] {
+            let period = GamePeriod::SuddenDeath;
+            let config = confirm_config(period, s(180), s(600));
+            let tm = open_window_at(config, period, scores, s(30), now);
+            assert_eq!(window_length(&tm), s(300), "sudden death");
+        }
+    }
+
+    /// A second half with a 3:00 break to come, whose window has just opened the way the clock
+    /// updater opens it. Returns the instant it opened.
+    fn confirm_window_after_second_half(
+        scores: BlackWhiteBundle<u8>,
+    ) -> (TournamentManager, Instant) {
+        initialize();
+        let s = Duration::from_secs;
+        let mut tm = TournamentManager::new(confirm_config(GamePeriod::SecondHalf, s(180), s(600)));
+        let start = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, s(5));
+        tm.set_game_start(start);
+        tm.start_game_clock(start);
+        tm.set_scores(scores, start);
+        let opened = start + s(5);
+        let (kind, _) = tm.updater_tick(opened).unwrap();
+        assert_eq!(kind, TickKind::ConfirmScores);
+        (tm, opened)
+    }
+
+    #[test]
+    fn an_edit_to_a_tie_lengthens_the_countdown() {
+        let s = Duration::from_secs;
+        let (mut tm, opened) =
+            confirm_window_after_second_half(BlackWhiteBundle { black: 2, white: 1 });
+        assert_eq!(window_length(&tm), s(90));
+
+        tm.set_scores(BlackWhiteBundle { black: 2, white: 2 }, opened + s(10));
+        assert_eq!(window_length(&tm), s(145));
+        assert_eq!(
+            tm.time_pause_confirmation.as_ref().unwrap().pause_began,
+            opened,
+            "the window still counts from the final buzzer"
+        );
+        assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::ExtraTime));
+
+        // 35 seconds of the 3:00 break are left when the longer window closes.
+        assert!(!tm.pause_has_ended(opened + s(144)));
+        let closes = opened + s(145);
+        let (kind, snap) = tm.updater_tick(closes).unwrap();
+        assert_eq!(kind, TickKind::AutoConfirmScores);
+        assert_eq!(snap.current_period, GamePeriod::PreOvertime);
+        assert_eq!(snap.secs_in_period, 35);
+    }
+
+    #[test]
+    fn an_edit_never_shortens_the_countdown() {
+        let s = Duration::from_secs;
+        let (mut tm, opened) =
+            confirm_window_after_second_half(BlackWhiteBundle { black: 2, white: 2 });
+        assert_eq!(window_length(&tm), s(145));
+
+        tm.set_scores(BlackWhiteBundle { black: 3, white: 2 }, opened + s(10));
+        assert_eq!(window_length(&tm), s(145));
+        assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::GameEnds));
+    }
+
+    /// What confirming does, and that closing the window then does it.
+    #[test]
+    fn confirm_outcome_table() {
+        initialize();
+        let s = Duration::from_secs;
+        let now = Instant::now();
+        let check = |config: GameConfig, period, scores, clock_at_pause, outcome, next| {
+            let label = format!(
+                "{period}, {scores}, overtime {}, sudden death {}, clock at pause {clock_at_pause:?}",
+                config.overtime_allowed, config.sudden_death_allowed
+            );
+            let mut tm = open_window_at(config, period, scores, clock_at_pause, now);
+            assert_eq!(tm.confirm_outcome(), Some(outcome), "{label}");
+            tm.end_confirm_pause(now + s(1)).unwrap();
+            assert_eq!(tm.current_period, next, "{label}");
+            assert_eq!(tm.confirm_outcome(), None, "window closed: {label}");
+        };
+
+        use ConfirmOutcome::{EndsTied, ExtraTime, GameEnds};
+        use GamePeriod::{BetweenGames, PreOvertime, PreSuddenDeath, SuddenDeath};
+        for period in LAST_SCHEDULED_PERIODS {
+            for overtime_allowed in [true, false] {
+                for sudden_death_allowed in [true, false] {
+                    let config = GameConfig {
+                        overtime_allowed,
+                        sudden_death_allowed,
+                        ..confirm_config(period, s(180), s(600))
+                    };
+                    for decided in [BLACK_AHEAD, WHITE_AHEAD] {
+                        check(
+                            config.clone(),
+                            period,
+                            decided,
+                            Duration::ZERO,
+                            GameEnds,
+                            BetweenGames,
+                        );
+                    }
+                    let (outcome, next) =
+                        if overtime_allowed && period != GamePeriod::OvertimeSecondHalf {
+                            (ExtraTime, PreOvertime)
+                        } else if sudden_death_allowed {
+                            (ExtraTime, PreSuddenDeath)
+                        } else {
+                            (EndsTied, BetweenGames)
+                        };
+                    check(config, period, LEVEL, Duration::ZERO, outcome, next);
+                }
+            }
+        }
+
+        // Sudden death: the same one carries on if there is time left to play.
+        let timed = sd_max_config();
+        let sd = SuddenDeath;
+        check(timed.clone(), sd, LEVEL, s(3), ExtraTime, SuddenDeath);
+        check(timed.clone(), sd, LEVEL, s(0), EndsTied, BetweenGames);
+        check(timed, sd, BLACK_AHEAD, s(3), GameEnds, BetweenGames);
+        let untimed = confirm_config(sd, s(180), s(600));
+        check(untimed.clone(), sd, LEVEL, s(30), ExtraTime, SuddenDeath);
+        check(untimed, sd, BLACK_AHEAD, s(30), GameEnds, BetweenGames);
+
+        // No window open.
+        let config = confirm_config(GamePeriod::SecondHalf, s(180), s(600));
+        let mut tm = TournamentManager::new(config.clone());
+        tm.set_period_and_game_clock_time(GamePeriod::SecondHalf, Duration::ZERO);
+        assert_eq!(tm.confirm_outcome(), None);
+
+        // A window left open in a period that never ends a game, such as the first half of a
+        // two-half game, has no outcome: closing it only clears it.
+        let mut tm = open_window_at(config, GamePeriod::FirstHalf, LEVEL, s(30), now);
+        assert_eq!(tm.confirm_outcome(), None);
+        tm.end_confirm_pause(now + s(1)).unwrap();
+        assert_eq!(tm.current_period, GamePeriod::FirstHalf);
+        assert!(!tm.in_score_confirm_pause());
     }
 
     /// The operator ends a rugby penalty shot by hand (END TIMEOUT) after a sudden death with

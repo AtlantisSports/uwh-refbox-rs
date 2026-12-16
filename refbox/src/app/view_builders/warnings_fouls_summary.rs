@@ -1,11 +1,12 @@
-use super::foul_columns::foul_columns;
+use super::foul_columns::{cell_width, foul_page, measured, rows_that_fit};
 use super::*;
 use iced::widget::scrollable;
 use iced::{
-    Element, Length,
+    Element, Length, Padding, Pixels, Size,
     alignment::{Horizontal, Vertical},
     widget::{column, container, row, text},
 };
+use iced_core::text::LineHeight;
 use uwh_common::{color::Color as GameColor, game_snapshot::InfractionSnapshot};
 
 /// Every distinct foul name the page shows, handed to each foul cell so that
@@ -21,8 +22,102 @@ fn summary_foul_names(fouls: &[(Option<GameColor>, InfractionSnapshot)]) -> Vec<
     names
 }
 
+/// Everything inside the FOULS box, for a box of `size`: the title, the fouls
+/// reading across, and the arrows once the fouls no longer fit.
+fn build_fouls_box<'a>(
+    size: Size,
+    fouls: &[(Option<GameColor>, InfractionSnapshot)],
+    names: &[String],
+    foul_line: usize,
+) -> Element<'a, Message> {
+    // Fixed, so that the room left for the fouls is known here.
+    let title_height = LineHeight::default().to_absolute(Pixels(SMALL_PLUS_TEXT)).0;
+    let title = text(fl!("fouls"))
+        .size(SMALL_PLUS_TEXT)
+        .align_y(Vertical::Top)
+        .align_x(Horizontal::Center)
+        .width(Length::Fill)
+        .height(Length::Fixed(title_height));
+
+    let grid_height = size.height - title_height - 2.0 * PADDING;
+    let page = foul_page(fouls.len(), rows_that_fit(grid_height), foul_line);
+
+    let controls_width = if page.scroll.is_some() {
+        MIN_BUTTON_SIZE + PADDING
+    } else {
+        0.0
+    };
+    let width = cell_width(page.columns, size.width - controls_width - 2.0 * PADDING);
+
+    // A cell squashed to nothing trips a debug assert in `iced_tiny_skia`, so a
+    // box with no room for one shows the title alone.
+    let grid = if width > 0.0 && grid_height > 0.0 {
+        // `shown` always lies within `0..fouls.len()` and `columns` is at least
+        // one, so neither the slice nor `chunks` can panic.
+        column(fouls[page.shown].chunks(page.columns).map(|line| {
+            row(line.iter().map(|(color, foul)| {
+                make_foul_summary_cell(foul, *color, names)
+                    .width(Length::Fixed(width))
+                    .into()
+            }))
+            .spacing(SPACING)
+            .into()
+        }))
+        .spacing(SPACING)
+    } else {
+        column![]
+    };
+
+    let list = column![
+        title,
+        container(grid)
+            .padding(PADDING)
+            .width(Length::Fill)
+            .height(Length::Fill)
+    ]
+    .width(Length::Fill)
+    .height(Length::Fill);
+
+    let Some(scroll) = page.scroll else {
+        return list.into();
+    };
+
+    let between_arrows = size.height - 2.0 * (PADDING + MIN_BUTTON_SIZE + SPACING);
+    // The same debug assert: below this the down arrow would have no height.
+    if between_arrows <= -MIN_BUTTON_SIZE {
+        return list.into();
+    }
+
+    let show_from = |line| Message::ShowFoulsFrom { line };
+    let controls = scroll_controls(
+        scroll.up_to.map(show_from),
+        scroll.down_to.map(show_from),
+        scroll.above,
+        scroll.visible,
+        scroll.below,
+        between_arrows >= 3.0 * PADDING,
+        blue_button,
+    );
+
+    row![
+        list,
+        container(controls)
+            .padding(Padding {
+                top: PADDING,
+                right: PADDING,
+                bottom: PADDING,
+                left: 0.0,
+            })
+            .height(Length::Fill)
+    ]
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
+}
+
 pub(in super::super) fn build_warnings_summary_page<'a>(
     data: ViewData<'_, '_>,
+    foul_line: usize,
 ) -> Element<'a, Message> {
     let ViewData {
         snapshot,
@@ -62,22 +157,9 @@ pub(in super::super) fn build_warnings_summary_page<'a>(
 
     let foul_names = summary_foul_names(&fouls_in_order);
 
-    let fouls_container = container(column![
-        text(fl!("fouls"))
-            .size(SMALL_PLUS_TEXT)
-            .align_y(Vertical::Top)
-            .align_x(Horizontal::Center)
-            .width(Length::Fill),
-        container(foul_columns(
-            fouls_in_order
-                .iter()
-                .map(|(color, foul)| make_foul_summary_cell(foul, *color, &foul_names).into())
-                .collect()
-        ))
-        .padding(PADDING)
-        .width(Length::Fill)
-        .height(Length::Fill)
-    ])
+    let fouls_container = container(measured(move |size| {
+        build_fouls_box(size, &fouls_in_order, &foul_names, foul_line)
+    }))
     .style(light_gray_container)
     .width(Length::Fill)
     .height(Length::Fill);

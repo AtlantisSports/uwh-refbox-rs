@@ -1,41 +1,29 @@
-//! Lays out the fouls on the FOULS AND WARNINGS summary page as one list that
-//! fills columns top to bottom: column 1 first, then column 2, then a third
-//! column, at which point every cell narrows so all three fit the box. Past
-//! three full columns a new band of columns starts below the first and the box
-//! scrolls; there is never a fourth column side by side.
+//! Decides how the fouls on the FOULS AND WARNINGS summary page are arranged.
+//! They read across, oldest first: one column while they fit in one, then two,
+//! then three. Once three columns are full the page goes back to two wider
+//! columns and shows part of the list, moved with the up and down arrows.
 //!
-//! How many cells fit in a column depends on the height of the box on screen,
-//! which only iced's `Widget::layout` knows. That is why this is a widget and
-//! not a plain helper. The *decisions* are split out into `rows_that_fit` and
-//! `flow_layout`, which are pure and tested without a window or renderer.
-//!
-//! One iced 0.13 quirk shapes the implementation: content inside a vertical
-//! scrollable is laid out with unbounded height, so it cannot measure the box
-//! itself. The height is therefore measured *outside* the scrollable, by
-//! `MeasureRows`, and handed in to `FoulFlow` through a shared cell.
+//! How many lines fit depends on the height of the box on screen, which only
+//! iced's `Widget::layout` knows, and the arrows and the fouls must agree on it.
+//! That is why `measured` builds the box during layout, from its real size. The
+//! *decisions* are split out into `rows_that_fit`, `foul_page` and `cell_width`,
+//! which are pure and tested without a window or renderer.
 
-use super::{Message, SPACING, scrollable_style};
-use iced::{
-    Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, widget::scrollable,
-};
+use super::{Message, SPACING};
+use iced::{Element, Event, Length, Rectangle, Renderer, Size, Theme};
 use iced_core::{
-    Clipboard, Layout, Shell, Widget, event, layout, mouse, overlay, renderer,
-    widget::{
-        Operation,
-        tree::{self, Tree},
-    },
+    Clipboard, Layout, Shell, Widget, event, layout, mouse, renderer,
+    widget::{Operation, tree::Tree},
 };
-use std::{cell::Cell, rc::Rc};
+use std::{cell::RefCell, ops::Range, slice};
 
 /// Height of one foul cell.
 pub(super) const CELL_HEIGHT: f32 = 23.0;
-/// Width of a foul cell while there are at most two columns.
+/// Widest a foul cell is ever drawn.
 pub(super) const NORMAL_CELL_WIDTH: f32 = 220.0;
-/// Most columns side by side; more fouls than that start a new band below.
-pub(super) const MAX_COLUMNS: usize = 3;
 
 /// How many cells fit, one above the other, in a box `height` tall. Always at
-/// least one, so a tiny or unmeasured box still shows every foul (it scrolls).
+/// least one, so a tiny or unmeasured box can still page through every foul.
 pub(super) fn rows_that_fit(height: f32) -> usize {
     if !height.is_finite() {
         return 1;
@@ -44,109 +32,100 @@ pub(super) fn rows_that_fit(height: f32) -> usize {
     if rows < 1.0 { 1 } else { rows as usize }
 }
 
-/// Where every cell goes, and how wide each one is.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct FlowLayout {
-    pub(super) cell_width: f32,
-    /// Top-left corner of each cell, oldest foul first.
-    pub(super) positions: Vec<Point>,
-    /// Height of everything laid out, which is what the scrollable scrolls.
-    pub(super) content_height: f32,
+/// What the fouls box shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct FoulPage {
+    /// Fouls side by side on each line; at least one.
+    pub(super) columns: usize,
+    /// Which fouls are on screen, counting from the oldest. Always lies within
+    /// `0..count`.
+    pub(super) shown: Range<usize>,
+    /// `None` when every foul is on screen, and then there are no arrows.
+    pub(super) scroll: Option<FoulScroll>,
 }
 
-/// Places `count` cells in columns of `rows_fit`, filling each column top to
-/// bottom before starting the next, in bands of at most `MAX_COLUMNS` columns.
+/// Where a list too long for the box stands, in lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct FoulScroll {
+    pub(super) above: usize,
+    pub(super) visible: usize,
+    pub(super) below: usize,
+    /// The top line after a press of the up arrow; `None` at the start.
+    pub(super) up_to: Option<usize>,
+    /// The top line after a press of the down arrow; `None` at the end.
+    pub(super) down_to: Option<usize>,
+}
+
+/// Arranges `count` fouls in a box `lines_fit` lines tall, with `top_line` at the
+/// top if the list has to scroll.
 ///
-/// The width comes from the column count of the whole list, so when a third
-/// column appears every cell narrows together. A cell's slot (band, column,
-/// row) never changes as more fouls are added; only its width can.
-pub(super) fn flow_layout(count: usize, rows_fit: usize, box_width: f32) -> FlowLayout {
-    if count == 0 {
-        return FlowLayout {
-            cell_width: NORMAL_CELL_WIDTH,
-            positions: Vec::new(),
-            content_height: 0.0,
-        };
+/// `top_line` may be out of date (a new game empties the list while the page is
+/// open), so it is pulled back to the last position that still fills the box.
+pub(super) fn foul_page(count: usize, lines_fit: usize, top_line: usize) -> FoulPage {
+    let lines_fit = lines_fit.max(1);
+
+    for columns in 1..=3 {
+        if count <= columns * lines_fit {
+            return FoulPage {
+                columns,
+                shown: 0..count,
+                scroll: None,
+            };
+        }
     }
 
-    let rows_fit = rows_fit.max(1);
-    let columns = MAX_COLUMNS.min(count.div_ceil(rows_fit));
+    let columns = 2;
+    // More than three columns' worth of fouls, so `lines > lines_fit` and this
+    // cannot underflow.
+    let lines = count.div_ceil(columns);
+    let last = lines - lines_fit;
+    let top = top_line.min(last);
+    let step = (lines_fit / 2).max(1);
+
+    FoulPage {
+        columns,
+        shown: columns * top..(columns * (top + lines_fit)).min(count),
+        scroll: Some(FoulScroll {
+            above: top,
+            visible: lines_fit,
+            below: last - top,
+            up_to: (top > 0).then(|| top.saturating_sub(step)),
+            down_to: (top < last).then(|| (top + step).min(last)),
+        }),
+    }
+}
+
+/// Width of each of `columns` cells sharing a line `box_width` wide: an equal
+/// share of what the gaps leave, up to `NORMAL_CELL_WIDTH`.
+pub(super) fn cell_width(columns: usize, box_width: f32) -> f32 {
+    let columns = columns.max(1);
     let gaps = (columns - 1) as f32 * SPACING;
     // Both bounds are constants with 0.0 < NORMAL_CELL_WIDTH, so `clamp`
     // cannot panic.
-    let cell_width = ((box_width - gaps) / columns as f32).clamp(0.0, NORMAL_CELL_WIDTH);
-    let band = MAX_COLUMNS * rows_fit;
-    let row_step = CELL_HEIGHT + SPACING;
-
-    let positions: Vec<Point> = (0..count)
-        .map(|i| {
-            let b = i / band;
-            let k = i % band;
-            let col = k / rows_fit;
-            let row = k % rows_fit;
-            Point::new(
-                col as f32 * (cell_width + SPACING),
-                (b * rows_fit) as f32 * row_step + row as f32 * row_step,
-            )
-        })
-        .collect();
-
-    let content_height = positions.iter().map(|p| p.y).fold(0.0_f32, f32::max) + CELL_HEIGHT;
-
-    FlowLayout {
-        cell_width,
-        positions,
-        content_height,
-    }
+    ((box_width - gaps) / columns as f32).clamp(0.0, NORMAL_CELL_WIDTH)
 }
 
-/// The fouls box: the cells, flowed into columns, inside a vertical scroll.
-/// The page calls only this.
-pub(super) fn foul_columns<'a>(cells: Vec<Element<'a, Message>>) -> Element<'a, Message> {
-    let shared = Rc::new(Cell::new(1));
-    let flow = Element::new(FoulFlow {
-        cells,
-        rows_fit: shared.clone(),
-    });
-    let child = scrollable(flow)
-        .style(scrollable_style)
-        .height(Length::Fill);
-
-    Element::new(MeasureRows {
-        child: child.into(),
-        rows_fit: shared,
+/// Fills the space it is given with whatever `build` returns for that size.
+pub(super) fn measured<'a>(
+    build: impl Fn(Size) -> Element<'a, Message> + 'a,
+) -> Element<'a, Message> {
+    Element::new(Measured {
+        build: Box::new(build),
+        content: RefCell::new(None),
     })
 }
 
-/// Measures the height the box really has, before the scrollable hides it.
-///
-/// Inside a vertical scrollable every child sees unbounded height, so the flow
-/// cannot tell how many cells fit a column. This wrapper sits outside the
-/// scrollable, records `rows_that_fit` for the height it is given, and is
-/// otherwise invisible: its layout node, widget tree, events and drawing are
-/// all the child's own, so the scrollable still scrolls by wheel and by touch.
-struct MeasureRows<'a> {
-    child: Element<'a, Message>,
-    rows_fit: Rc<Cell<usize>>,
+struct Measured<'a> {
+    build: Box<dyn Fn(Size) -> Element<'a, Message> + 'a>,
+    /// What `build` returned at the last `layout`, which only has `&self`.
+    content: RefCell<Option<Element<'a, Message>>>,
 }
 
-impl Widget<Message, Theme, Renderer> for MeasureRows<'_> {
-    fn tag(&self) -> tree::Tag {
-        self.child.as_widget().tag()
-    }
-
-    fn state(&self) -> tree::State {
-        self.child.as_widget().state()
-    }
-
-    fn children(&self) -> Vec<Tree> {
-        self.child.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.child.as_widget().diff(tree);
-    }
-
+// `children` and `diff` are deliberately left as their do-nothing defaults: the
+// content does not exist until `layout`, which reconciles the tree itself.
+// Clearing the children in `diff` would lose a button press that spans a
+// redraw, because the pressed state lives in the tree.
+impl Widget<Message, Theme, Renderer> for Measured<'_> {
     fn size(&self) -> Size<Length> {
         Size {
             width: Length::Fill,
@@ -160,8 +139,18 @@ impl Widget<Message, Theme, Renderer> for MeasureRows<'_> {
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        self.rows_fit.set(rows_that_fit(limits.max().height));
-        self.child.as_widget().layout(tree, renderer, limits)
+        let size = limits.max();
+        let content = (self.build)(size);
+        tree.diff_children(slice::from_ref(&content));
+
+        let node = content.as_widget().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(Size::ZERO, size),
+        );
+        *self.content.borrow_mut() = Some(content);
+
+        layout::Node::with_children(size, vec![node])
     }
 
     fn operate(
@@ -171,9 +160,16 @@ impl Widget<Message, Theme, Renderer> for MeasureRows<'_> {
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.child
-            .as_widget()
-            .operate(tree, layout, renderer, operation);
+        let content = self.content.borrow();
+        if let (Some(content), Some(state), Some(layout)) = (
+            content.as_ref(),
+            tree.children.first_mut(),
+            layout.children().next(),
+        ) {
+            content
+                .as_widget()
+                .operate(state, layout, renderer, operation);
+        }
     }
 
     fn on_event(
@@ -187,9 +183,16 @@ impl Widget<Message, Theme, Renderer> for MeasureRows<'_> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) -> event::Status {
-        self.child.as_widget_mut().on_event(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        )
+        match (
+            self.content.get_mut(),
+            tree.children.first_mut(),
+            layout.children().next(),
+        ) {
+            (Some(content), Some(state), Some(layout)) => content.as_widget_mut().on_event(
+                state, event, layout, cursor, renderer, clipboard, shell, viewport,
+            ),
+            _ => event::Status::Ignored,
+        }
     }
 
     fn mouse_interaction(
@@ -200,91 +203,19 @@ impl Widget<Message, Theme, Renderer> for MeasureRows<'_> {
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.child
-            .as_widget()
-            .mouse_interaction(tree, layout, cursor, viewport, renderer)
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-    ) {
-        self.child
-            .as_widget()
-            .draw(tree, renderer, theme, style, layout, cursor, viewport);
-    }
-
-    fn overlay<'b>(
-        &'b mut self,
-        tree: &'b mut Tree,
-        layout: Layout<'_>,
-        renderer: &Renderer,
-        translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.child
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, translation)
-    }
-}
-
-/// Places the cells where `flow_layout` says, using the row count that
-/// `MeasureRows` measured outside the scrollable. Its own height is the height
-/// of the laid-out cells, which is what the scrollable scrolls over.
-struct FoulFlow<'a> {
-    cells: Vec<Element<'a, Message>>,
-    rows_fit: Rc<Cell<usize>>,
-}
-
-impl Widget<Message, Theme, Renderer> for FoulFlow<'_> {
-    fn children(&self) -> Vec<Tree> {
-        self.cells.iter().map(Tree::new).collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&self.cells);
-    }
-
-    fn size(&self) -> Size<Length> {
-        // Shrink, not Fill, vertically: a scrollable rejects content that
-        // fills the direction it scrolls in.
-        Size {
-            width: Length::Fill,
-            height: Length::Shrink,
+        let content = self.content.borrow();
+        match (
+            content.as_ref(),
+            tree.children.first(),
+            layout.children().next(),
+        ) {
+            (Some(content), Some(state), Some(layout)) => content
+                .as_widget()
+                .mouse_interaction(state, layout, cursor, viewport, renderer),
+            _ => mouse::Interaction::None,
         }
     }
 
-    fn layout(
-        &self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let box_width = limits.max().width;
-        let flow = flow_layout(self.cells.len(), self.rows_fit.get(), box_width);
-        let size = Size::new(flow.cell_width, CELL_HEIGHT);
-        let cell_limits = layout::Limits::new(size, size);
-
-        let children = self
-            .cells
-            .iter()
-            .zip(tree.children.iter_mut())
-            .zip(flow.positions.iter())
-            .map(|((cell, state), position)| {
-                cell.as_widget()
-                    .layout(state, renderer, &cell_limits)
-                    .move_to(*position)
-            })
-            .collect();
-
-        layout::Node::with_children(Size::new(box_width, flow.content_height), children)
-    }
-
     fn draw(
         &self,
         tree: &Tree,
@@ -295,14 +226,15 @@ impl Widget<Message, Theme, Renderer> for FoulFlow<'_> {
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        for ((cell, state), cell_layout) in self
-            .cells
-            .iter()
-            .zip(tree.children.iter())
-            .zip(layout.children())
-        {
-            cell.as_widget()
-                .draw(state, renderer, theme, style, cell_layout, cursor, viewport);
+        let content = self.content.borrow();
+        if let (Some(content), Some(state), Some(layout)) = (
+            content.as_ref(),
+            tree.children.first(),
+            layout.children().next(),
+        ) {
+            content
+                .as_widget()
+                .draw(state, renderer, theme, style, layout, cursor, viewport);
         }
     }
 }
@@ -313,18 +245,6 @@ mod tests {
 
     const S: f32 = SPACING;
     const H: f32 = CELL_HEIGHT;
-    const EPS: f32 = 0.001;
-
-    fn close(a: f32, b: f32) -> bool {
-        (a - b).abs() < EPS
-    }
-
-    #[test]
-    fn no_fouls_is_empty() {
-        let flow = flow_layout(0, 4, 460.0);
-        assert!(flow.positions.is_empty());
-        assert!(close(flow.content_height, 0.0));
-    }
 
     #[test]
     fn zero_height_fits_one_row() {
@@ -335,72 +255,100 @@ mod tests {
     }
 
     #[test]
-    fn fills_column_one_first() {
-        let flow = flow_layout(3, 4, 460.0);
-        assert!(close(flow.cell_width, 220.0));
-        let expected_y = [0.0, H + S, 2.0 * (H + S)];
-        for (p, y) in flow.positions.iter().zip(expected_y) {
-            assert!(close(p.x, 0.0), "{p:?}");
-            assert!(close(p.y, y), "{p:?}");
+    fn columns_follow_the_count() {
+        for (count, columns) in [(0, 1), (1, 1), (10, 1), (11, 2), (20, 2), (21, 3), (30, 3)] {
+            assert_eq!(
+                foul_page(count, 10, 0),
+                FoulPage {
+                    columns,
+                    shown: 0..count,
+                    scroll: None,
+                },
+                "count {count}"
+            );
         }
-        assert_eq!(flow.positions.len(), 3);
+        assert_eq!(
+            foul_page(31, 10, 0),
+            FoulPage {
+                columns: 2,
+                shown: 0..20,
+                scroll: Some(FoulScroll {
+                    above: 0,
+                    visible: 10,
+                    below: 6,
+                    up_to: None,
+                    down_to: Some(5),
+                }),
+            }
+        );
     }
 
     #[test]
-    fn fifth_foul_starts_column_two() {
-        let flow = flow_layout(5, 4, 460.0);
-        assert!(close(flow.cell_width, 220.0));
-        let p = flow.positions[4];
-        assert!(close(p.x, 220.0 + S), "{p:?}");
-        assert!(close(p.y, 0.0), "{p:?}");
+    fn a_press_moves_ten_fouls_and_stops_at_the_end() {
+        let page = foul_page(31, 10, 5);
+        assert_eq!(page.shown, 10..30);
+        let scroll = page.scroll.unwrap();
+        assert_eq!(scroll.up_to, Some(0));
+        assert_eq!(scroll.down_to, Some(6));
+
+        let page = foul_page(31, 10, 6);
+        assert_eq!(page.shown, 12..31);
+        let scroll = page.scroll.unwrap();
+        assert_eq!(scroll.up_to, Some(1));
+        assert_eq!(scroll.down_to, None);
     }
 
     #[test]
-    fn third_column_squeezes() {
-        let flow = flow_layout(9, 4, 460.0);
-        let w = (460.0 - 2.0 * S) / 3.0;
-        assert!(close(flow.cell_width, w));
-        let p = flow.positions[8];
-        assert!(close(p.x, 2.0 * (w + S)), "{p:?}");
-        assert!(close(p.y, 0.0), "{p:?}");
+    fn a_stale_position_is_pulled_back() {
+        assert_eq!(foul_page(31, 10, 99), foul_page(31, 10, 6));
+        let empty = foul_page(0, 10, 6);
+        assert_eq!(empty.shown, 0..0);
+        assert_eq!(empty.scroll, None);
     }
 
     #[test]
-    fn fourth_column_starts_a_second_band() {
-        let flow = flow_layout(13, 4, 460.0);
-        let p = flow.positions[12];
-        assert!(close(p.x, 0.0), "{p:?}");
-        assert!(close(p.y, 4.0 * (H + S)), "{p:?}");
-        assert!(close(flow.content_height, 4.0 * (H + S) + H));
-    }
-
-    #[test]
-    fn cells_never_overflow_box() {
-        for count in 1..=40 {
-            for box_width in [150.0, 300.0, 460.0, 900.0] {
-                let flow = flow_layout(count, 4, box_width);
-                assert!(flow.cell_width <= 220.0);
-                for p in &flow.positions {
-                    assert!(
-                        p.x + flow.cell_width <= box_width + 0.01,
-                        "count {count}, width {box_width}: {p:?}"
-                    );
+    fn every_foul_is_reachable() {
+        for count in 1..=60 {
+            for lines_fit in 1..=12 {
+                let mut seen = vec![false; count];
+                let mut line = Some(0);
+                let mut steps = 0;
+                while let Some(top) = line {
+                    let page = foul_page(count, lines_fit, top);
+                    for i in page.shown {
+                        seen[i] = true;
+                    }
+                    line = page.scroll.and_then(|scroll| scroll.down_to);
+                    steps += 1;
+                    assert!(steps < 100, "count {count}, lines {lines_fit}: never ends");
                 }
+                assert!(
+                    seen.iter().all(|seen| *seen),
+                    "count {count}, lines {lines_fit}: {seen:?}"
+                );
             }
         }
     }
 
     #[test]
-    fn adding_a_foul_never_moves_earlier_ones() {
-        let slot = |flow: &FlowLayout, i: usize| {
-            let p = flow.positions[i];
-            (p.y.round(), (p.x / (flow.cell_width + S)).round())
-        };
-        for count in 1..40 {
-            let before = flow_layout(count, 4, 460.0);
-            let after = flow_layout(count + 1, 4, 460.0);
-            for i in 0..count {
-                assert_eq!(slot(&before, i), slot(&after, i), "count {count}, cell {i}");
+    fn tiny_box_still_pages() {
+        assert_eq!(foul_page(4, 0, 0), foul_page(4, 1, 0));
+        let page = foul_page(4, 0, 0);
+        assert!(page.scroll.is_some());
+        assert_eq!(page.shown, 0..2);
+    }
+
+    #[test]
+    fn cells_never_overflow_box() {
+        for columns in 1..=3 {
+            for box_width in [150.0, 300.0, 347.0, 444.0, 900.0] {
+                let width = cell_width(columns, box_width);
+                let used = columns as f32 * width + (columns - 1) as f32 * S;
+                assert!(width <= 220.0, "{columns} columns in {box_width}: {width}");
+                assert!(
+                    used <= box_width + 0.01,
+                    "{columns} columns in {box_width}: {used}"
+                );
             }
         }
     }

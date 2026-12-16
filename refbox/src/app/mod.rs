@@ -1098,17 +1098,20 @@ fn apply_rejects_address(page: ConfigPage, url: &str) -> bool {
 ///
 /// False whenever APPLY still has work to do on an unedited address: coming
 /// back from MANUAL, after the event was cleared, or when the address is
-/// unusable and APPLY is what says so. `source` and `event_held` are the live
-/// ones, not those staged in the editor.
+/// unusable and APPLY is what says so. `source` is the live one. The event is
+/// asked of both sides: tapping MANUAL GAMES on and off again clears only the
+/// staged one, and Game Options then shows no event.
 fn custom_site_in_use(
     source: GameSource,
-    event_held: bool,
+    live_event: Option<&EventId>,
+    staged_event: Option<&EventId>,
     site_moves: bool,
     committed_url: &str,
     edited_url: &str,
 ) -> bool {
     source == GameSource::Custom
-        && event_held
+        && live_event.is_some()
+        && staged_event == live_event
         && !site_moves
         && committed_url == edited_url
         && custom_site::parse_custom_site(edited_url).is_ok()
@@ -9911,7 +9914,8 @@ impl RefBoxApp {
                     ConfigPage::Language => true,
                     ConfigPage::CustomSite(_) => custom_site_in_use(
                         self.source,
-                        self.current_event_id.is_some(),
+                        self.current_event_id.as_ref(),
+                        edited.current_event_id.as_ref(),
                         self.pending_site_change(page).is_some(),
                         &self.config.custom_site.url,
                         &edited.custom_site.url,
@@ -13919,71 +13923,56 @@ mod source_tap_tests {
     const SITE_A: &str = "http://192.168.1.5:8080/api/1234-A";
     const SITE_B: &str = "http://192.168.1.5:8080/api/5678-B";
 
+    /// `custom_site_in_use` with the same event held live and staged.
+    fn in_use(source: GameSource, site_moves: bool, committed: &str, edited: &str) -> bool {
+        let event = EventId::from_partial("1234-A");
+        custom_site_in_use(
+            source,
+            Some(&event),
+            Some(&event),
+            site_moves,
+            committed,
+            edited,
+        )
+    }
+
     #[test]
     fn an_unedited_site_already_connected_is_in_use() {
-        assert!(custom_site_in_use(
-            GameSource::Custom,
-            true,
-            false,
-            SITE_A,
-            SITE_A
-        ));
+        assert!(in_use(GameSource::Custom, false, SITE_A, SITE_A));
     }
 
     #[test]
     fn a_site_is_not_in_use_while_another_source_is() {
         // Coming back from MANUAL: APPLY is the only control that reconnects,
         // so it must stay lit even though the address is unedited.
-        for source in [GameSource::Manual, GameSource::Portal] {
-            assert!(
-                !custom_site_in_use(source, true, false, SITE_A, SITE_A),
-                "{source:?}"
-            );
-        }
+        assert!(!in_use(GameSource::Manual, false, SITE_A, SITE_A));
+        assert!(!in_use(GameSource::Portal, false, SITE_A, SITE_A));
     }
 
     #[test]
     fn a_site_with_no_event_held_is_not_in_use() {
-        assert!(!custom_site_in_use(
-            GameSource::Custom,
-            false,
-            false,
-            SITE_A,
-            SITE_A
-        ));
+        let event = EventId::from_partial("1234-A");
+        let with_events = |live: Option<&EventId>, staged: Option<&EventId>| {
+            custom_site_in_use(GameSource::Custom, live, staged, false, SITE_A, SITE_A)
+        };
+        assert!(!with_events(None, None));
+        // Cleared only in the editor, by tapping MANUAL GAMES on and off again.
+        assert!(!with_events(Some(&event), None));
     }
 
     #[test]
     fn a_site_the_refbox_would_move_to_is_not_in_use() {
-        assert!(!custom_site_in_use(
-            GameSource::Custom,
-            true,
-            true,
-            SITE_A,
-            SITE_A
-        ));
+        assert!(!in_use(GameSource::Custom, true, SITE_A, SITE_A));
     }
 
     #[test]
     fn an_edited_address_is_not_in_use() {
-        assert!(!custom_site_in_use(
-            GameSource::Custom,
-            true,
-            false,
-            SITE_A,
-            SITE_B
-        ));
+        assert!(!in_use(GameSource::Custom, false, SITE_A, SITE_B));
     }
 
     #[test]
     fn an_unusable_address_is_not_in_use() {
-        assert!(!custom_site_in_use(
-            GameSource::Custom,
-            true,
-            false,
-            "not a url",
-            "not a url"
-        ));
+        assert!(!in_use(GameSource::Custom, false, "not a url", "not a url"));
     }
 
     #[test]

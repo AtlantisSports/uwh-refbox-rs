@@ -1,6 +1,13 @@
 # Backlog: a single-period game leaves the operator's page open at the whistle
 
-**Status:** found 2026-09-15 while fact-checking the post-game closure section for PR #3433.
+**Status:** FIXED on `feat/refbox/score-confirmation-page` (2026-12-16). A one-period game now opens
+the score-confirmation window when its only period runs out, whatever the score, so with CONFIRM SCORE
+on the operator is moved to the score confirmation page like at any other ending. One part is still
+true, on purpose: with CONFIRM SCORE off, a one-period game running out leaves the open page alone, as
+before (`period_end_shows_main_page` in `refbox/src/app/mod.rs`). The rest of this note is kept as it
+was written and describes the app before that change.
+
+**Found:** 2026-09-15 while fact-checking the post-game closure section for PR #3433.
 **Traced in source and verified line by line; NOT reproduced by running the app.** Treat the
 real-world reachability as unconfirmed until a walkthrough or a test shows it.
 **Not caused by any current branch.** This is pre-existing engine behaviour.

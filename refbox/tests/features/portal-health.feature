@@ -124,8 +124,7 @@ Feature: Portal health indicator
     Then the portal indicator tile is not rendered on the time banner
     And the time banner falls back to its pre-feature layout
     When the operator ends a game and reaches the confirm-score screen
-    Then no red advisory banner appears
-    And no background health check produces a 404 in the log
+    Then no background health check produces a 404 in the log
     When the operator links a portal event via the portal-login flow
     Then the portal indicator tile reappears on the time banner
 
@@ -142,23 +141,25 @@ Feature: Portal health indicator
     #   this was not retested in the unlinked state on the corrected URL.
     # walkthrough: 2026-05-15 09:38 (initial); 10:05+ (resumed with correct URL)
 
-  @user_verified @tested_pass
-  Scenario: Confirm-score red advisory warns when submissions are not landing
+  @user_verified @tested_deferred
+  Scenario: The score can still be confirmed when submissions are not landing
     Given a portal event is linked
     And the portal indicator dot is red
     When the operator ends a game and reaches the confirm-score screen
-    Then a red advisory banner appears warning that submissions are not landing
+    Then the portal indicator dot on the time banner is still red
+    And the confirm-score screen shows no connection message of its own
     And the operator can still confirm the score (the submission queues for retry)
     And the queued submission appears on the detail page after confirm
 
     # Session notes:
-    # @tested_pass
-    # walkthrough: 2026-05-15 against https://api.dev.uwhportal.com
+    # @tested_deferred: rewritten 2026-12-16, when the new score confirmation page
+    #   dropped its red connection message and left the indicator tile to show the
+    #   connection. Not walked since.
+    # walkthrough: 2026-05-15 against https://api.dev.uwhportal.com, on the old page
     # Verified during the network-drop cycle (Scenario 2 induction): with the
     # indicator red, operator started a game and reached the confirm-score
-    # screen — the red advisory banner appeared as designed. Operator was able
-    # to confirm the score and the submission queued for retry (verified by the
-    # subsequent pending row in Scenario 7).
+    # screen. Operator was able to confirm the score and the submission queued
+    # for retry (verified by the subsequent pending row in Scenario 7).
 
   @user_verified @tested_pass
   Scenario: Attempt-count suffix appears on pending rows

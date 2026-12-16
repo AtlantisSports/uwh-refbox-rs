@@ -1555,9 +1555,9 @@ the right), then a row of three buttons.
 - **SCR-WFSUMMARY-01** · "FOULS" `fouls` panel · Lists every foul of the current game, Black's,
   White's and equal fouls together, as one list in the order they were given, oldest at the top. It
   reads across, left to right and then down: one column while the fouls fit in one, then two columns.
-  When two columns are full it scrolls with the arrows beside it (SCR-WFSUMMARY-06). In the standard
-  window 10 lines fit, so that is one column up to 10 fouls, two from 11, and scrolling from 21. The
-  rows always fill the width left of the arrows. A team foul row shows the infraction's
+  When two columns cannot hold them all it scrolls with the arrows beside it (SCR-WFSUMMARY-06). In
+  the standard window 10 lines fit, so that is one column up to 10 fouls, two from 11, and scrolling
+  from 21. The columns together fill the width left of the arrows. A team foul row shows the infraction's
   short name and the player ("#7") in the team's colour; an equal foul row shows only the infraction's
   name, centred, on blue. Every foul name in the panel is drawn at one size, set by the longest name in
   the whole list, so the size does not change while scrolling: when one name is too long for its row,
@@ -1586,7 +1586,7 @@ the right), then a row of three buttons.
   panel. One press moves half the lines that fit (5 lines, 10 fouls, in the standard window) and stops
   at the end of the list, so the last page stays full. An arrow that cannot move is greyed out. The
   page opens at the oldest foul, also after EDIT FOULS or EDIT WARNINGS; coming back from TIME EDIT
-  keeps the place · Always shown; both arrows are greyed while every foul fits (up to 20 fouls in the
+  keeps the place · Shown in any window tall enough for the arrows; both are greyed while every foul fits (up to 20 fouls in the
   standard window) · — · `refbox/src/app/view_builders/warnings_fouls_summary.rs:86`,
   handler `refbox/src/app/mod.rs:6429`
 

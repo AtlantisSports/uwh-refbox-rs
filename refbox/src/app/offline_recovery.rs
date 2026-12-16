@@ -19,6 +19,12 @@ fn waited_long_enough(failed_at: Instant, now: Instant) -> bool {
     now.duration_since(failed_at) >= DEGRADED_CADENCE
 }
 
+/// A failure time that makes the attempt after it due at `now`. Keeps `failed_at` if the
+/// machine's clock cannot go back that far.
+fn long_enough_ago(failed_at: Instant, now: Instant) -> Instant {
+    now.checked_sub(DEGRADED_CADENCE).unwrap_or(failed_at)
+}
+
 /// When the last attempt failed. `None` = nothing to repeat: none has failed, one is in
 /// flight, or the last one succeeded.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +40,18 @@ impl RetryClock {
         self.0 = None;
     }
 
+    /// The site has answered something else: a waiting attempt is due at once.
+    pub(crate) fn hurry(&mut self, now: Instant) {
+        if let Some(failed_at) = self.0.as_mut() {
+            *failed_at = long_enough_ago(*failed_at, now);
+        }
+    }
+
+    /// Whether the last attempt failed and none has been sent since.
+    fn waiting(&self) -> bool {
+        self.0.is_some()
+    }
+
     /// Whether the last attempt failed at least `DEGRADED_CADENCE` ago.
     pub(crate) fn due(&self, now: Instant) -> bool {
         self.0
@@ -42,16 +60,22 @@ impl RetryClock {
 }
 
 /// Whether to ask for the portal's event list again. Only while the portal is the
-/// source, in use or staged in Settings, and only until a list has loaded.
+/// source, in use or staged in Settings, and only while its answer is awaited.
 pub(crate) fn event_list_retry_due(
     clock: RetryClock,
     committed: GameSource,
     staged: Option<GameSource>,
-    list_loaded: bool,
+    awaiting_list: bool,
     now: Instant,
 ) -> bool {
     let on_portal = committed == GameSource::Portal || staged == Some(GameSource::Portal);
-    on_portal && !list_loaded && clock.due(now)
+    on_portal && awaiting_list && clock.due(now)
+}
+
+/// Whether to ask for the portal's event list now, without the wait, because the operator
+/// opened Game Options or tapped EVENT. `awaiting_list` is for the source that page shows.
+pub(crate) fn event_list_look_due(clock: RetryClock, awaiting_list: bool) -> bool {
+    awaiting_list && clock.waiting()
 }
 
 /// One of the two pieces fetched for a single event.
@@ -76,6 +100,13 @@ impl EventFetchRetries {
 
     pub(crate) fn clear(&mut self) {
         self.0.clear();
+    }
+
+    /// As [`RetryClock::hurry`], for every entry.
+    pub(crate) fn hurry(&mut self, now: Instant) {
+        for failed_at in self.0.values_mut() {
+            *failed_at = long_enough_ago(*failed_at, now);
+        }
     }
 
     /// Forgets entries `wanted` rejects, then removes and returns the ones that are due.
@@ -134,6 +165,21 @@ impl TokenStatus {
     pub(crate) fn locks_pickers(self) -> bool {
         self == Self::Rejected
     }
+}
+
+/// What the ACCESS TOKEN row says while the event list is awaited, or `None` once it is not.
+/// The key is checked only after the list has arrived, so until then the row follows the
+/// list, and it cannot be tapped.
+pub(crate) fn token_row_before_the_list(
+    events: &EventStore,
+    source: GameSource,
+) -> Option<TokenStatus> {
+    events
+        .awaiting_list(source)
+        .then(|| match events.no_connection() {
+            true => TokenStatus::NoConnection,
+            false => TokenStatus::Checking,
+        })
 }
 
 /// What a failed check of a held key says about that key.
@@ -206,18 +252,49 @@ mod test {
         let t = Instant::now();
         let mut c = RetryClock::default();
         c.failed(t);
-        assert!(!event_list_retry_due(c, Portal, None, false, t + secs(14)));
-        assert!(event_list_retry_due(c, Portal, None, false, t + secs(15)));
+        assert!(!event_list_retry_due(c, Portal, None, true, t + secs(14)));
+        assert!(event_list_retry_due(c, Portal, None, true, t + secs(15)));
     }
 
     #[test]
     fn nothing_is_asked_while_a_request_is_in_flight() {
         let t = Instant::now();
         let mut c = RetryClock::default();
-        assert!(!event_list_retry_due(c, Portal, None, false, t + secs(60)));
+        assert!(!event_list_retry_due(c, Portal, None, true, t + secs(60)));
         c.failed(t);
         c.issued();
-        assert!(!event_list_retry_due(c, Portal, None, false, t + secs(60)));
+        assert!(!event_list_retry_due(c, Portal, None, true, t + secs(60)));
+    }
+
+    #[test]
+    fn looking_at_the_event_asks_at_once_unless_an_attempt_is_in_flight() {
+        let t = Instant::now();
+        let mut c = RetryClock::default();
+        assert!(!event_list_look_due(c, true)); // the launch attempt is in flight
+        c.failed(t);
+        assert!(event_list_look_due(c, true));
+        assert!(!event_list_look_due(c, false));
+        c.issued();
+        assert!(!event_list_look_due(c, true));
+    }
+
+    #[test]
+    fn a_site_that_answers_is_asked_at_once_for_what_is_missing() {
+        // Starts well after `t` so that 15 seconds earlier is still a valid time.
+        let t = Instant::now() + secs(60);
+        let mut c = RetryClock::default();
+        c.hurry(t);
+        assert!(!c.due(t), "nothing was waiting");
+        c.failed(t);
+        assert!(!c.due(t + secs(1)));
+        c.hurry(t + secs(1));
+        assert!(c.due(t + secs(1)));
+
+        let mut r = EventFetchRetries::default();
+        let a = EventId::from_partial("evt-A");
+        r.unreachable(a.clone(), Schedule, t);
+        r.hurry(t + secs(1));
+        assert_eq!(r.take_due(t + secs(1), |_, _| true), vec![(a, Schedule)]);
     }
 
     #[test]
@@ -225,7 +302,7 @@ mod test {
         let t = Instant::now();
         let mut c = RetryClock::default();
         c.failed(t);
-        assert!(!event_list_retry_due(c, Portal, None, true, t + secs(60)));
+        assert!(!event_list_retry_due(c, Portal, None, false, t + secs(60)));
     }
 
     #[test]
@@ -233,8 +310,8 @@ mod test {
         let t = Instant::now();
         let mut c = RetryClock::default();
         c.failed(t);
-        assert!(!event_list_retry_due(c, Manual, None, false, t + secs(60)));
-        assert!(!event_list_retry_due(c, Custom, None, false, t + secs(60)));
+        assert!(!event_list_retry_due(c, Manual, None, true, t + secs(60)));
+        assert!(!event_list_retry_due(c, Custom, None, true, t + secs(60)));
     }
 
     #[test]
@@ -246,7 +323,7 @@ mod test {
             c,
             Manual,
             Some(Portal),
-            false,
+            true,
             t + secs(60)
         ));
     }
@@ -385,6 +462,21 @@ mod test {
 
     /// Port 1 is never bound, so this fails without leaving the machine.
     const UNREACHABLE: &str = "http://127.0.0.1:1/";
+
+    #[test]
+    fn the_token_row_follows_a_missing_event_list() {
+        let mut events = EventStore::default();
+        assert_eq!(token_row_before_the_list(&events, Portal), Some(Checking));
+        events.portal_unreachable();
+        assert_eq!(
+            token_row_before_the_list(&events, Portal),
+            Some(NoConnection)
+        );
+        // A custom site has no list to wait for.
+        assert_eq!(token_row_before_the_list(&events, Custom), None);
+        events.set_portal_list(BTreeMap::new());
+        assert_eq!(token_row_before_the_list(&events, Portal), None);
+    }
 
     #[test]
     fn only_a_rejection_locks_court_and_game() {

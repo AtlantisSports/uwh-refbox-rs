@@ -3,7 +3,7 @@ use super::{ViewData, fl, message::*, shared_elements::*, theme::*};
 use crate::app::EventStore;
 use crate::app::PageEntrySnapshot;
 use crate::app::languages::Language;
-use crate::app::offline_recovery::TokenStatus;
+use crate::app::offline_recovery::{TokenStatus, token_row_before_the_list};
 use crate::app::theme::button::{
     blue_button_dimmed, green_button_dimmed, light_gray_button_dimmed,
 };
@@ -813,9 +813,27 @@ fn make_event_config_page<'a>(
         Some(Message::KeypadPage(KeypadPage::GameNumber(*courts)))
     };
 
+    // What COURT and GAME say while the list that would name the event held, or its schedule,
+    // is missing. Once there is a court or a game to show, it is shown whatever the connection.
+    let no_connection = current_event_id
+        .as_ref()
+        .is_some_and(|id| events.no_connection_for(*source, id));
+    let missing_label = || {
+        if no_connection {
+            fl!("no-connection")
+        } else {
+            fl!("loading")
+        }
+    };
+    let event_unnamed =
+        current_event_id.is_some() && !selection_owned && events.awaiting_list(*source);
+
     let mut game_large_text = true;
     let game_label = if uses_remote {
-        if !selection_owned {
+        if event_unnamed || (selection_owned && schedule.is_none() && no_connection) {
+            game_large_text = !no_connection;
+            missing_label()
+        } else if !selection_owned {
             String::new()
         } else if let (Some(_), Some(cur_court)) = (current_event_id, current_court) {
             if let Some(schedule) = schedule {
@@ -827,7 +845,7 @@ fn make_event_config_page<'a>(
                     }
                 }
             } else {
-                fl!("loading")
+                missing_label()
             }
         } else {
             String::new()
@@ -881,7 +899,8 @@ fn make_event_config_page<'a>(
         // operator is choosing. A selection belonging to the other source does
         // not resolve here, which is what stops a custom site's event from being
         // shown as a portal event.
-        let event_label = if events.portal_list_loaded() || *source == GameSource::Custom {
+        let awaiting_list = events.awaiting_list(*source);
+        let event_label = if !awaiting_list {
             match current_event_id
                 .as_ref()
                 .and_then(|id| events.get(*source, id))
@@ -889,13 +908,21 @@ fn make_event_config_page<'a>(
                 Some(event) => event.name.clone(),
                 None => fl!("none-selected"),
             }
+        } else if events.no_connection() {
+            fl!("no-connection")
         } else {
             fl!("loading")
         };
 
-        let event_btn_msg = events
-            .selectable(*source)
-            .map(|_| Message::SelectParameter(ListableParameter::Event));
+        // With no connection a tap tries again. While an attempt is in flight there is
+        // nothing for a tap to do.
+        let event_btn_msg = if awaiting_list {
+            events.no_connection().then_some(Message::LookForEventList)
+        } else {
+            events
+                .selectable(*source)
+                .map(|_| Message::SelectParameter(ListableParameter::Event))
+        };
 
         let pool_label = if let Some(event) = current_event_id
             .as_ref()
@@ -908,8 +935,10 @@ fn make_event_config_page<'a>(
                     fl!("none-selected")
                 }
             } else {
-                fl!("loading")
+                missing_label()
             }
+        } else if event_unnamed {
+            missing_label()
         } else {
             String::new()
         };
@@ -961,9 +990,7 @@ fn make_event_config_page<'a>(
                             (fl!("access-token-tap-to-connect"), red_container)
                         }
                         TokenStatus::Checking => (fl!("access-token-checking"), gray_container),
-                        TokenStatus::NoConnection => {
-                            (fl!("access-token-no-connection"), gray_container)
-                        }
+                        TokenStatus::NoConnection => (fl!("no-connection"), gray_container),
                     }
                 } else {
                     (String::new(), disabled_container)
@@ -983,18 +1010,24 @@ fn make_event_config_page<'a>(
             .width(Length::Fill)
             .height(Length::Fill);
 
-        let auth_state_message = if token_row_actionable {
+        // Not while EVENT shows no name: the operator cannot see which event the login would
+        // be for.
+        let before_the_list = token_row_before_the_list(events, *source);
+        let auth_state_message = if token_row_actionable && before_the_list.is_none() {
             Some(Message::KeypadPage(KeypadPage::PortalLogin(0, false)))
         } else {
             None
         };
 
         let auth_state_button = button(
-            row![uwhportal_auth_text, auth_container(settings.token_status)]
-                .padding(PADDING)
-                .spacing(SPACING)
-                .width(Length::Fill)
-                .height(Length::Fill),
+            row![
+                uwhportal_auth_text,
+                auth_container(before_the_list.unwrap_or(settings.token_status))
+            ]
+            .padding(PADDING)
+            .spacing(SPACING)
+            .width(Length::Fill)
+            .height(Length::Fill),
         )
         .height(Length::Fill)
         .width(Length::Fill)

@@ -291,8 +291,8 @@ so REFRESH did nothing until a restart. Three rules now apply.
   site, are asked for again on the same wait when the site could not be reached
   and that piece is still missing. A site that answers with an error is not asked
   again, so a custom site that serves no team list is not asked for ever.
-- **A remembered game** whose schedule arrives while Settings is open gets its
-  start time and timing when Settings closes.
+- **A schedule that arrives while Settings is open** is acted on when Settings
+  closes, so the next game gets its start time and timing.
 
 The ACCESS TOKEN row gains a fourth state, grey "No Connection", for a site that
 could not be reached. It leaves COURT and GAME usable; only a rejected or missing

@@ -281,11 +281,10 @@ pub enum Message {
     /// could not be reached, or answered with an error. Carries the site generation
     /// it was issued under.
     PortalLoginFailed(EventId, u64),
-    /// Result of a token check for a specific event. Carries
-    /// the `EventId` it was checked for so a late reply for a previously
-    /// selected event can be dropped instead of overwriting the current one,
-    /// and the site generation it was issued under so a reply from a site the
-    /// refbox has left cannot paint a verdict about the site it is on now.
+    /// Result of a token check for a specific event. Carries the `EventId` it was
+    /// checked for, so a late reply for a previously selected event can be dropped,
+    /// and the number of the check, so a reply overtaken by a newer check, a login or
+    /// a change of site is dropped too.
     RecvTokenStatus(EventId, TokenStatus, u64),
     StopClock,
     StartClock,

@@ -52,6 +52,9 @@ telling a server error apart from a rejection (it counts as a rejection, as in t
 
 ## Added from review
 - A login turned down by the site, and CANCEL back to another event, also leave the row true: the key is checked afresh for the event shown.
+- Any schedule for the linked event that arrives while Settings is open is acted on when Settings closes, not only for a remembered
+  game. CANCEL does not take such a schedule away.
+- Only the newest token check is believed, so a slow one cannot undo a login. A site that only redirects counts as a rejection.
 
 ## Approaches
 1. **Chosen: the refbox's existing once-a-second tick**, with the "is a retry due?" rule in one small function that tests can call.

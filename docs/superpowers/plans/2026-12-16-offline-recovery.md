@@ -251,10 +251,11 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 
 - [ ] Rebase on `origin/master`; `cargo audit`; `just check` (with a GO).
 - [ ] `code-review` on the finished diff; answer every finding.
-- [ ] The human's walk, sound off, refbox booked with the coordinator. Rig: `coordination/evidence/engine-stuck-edit-walk-rig`. Each step can fail:
+- [ ] The human's walk, sound off, refbox booked with the coordinator. Rig: `coordination/evidence/offline-recovery-walk-rig` (login code 1111 is refused, any other is accepted). Each step can fail:
   1. Portal off, launch with a linked event: EVENT reads "Loading...". Game info, REFRESH: the button returns to REFRESH within about 10 s.
   2. Settings, Game Options: the token row turns grey "No Connection". Enter a login code, then CANCEL: it does not stay on "Checking...".
-  3. Portal on, page left open: within about 25 s EVENT fills, the row turns green, COURT and GAME can be used.
+     Portal on, enter code 1111: after the refusal the row settles, not "Checking...". Portal off again.
+  3. Portal on, page left open: within about 25 s EVENT fills, the row turns green, COURT and GAME can be used. The bottom button still reads BACK, not CANCEL.
   4. BACK to the main page: the break counts down to the remembered game's scheduled start. Then repeat steps 1 and 3 leaving Settings by the Portal tile and its BACK instead: same result.
   5. Portal off at launch again, start a game, Portal on: game number and clock do not change.
   6. Custom site off at launch, then on: COURT and GAME fill, and team names show in the game list.
@@ -269,3 +270,4 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 - Task 2: the replay is not quite free of network: rosters still being fetched may be asked for a second time. Harmless.
 - Task 4: new code is cited by function name in the inventory, because its line references are pinned to an older commit. BEH-PORTAL-05 and -06 went stale too and were updated.
 - Task 3, from review: a wrong code, or any error answer to a login, also left the row on "Checking..." (older than this branch), and CANCEL back to another event kept the other event's status. Both now check the key afresh. `Message::PortalLoginFailed` replaces `token_status_after_failed_login`.
+- Final code-review (built-in, high, 65b09fe9...5de45066): 6 findings. Fixed: CANCEL dropped a schedule that arrived with the page open; an APPLY elsewhere in Settings skipped the replay, so `schedule_waits_on_settings` now tests "arrived while Settings was open" in place of `restore_waits_on_settings`; a late token answer could overwrite a login; a redirecting site counted as no connection. Left: "Refreshing..." can clear early when an automatic retry fails first (cosmetic). Older than this branch, for its own branch: reloading the event list drops the linked event's team names and courts (MANUAL GAMES to YES, to NO, then CANCEL).

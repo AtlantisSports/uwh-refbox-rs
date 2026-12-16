@@ -3263,8 +3263,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   for referee names; if that fails the schedule still loads and referees show "-". A failed schedule
   fetch changes nothing and shows nothing (REFRESH stops spinning). A schedule that arrives while TIME
   EDIT is open is held and applied when the page closes. One that arrives while Settings is open is
-  stored, and the next game is left alone; if the game remembered from the last session was still
-  waiting for it, that game gets its start time and timing when Settings closes. What a new schedule does to the next game and
+  stored, and the next game is left alone until Settings closes, by BACK or the status tile; then it
+  is acted on as if it had just arrived. CANCEL does not take it away. What a new schedule does to the next game and
   the break clock is under GAME-FLOW (BEH-GAME-FLOW-14, -15, -19, -20) · 6v6 / 3v3 / Rugby ·
   SCR-PICKLIST-02, SCR-GAMEINFO-04, SCR-GAMEINFO-05 · pick `refbox/src/app/mod.rs:7222`, custom
   `refbox/src/app/mod.rs:3010`, `refbox/src/app/mod.rs:5021`, game end `refbox/src/app/mod.rs:3388` (not
@@ -3273,7 +3273,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
   `refbox/src/app/mod.rs:2201`, APPLY `refbox/src/app/mod.rs:6494`, restore
   `refbox/src/app/mod.rs:8063`, referee names `refbox/src/app/mod.rs:2509`, held
   `refbox/src/app/mod.rs:8150`, repeat rule `still_wanted` in `refbox/src/app/offline_recovery.rs`,
-  Settings closing `restore_waits_on_settings` in `refbox/src/app/mod.rs`
+  Settings closing `schedule_waits_on_settings` in `refbox/src/app/mod.rs`
 
 - **BEH-PORTAL-07** · Rosters (cap numbers for the player grid). When a schedule arrives, the roster of
   every team named in it that the refbox does not already hold is fetched, once per team per run of

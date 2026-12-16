@@ -11,13 +11,14 @@ use uwh_common::color::Color as GameColor;
 type StyleFn = fn(&Theme, Status) -> Style;
 
 pub(super) fn make_score_add_page<'a>(
-    color: GameColor,
+    color: Option<GameColor>,
     team_score: bool,
     player_num: u32,
 ) -> Element<'a, Message> {
     let (black_style, white_style): (StyleFn, StyleFn) = match color {
-        GameColor::Black => (black_selected_button, white_button),
-        GameColor::White => (black_button, white_selected_button),
+        Some(GameColor::Black) => (black_selected_button, white_button),
+        Some(GameColor::White) => (black_button, white_selected_button),
+        None => (black_button, white_button),
     };
 
     let team_score_style = if team_score {
@@ -29,7 +30,7 @@ pub(super) fn make_score_add_page<'a>(
     // Always a new goal, never an edit of one already held, so never DONE.
     let confirm = confirm_button(
         true,
-        score_add_can_commit(team_score, player_num)
+        score_add_can_commit(color, team_score, player_num)
             .then_some(Message::AddScoreComplete { canceled: false }),
         None,
     );
@@ -66,15 +67,15 @@ pub(super) fn make_score_add_page<'a>(
     .into()
 }
 
-/// Returns true when the goal can be saved: either a scorer is named, or the
-/// operator has explicitly attributed it to the team — an unknown scorer, or a
-/// penalty goal where no individual is credited.
+/// Returns true when the goal can be saved: a team is chosen, and either a scorer
+/// is named or the operator has explicitly attributed it to the team — an unknown
+/// scorer, or a penalty goal where no individual is credited.
 ///
 /// Not default-true. Previously DONE committed a team goal whenever no number
 /// was selected, so a forgotten scorer was silently recorded as a team goal.
 /// Attribution now costs one deliberate tap.
-fn score_add_can_commit(team_score: bool, player_num: u32) -> bool {
-    team_score || player_num > 0
+fn score_add_can_commit(color: Option<GameColor>, team_score: bool, player_num: u32) -> bool {
+    color.is_some() && (team_score || player_num > 0)
 }
 
 #[cfg(test)]
@@ -84,10 +85,16 @@ mod tests {
     #[test]
     fn score_needs_a_player_or_an_explicit_team_choice() {
         // Nothing chosen — the old silent-team-goal case, now blocked.
-        assert!(!score_add_can_commit(false, 0));
+        assert!(!score_add_can_commit(Some(GameColor::Black), false, 0));
         // Explicitly the team's goal.
-        assert!(score_add_can_commit(true, 0));
+        assert!(score_add_can_commit(Some(GameColor::Black), true, 0));
         // A named scorer.
-        assert!(score_add_can_commit(false, 7));
+        assert!(score_add_can_commit(Some(GameColor::White), false, 7));
+    }
+
+    #[test]
+    fn score_needs_a_team() {
+        assert!(!score_add_can_commit(None, true, 0));
+        assert!(!score_add_can_commit(None, false, 7));
     }
 }

@@ -1384,13 +1384,19 @@ pub enum SummaryList {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeypadPage {
     AddScore {
-        color: GameColor,
+        /// `None` until a team is tapped: opened from the score-confirmation page,
+        /// the page does not guess which team scored. During play the GOAL button
+        /// names the team, so it is always set.
+        color: Option<GameColor>,
         /// Set when the operator has explicitly attributed the goal to the team
         /// rather than to a player — an unknown scorer, or a penalty goal where
         /// no individual is credited. Mirrors `WarningAdd`'s `team_warning`: it
         /// greys the number panel, and it is what lets APPLY tell "the team
         /// scored" apart from "nobody chosen yet".
         team_score: bool,
+        /// Opened from the score-confirmation page: the goal is added inside the
+        /// open window, and APPLY and CANCEL both go back there.
+        confirming: bool,
     },
     Penalty(
         Option<(GameColor, usize)>,

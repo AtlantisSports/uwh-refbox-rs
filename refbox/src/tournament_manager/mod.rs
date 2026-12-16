@@ -430,6 +430,29 @@ impl TournamentManager {
         Ok(())
     }
 
+    /// Record a goal the operator adds while the score-confirmation window is open. Returns
+    /// `false`, changing nothing, when no window is open: it can close on its own just before
+    /// the operator's tap arrives, and the goal would then land in the next game.
+    ///
+    /// The clock has run out, so it cannot say when the goal was scored: the goal is stamped with
+    /// one second left in the period. In sudden death it takes the time the clock stopped at,
+    /// unless that is 0:00 because a maximum ran out.
+    pub fn add_goal_in_confirm(&mut self, color: Color, player_num: u8, now: Instant) -> bool {
+        const BEFORE_THE_END: Duration = Duration::from_secs(1);
+
+        let Some(pause) = &self.time_pause_confirmation else {
+            return false;
+        };
+        let clock_time =
+            if self.current_period == GamePeriod::SuddenDeath && !pause.clock_time.is_zero() {
+                pause.clock_time
+            } else {
+                BEFORE_THE_END
+            };
+        self.add_score_at(color, player_num, Some(clock_time), now);
+        true
+    }
+
     /// Apply an edited score that ends sudden death, behind the score-confirmation window.
     ///
     /// Same load-bearing order as [`Self::add_deciding_goal`], for the same reason. No goal is
@@ -17202,6 +17225,123 @@ mod test {
             .unwrap();
         assert_eq!(tm.current_period, GamePeriod::BetweenGames);
         assert_eq!(tm.last_game_info().unwrap().scores, BLACK_AHEAD);
+    }
+
+    /// Adds a goal by White's number 7 from the confirm page and checks all three places it
+    /// lands: the score, the goal list (stamped `stamp` seconds) and the recent scorer.
+    fn check_confirm_goal(tm: &mut TournamentManager, now: Instant, stamp: f32) {
+        let period = tm.current_period;
+        let mut scores = tm.get_scores();
+        scores.white += 1;
+
+        assert!(tm.add_goal_in_confirm(Color::White, 7, now), "{period}");
+        assert_eq!(tm.get_scores(), scores, "{period}");
+        assert_eq!(
+            tm.current_game_stats.goals().last(),
+            Some(&(7, "light".to_string(), period, stamp)),
+            "{period}"
+        );
+        assert_eq!(
+            tm.recent_goal,
+            Some((Color::White, 7, period, Duration::from_secs_f32(stamp))),
+            "{period}"
+        );
+        assert!(
+            tm.in_score_confirm_pause(),
+            "{period}: the window stays open"
+        );
+        assert_eq!(tm.current_period, period);
+    }
+
+    #[test]
+    fn confirm_goal_is_stamped_one_second_before_the_end() {
+        let s = Duration::from_secs;
+        let (mut tm, opened) = confirm_window_after_second_half(BLACK_AHEAD);
+        check_confirm_goal(&mut tm, opened + s(3), 1.0);
+        let snap = tm.generate_snapshot(opened + s(4)).unwrap();
+        assert_eq!(snap.recent_goal, Some((Color::White, 7)), "on the stream");
+
+        let (mut tm, start) = first_half_about_to_end(true, BLACK_AHEAD);
+        let zero = start + s(5);
+        assert_eq!(tm.updater_tick(zero).unwrap().0, TickKind::ConfirmScores);
+        check_confirm_goal(&mut tm, zero + s(3), 1.0);
+
+        let period = GamePeriod::OvertimeSecondHalf;
+        let config = confirm_config(period, s(180), s(600));
+        let mut tm = TournamentManager::new(config);
+        tm.set_period_and_game_clock_time(period, s(5));
+        tm.set_game_start(start);
+        tm.start_game_clock(start);
+        assert_eq!(tm.updater_tick(zero).unwrap().0, TickKind::ConfirmScores);
+        check_confirm_goal(&mut tm, zero + s(3), 1.0);
+    }
+
+    #[test]
+    fn confirm_goal_in_sudden_death_takes_the_stopped_time() {
+        initialize();
+        let s = Duration::from_secs;
+        let start = Instant::now();
+        let untimed = confirm_config(GamePeriod::SuddenDeath, s(180), s(600));
+        // (config, clock at the start, clock 20 s later, when the first goal stops it)
+        for (config, at_start, stopped_at) in
+            [(sd_max_config(), s(150), 130.0), (untimed, s(30), 50.0)]
+        {
+            let mut tm = TournamentManager::new(config);
+            running_sd_with(&mut tm, start, at_start);
+            let goal_at = start + s(20);
+            tm.add_deciding_goal(Color::Black, 4, goal_at).unwrap();
+            check_confirm_goal(&mut tm, goal_at + s(3), stopped_at);
+            assert_eq!(tm.current_game_stats.goals().len(), 2);
+        }
+    }
+
+    #[test]
+    fn confirm_goal_after_a_maximum_ran_out_is_stamped_one_second() {
+        initialize();
+        let mut tm = TournamentManager::new(sd_max_config());
+        let start = Instant::now();
+        running_sd_with(&mut tm, start, Duration::from_secs(2));
+        let ran_out = start + Duration::from_secs(3);
+        assert_eq!(tm.updater_tick(ran_out).unwrap().0, TickKind::ConfirmScores);
+        check_confirm_goal(&mut tm, ran_out + Duration::from_secs(3), 1.0);
+    }
+
+    #[test]
+    fn confirm_goal_after_the_window_closed_changes_nothing() {
+        let (mut tm, opened) = confirm_window_after_second_half(BLACK_AHEAD);
+        check_confirm_goal(&mut tm, opened + Duration::from_secs(3), 1.0);
+        tm.add_score(Color::Black, 2, opened + Duration::from_secs(4));
+
+        let closed = window_closes_at(&tm);
+        assert_eq!(
+            tm.updater_tick(closed).unwrap().0,
+            TickKind::AutoConfirmScores
+        );
+        assert_eq!(tm.current_period, GamePeriod::BetweenGames);
+        let scores = tm.get_scores();
+        let last_game = tm.last_game_info().unwrap().clone();
+        assert_eq!(last_game.stats.goals().len(), 2);
+        let this_game = tm.current_game_stats.goals();
+
+        assert!(!tm.add_goal_in_confirm(Color::White, 7, closed));
+        assert_eq!(tm.get_scores(), scores);
+        let after = tm.last_game_info().unwrap();
+        assert_eq!(after.scores, last_game.scores);
+        assert_eq!(after.stats.goals(), last_game.stats.goals());
+        assert_eq!(tm.current_game_stats.goals(), this_game);
+    }
+
+    #[test]
+    fn lowering_the_total_keeps_the_goal_record() {
+        let (mut tm, opened) = confirm_window_after_second_half(LEVEL);
+        let now = opened + Duration::from_secs(3);
+        check_confirm_goal(&mut tm, now, 1.0);
+        let goals = tm.current_game_stats.goals();
+
+        tm.set_scores(LEVEL, now);
+        assert_eq!(tm.get_scores(), LEVEL);
+        assert_eq!(tm.current_game_stats.goals(), goals);
+        assert_eq!(goals.len(), 1);
     }
 
     /// The operator ends a rugby penalty shot by hand (END TIMEOUT) after a sudden death with

@@ -523,10 +523,9 @@ banner and the timeout ribbon.
   screen · `refbox/src/app/view_builders/penalties.rs:58`
 - **SCR-PENALTIES-05** · "NEW" `new` (blue) · Opens a new penalty for Black with the default length ·
   Always · Penalty edit page (SCR-PENALTYEDIT) · `refbox/src/app/view_builders/penalties.rs:62`
-- **SCR-PENALTIES-06** · "APPLY" `apply` (green) · Saves all the changes. If a team then has more than
-  8 penalties still running, or the save fails part-way, the Confirmation page error variant opens
-  instead of the Main screen · Greyed until something has been added, edited or deleted · Main screen,
-  or the Confirmation page error variant (SCR-CONFIRM-03) ·
+- **SCR-PENALTIES-06** · "APPLY" `apply` (green) · Saves all the changes. If the save fails part-way,
+  the Confirmation page error variant opens instead of the Main screen · Greyed until something
+  has been added, edited or deleted · Main screen, or the Confirmation page error variant (SCR-CONFIRM-03) ·
   `refbox/src/app/view_builders/penalties.rs:71`, handler `refbox/src/app/mod.rs:5538`, limit
   `refbox/src/penalty_editor.rs:425`
 
@@ -842,10 +841,9 @@ SCR-CONFIRM-14 instead and nothing happens (`refbox/src/app/mod.rs:6056`).
 ## Group (b): Settings
 
 These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
-in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (SCR-BEEPSETTINGS) and normally never
-shows these pages (`refbox/src/app/mod.rs:6903`); the one exception is after the startup rollback
-notice, whose BACK leaves a Beep Test refbox on the game screens (SCR-UPDATES-06). Every page in this group shows the time banner (short version,
-not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
+in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (SCR-BEEPSETTINGS) and never
+shows these pages (`refbox/src/app/mod.rs:6903`), except the Updates page as the startup rollback
+notice (SCR-UPDATES-06). Every page in this group shows the time banner (short version, not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
 ribbon (`refbox/src/app/mod.rs:9748`). None of them has a title unless an item below says so.
 
 **How changes are held.** Opening settings copies the current settings into a working copy
@@ -1237,7 +1235,7 @@ values held on App Options; its choices go back there and are saved by that page
 
 ### Updates page
 
-How you reach it: "Check Version" on App Options (SCR-APPOPTS-10). It also opens by itself when the app
+How you reach it: "CHECK VERSION" on App Options (SCR-APPOPTS-10). It also opens by itself when the app
 starts after it has put back the previous version because a newly installed update did not start
 correctly. Built by `refbox/src/app/view_builders/configuration.rs:2723`; opened at
 `refbox/src/app/mod.rs:6517`, startup `refbox/src/app/mod.rs:4816`.
@@ -1284,11 +1282,8 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   downloading, checking the download, or confirming a revert; BACK otherwise; greyed (as BACK) while
   installing or restarting. Reduced form: always BACK and pressable · App Options (SCR-APPOPTS), the
   Main screen, or stays · `refbox/src/app/view_builders/configuration.rs:2890`, reduced
-  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6853`. Note: after the startup rollback
-  notice, BACK goes to the Main screen even when the app is in Beep Test mode, which otherwise opens on
-  the Beep Test screen (`refbox/src/app/mod.rs:4806`). That Main screen is the ordinary game Main
-  screen (`refbox/src/app/mod.rs:9426`), and the refbox stays on the game screens, settings included,
-  until it is restarted
+  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6853`. After the startup rollback notice
+  in Beep Test mode, BACK goes to the Beep Test screen instead of the Main screen
 - **SCR-UPDATES-07** · "Install" `updates-install` (green) `[hardware]` · Downloads the update, checks
   it against its checksum, test-starts it (the new program must start and exit cleanly), swaps it in
   for the running program, keeping the old one as the copy Revert uses, and restarts the app. Faded during
@@ -3936,9 +3931,8 @@ none was run.
   to the other Portal's address (Beep Test uses the UWH Portal's), so it is refused during a game
   (SCR-CONFIRM-09) and warned about when results are waiting (SCR-CONFIRM-10). Then SCR-CONFIRM-08
   opens and nothing is saved yet. Its message is the custom-site one only when the source is a custom
-  site; with MANUAL it still speaks of losing the link to a Portal although nothing is linked, and with
-  Beep Test on either side that Portal's name is blank. CANCEL returns to App Options with every held
-  change on the page, the mode included, put back as it was when the page was opened. RESTART TO APPLY
+  site; with MANUAL it still speaks of losing the link to a Portal although nothing is linked. CANCEL
+  returns to App Options with every held change on the page, the mode included, put back as it was when the page was opened. RESTART TO APPLY
   saves the page's other settings together with the new mode, unlinks the event, discards the waiting
   results when the source is the Portal (BEH-PORTAL-19) and restarts the app at once (BEH-MODE-05).
   Note: the Portal check above is the only game check. With MANUAL or a custom site as source, or with

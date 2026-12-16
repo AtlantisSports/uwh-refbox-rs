@@ -335,7 +335,8 @@ pub(in super::super) fn build_score_confirmation_page<'a>(
 
 /// The header text for a mode switch that crosses portals. Beep Test has no
 /// portal, so a switch into it names only the portal being left. A switch out
-/// of Beep Test never gets here: its settings page restarts without asking.
+/// of Beep Test never gets here: Beep Test has its own settings page, which
+/// restarts without asking.
 fn tenant_switch_text(source: GameSource, from_mode: Mode, to_mode: Mode) -> String {
     match source {
         // A custom site survives the restart with its address and token intact,

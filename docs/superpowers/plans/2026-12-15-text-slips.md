@@ -81,7 +81,7 @@
 - [x] Tests: `more_unserved_penalties_than_the_limit_are_all_kept` (9 Black and 10 White, all kept, `Ok`);
   `a_served_penalty_makes_room_when_over_the_limit`.
 - [x] Font: with both dropped strings gone, master's CJK font covers everything, so the branch no longer changes it.
-- [ ] Tests, `just check`, code-review, APPLY check.
+- [x] Tests, `just check`, code-review, APPLY check.
 
 ### Task 3: Beep Test mode-switch sentences
 
@@ -147,3 +147,12 @@
   all". SUPERSEDES Task 2: remove the "penalty list too long" message instead of translating it. Not built yet.
 - 2026-12-16 BUILT: Task 2R. PO RULING on the dead Beep Test sentence: option 1, remove `mode-switch-out-of-beep-test`
   (15 locales, the code arm, its test). The CJK font is back to origin/master's copy, so it leaves the diff.
+- 2026-12-16 CODE-REVIEW (high, 438d5d2b..36c8ae11): the "can never be shown" finding above was WRONG in one case. After
+  a startup rollback in Beep Test mode, BACK on the notice went to the game main page, and App Options could then raise
+  the message with a blank portal name. PO RULING (told of this): fix BACK. `home_page(mode)` now gives the page for both
+  startup and that BACK. Also fixed from the review: inventory SCR-PENALTIES-06, BEH-MODE-03 and SCR-UPDATES-06, the
+  CHECK VERSION label in docs/release-checklist.md, and an `info!` line when a list stays over 8. Not changed: the
+  part-way error page is English only (already so on master, out of scope).
+- 2026-12-16 CHECKED: `just check` green on the final code. Hidden-screen check (Claude-driven, check 3, sound off): the
+  rollback notice in Beep Test mode, BACK -> game main page on the old build (409fafdd), Beep Test page on the new one;
+  9 Black penalties then APPLY -> main page with no message, and the log line is written.

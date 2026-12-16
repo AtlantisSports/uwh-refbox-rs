@@ -13,7 +13,7 @@ use uwh_common::color::Color as GameColor;
 type StyleFn = fn(&Theme, Status) -> Style;
 
 pub(super) fn make_warning_add_page<'a>(
-    origin: Option<(GameColor, usize)>,
+    footer: EntryFooter,
     color: GameColor,
     foul: Infraction,
     team_warning: bool,
@@ -34,19 +34,30 @@ pub(super) fn make_warning_add_page<'a>(
         (false, _) => blue_button,
     };
 
+    let can_commit = warning_add_can_commit(foul, team_warning, player_num);
+    let cancel = Message::WarningEditComplete {
+        canceled: true,
+        deleted: false,
+        ret_to_overview,
+    };
+    let apply = can_commit.then_some(Message::WarningEditComplete {
+        canceled: false,
+        deleted: false,
+        ret_to_overview,
+    });
+    // With nothing changed DONE only closes the page, as BACK does: sending the
+    // edit would mark the entry as edited.
+    let confirm = confirm_button(!footer.unchanged, apply, Some(cancel.clone()));
+
     let mut exit_row = row![
-        make_chrome_button(fl!("cancel"))
+        make_chrome_button(cancel_or_back_label(!footer.unchanged))
             .style(red_button)
             .width(Length::Fill)
-            .on_press(Message::WarningEditComplete {
-                canceled: true,
-                deleted: false,
-                ret_to_overview
-            })
+            .on_press(cancel)
     ]
     .spacing(SPACING);
 
-    if origin.is_some() {
+    if footer.existing {
         exit_row = exit_row.push(
             make_chrome_button(fl!("delete"))
                 .style(orange_button)
@@ -60,18 +71,10 @@ pub(super) fn make_warning_add_page<'a>(
     }
 
     exit_row = exit_row.push(
-        make_chrome_button(fl!("done"))
+        make_chrome_button(confirm.label())
             .style(green_button)
             .width(Length::Fill)
-            .on_press_maybe(
-                warning_add_can_commit(foul, team_warning, player_num).then_some(
-                    Message::WarningEditComplete {
-                        canceled: false,
-                        deleted: false,
-                        ret_to_overview,
-                    },
-                ),
-            ),
+            .on_press_maybe(confirm.message()),
     );
     column![
         row![

@@ -14,6 +14,7 @@ pub(super) fn make_score_add_page<'a>(
     color: GameColor,
     team_score: bool,
     player_num: u32,
+    unchanged: bool,
 ) -> Element<'a, Message> {
     let (black_style, white_style): (StyleFn, StyleFn) = match color {
         GameColor::Black => (black_selected_button, white_button),
@@ -25,6 +26,13 @@ pub(super) fn make_score_add_page<'a>(
     } else {
         blue_button
     };
+
+    let confirm = confirm_button(
+        !unchanged,
+        score_add_can_commit(team_score, player_num)
+            .then_some(Message::AddScoreComplete { canceled: false }),
+        Some(Message::AddScoreComplete { canceled: true }),
+    );
 
     column![
         // The team option sits between the two teams, matching the foul page's
@@ -43,17 +51,14 @@ pub(super) fn make_score_add_page<'a>(
         .spacing(SPACING),
         vertical_space(),
         row![
-            make_chrome_button(fl!("cancel"))
+            make_chrome_button(cancel_or_back_label(!unchanged))
                 .style(red_button)
                 .width(Length::Fill)
                 .on_press(Message::AddScoreComplete { canceled: true }),
-            make_chrome_button(fl!("done"))
+            make_chrome_button(confirm.label())
                 .style(green_button)
                 .width(Length::Fill)
-                .on_press_maybe(
-                    score_add_can_commit(team_score, player_num)
-                        .then_some(Message::AddScoreComplete { canceled: false }),
-                ),
+                .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]

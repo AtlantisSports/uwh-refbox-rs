@@ -215,7 +215,8 @@ Observable by the human, on a linked event (the San Diego Beach Bash sandbox, `e
 
 1. Open a foul on a linked team: a grid of that team's numbers, no keypad, no readout.
 2. Toggle to a team without a portal link on the same page: today's number pad appears for
-   that team only, and the number already selected is cleared.
+   that team only, and the number already selected is cleared. *(Superseded 2026-12-16: it is now
+   kept. See `docs/superpowers/plans/2026-12-16-keypad-keeps-number-on-team-switch.md`.)*
 3. Tap a number, then tap it again: selection clears; on the goal page pressing DONE then
    records a team goal, as it does today.
 4. Record a foul from the grid and confirm the penalty/foul list shows that number.

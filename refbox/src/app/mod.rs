@@ -169,6 +169,10 @@ pub struct RefBoxApp {
     pen_edit: ListEditor<Penalty, Color>,
     warn_edit: ListEditor<InfractionDetails, Color>,
     foul_edit: ListEditor<InfractionDetails, Option<Color>>,
+    /// The keypad page and number as an existing penalty, foul or warning opened
+    /// with, used to tell whether it has been changed. `None` for a new entry, for
+    /// one marked deleted (applying it unchanged restores it) and for other pages.
+    entry_opened_with: Option<(KeypadPage, u32)>,
     app_state: AppState,
     last_app_state: AppState,
     // The game/timeout clock times captured when the time-edit screen was opened,
@@ -5267,6 +5271,7 @@ impl RefBoxApp {
             pen_edit: ListEditor::new(tm.clone()),
             warn_edit: ListEditor::new(tm.clone()),
             foul_edit: ListEditor::new(tm.clone()),
+            entry_opened_with: None,
             tm,
             beep_test_tm,
             beep_test_snapshot: BeepTestSnapshot::default(),
@@ -6206,6 +6211,7 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::KeypadPage(mut page) => {
+                self.entry_opened_with = None;
                 let init_val = match page {
                     KeypadPage::AddScore { .. }
                     | KeypadPage::Penalty(None, _, _, _)
@@ -6278,6 +6284,24 @@ impl RefBoxApp {
                         origin.is_none(),
                         self.config.collect_scorer_cap_num,
                     );
+                }
+                // `None` for a page that does not hold an existing entry.
+                let is_deleted = match page {
+                    KeypadPage::Penalty(Some((color, index)), _, _, _) => {
+                        self.pen_edit.is_deleted(color, index).ok()
+                    }
+                    KeypadPage::WarningAdd {
+                        origin: Some((color, index)),
+                        ..
+                    } => self.warn_edit.is_deleted(color, index).ok(),
+                    KeypadPage::FoulAdd {
+                        origin: Some((color, index)),
+                        ..
+                    } => self.foul_edit.is_deleted(color, index).ok(),
+                    _ => None,
+                };
+                if is_deleted == Some(false) {
+                    self.entry_opened_with = Some((page, init_val));
                 }
                 self.app_state = AppState::KeypadPage(page, init_val);
                 trace!("AppState changed to {:?}", self.app_state);
@@ -10255,16 +10279,20 @@ impl RefBoxApp {
                     page,
                     player_num,
                     &self.config,
-                    self.edited_settings
-                        .as_ref()
-                        .map(|e| (e.game_number.clone(), e.courts)),
-                    self.edited_settings.as_ref().map(|e| {
-                        (
-                            e.config.team_timeout_duration,
-                            e.config.timeouts_counted_per_half,
-                            u32::from(e.config.num_team_timeouts_allowed),
-                        )
-                    }),
+                    KeypadOriginals {
+                        game: self
+                            .edited_settings
+                            .as_ref()
+                            .map(|e| (e.game_number.clone(), e.courts)),
+                        timeouts: self.edited_settings.as_ref().map(|e| {
+                            (
+                                e.config.team_timeout_duration,
+                                e.config.timeouts_counted_per_half,
+                                u32::from(e.config.num_team_timeouts_allowed),
+                            )
+                        }),
+                        entry: self.entry_opened_with.as_ref(),
+                    },
                     &rosters,
                 )
             }

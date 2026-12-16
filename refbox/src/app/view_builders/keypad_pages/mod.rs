@@ -45,15 +45,43 @@ use player_grid::*;
 mod portal_login;
 use portal_login::*;
 
+/// What a page held when it was opened, for the pages that compare against it to
+/// tell whether anything has changed.
+pub(in super::super) struct KeypadOriginals<'a> {
+    /// The game number and the court count.
+    pub game: Option<(String, u8)>,
+    /// The team-timeout length, whether it is counted per half, and the count.
+    pub timeouts: Option<(std::time::Duration, bool, u32)>,
+    /// An existing penalty, foul or warning; see `entry_unchanged`.
+    pub entry: Option<&'a (KeypadPage, u32)>,
+}
+
+/// What the footer of a page that can edit an existing entry depends on.
+#[derive(Debug, Clone, Copy)]
+struct EntryFooter {
+    /// The entry is already in the list, so it can be deleted.
+    existing: bool,
+    /// See `entry_unchanged`.
+    unchanged: bool,
+}
+
+/// Whether an existing penalty, foul or warning still reads as it did when it was
+/// opened, so there is nothing to apply. `opened` is `None` for a new entry and
+/// for one marked deleted, which always have something to apply.
+pub(crate) fn entry_unchanged(
+    opened: Option<&(KeypadPage, u32)>,
+    page: &KeypadPage,
+    player_num: u32,
+) -> bool {
+    opened == Some(&(*page, player_num))
+}
+
 pub(in super::super) fn build_keypad_page<'a>(
     data: ViewData<'_, '_>,
     page: KeypadPage,
     player_num: u32,
     config: &Config,
-    original_game: Option<(String, u8)>,
-    // The team-timeout length, whether it is counted per half, and the count, as
-    // they were when the editor opened.
-    original_timeouts: Option<(std::time::Duration, bool, u32)>,
+    originals: KeypadOriginals<'_>,
     rosters: &BlackWhiteBundle<Vec<u8>>,
 ) -> Element<'a, Message> {
     let track_fouls_and_warnings = config.fouls_tracked();
@@ -79,7 +107,7 @@ pub(in super::super) fn build_keypad_page<'a>(
         let (dur, per_half) = (*dur, *per_half);
         return column![
             make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
-            make_team_timeout_edit_page(dur, per_half, player_num, original_timeouts),
+            make_team_timeout_edit_page(dur, per_half, player_num, originals.timeouts),
         ]
         .spacing(SPACING)
         .height(Length::Fill)
@@ -95,6 +123,8 @@ pub(in super::super) fn build_keypad_page<'a>(
         PanelRole::Player(color) => &rosters[color],
         PanelRole::TeamEntry | PanelRole::NotPlayer => NO_ROSTER,
     };
+
+    let unchanged = entry_unchanged(originals.entry, &page, player_num);
 
     column![
         make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
@@ -120,9 +150,9 @@ pub(in super::super) fn build_keypad_page<'a>(
             })
             .padding(PADDING)
             // Fixed to the pad's own width (3 columns of MIN_BUTTON_SIZE) so the
-            // panel is the same box whichever child it holds, and DONE/CANCEL
-            // cannot shift sideways when a page shows a grid for one team and
-            // the pad for the other.
+            // panel is the same box whichever child it holds, and the footer
+            // buttons cannot shift sideways when a page shows a grid for one
+            // team and the pad for the other.
             .width(Length::Fixed(PANEL_ROW_WIDTH + 2.0 * PADDING))
             // The player pages get a full-height panel so grid and pad can both
             // bottom-justify against it (and, in Rugby, so the grid's rows can
@@ -134,11 +164,15 @@ pub(in super::super) fn build_keypad_page<'a>(
                 Length::Shrink
             }),
             match page {
+                // A goal opened here is always a new one, so never unchanged.
                 KeypadPage::AddScore { color, team_score } =>
-                    make_score_add_page(color, team_score, player_num),
+                    make_score_add_page(color, team_score, player_num, false),
                 KeypadPage::Penalty(origin, color, kind, foul) => {
                     make_penalty_edit_page(
-                        origin,
+                        EntryFooter {
+                            existing: origin.is_some(),
+                            unchanged,
+                        },
                         color,
                         kind,
                         mode,
@@ -148,7 +182,7 @@ pub(in super::super) fn build_keypad_page<'a>(
                     )
                 }
                 KeypadPage::GameNumber(courts) =>
-                    make_game_number_edit_page(player_num, courts, original_game),
+                    make_game_number_edit_page(player_num, courts, originals.game),
                 KeypadPage::TeamTimeouts(_, _) => {
                     unreachable!("TeamTimeouts is handled by the early return above")
                 }
@@ -157,7 +191,14 @@ pub(in super::super) fn build_keypad_page<'a>(
                     color,
                     infraction,
                     ret_to_overview,
-                } => make_foul_add_page(origin, color, infraction, ret_to_overview, player_num),
+                } => make_foul_add_page(
+                    origin,
+                    color,
+                    infraction,
+                    ret_to_overview,
+                    player_num,
+                    unchanged,
+                ),
                 KeypadPage::WarningAdd {
                     origin,
                     color,
@@ -165,7 +206,10 @@ pub(in super::super) fn build_keypad_page<'a>(
                     team_warning,
                     ret_to_overview,
                 } => make_warning_add_page(
-                    origin,
+                    EntryFooter {
+                        existing: origin.is_some(),
+                        unchanged,
+                    },
                     color,
                     infraction,
                     team_warning,
@@ -483,6 +527,112 @@ fn make_number_pad<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn penalty(color: GameColor, kind: PenaltyKind, infraction: Infraction) -> KeypadPage {
+        KeypadPage::Penalty(Some((GameColor::Black, 0)), color, kind, infraction)
+    }
+
+    fn foul(color: Option<GameColor>, infraction: Infraction) -> KeypadPage {
+        KeypadPage::FoulAdd {
+            origin: Some((Some(GameColor::Black), 0)),
+            color,
+            infraction,
+            ret_to_overview: true,
+        }
+    }
+
+    fn warning(color: GameColor, infraction: Infraction, team_warning: bool) -> KeypadPage {
+        KeypadPage::WarningAdd {
+            origin: Some((GameColor::Black, 0)),
+            color,
+            infraction,
+            team_warning,
+            ret_to_overview: true,
+        }
+    }
+
+    #[test]
+    fn a_new_entry_is_never_unchanged() {
+        let pages = [
+            KeypadPage::AddScore {
+                color: GameColor::Black,
+                team_score: false,
+            },
+            KeypadPage::Penalty(
+                None,
+                GameColor::Black,
+                PenaltyKind::OneMinute,
+                Infraction::Unknown,
+            ),
+            KeypadPage::FoulAdd {
+                origin: None,
+                color: None,
+                infraction: Infraction::Unknown,
+                ret_to_overview: false,
+            },
+            KeypadPage::WarningAdd {
+                origin: None,
+                color: GameColor::Black,
+                infraction: Infraction::Unknown,
+                team_warning: false,
+                ret_to_overview: false,
+            },
+        ];
+        for page in pages {
+            assert!(!entry_unchanged(None, &page, 0), "{page:?}");
+            assert!(!entry_unchanged(None, &page, 7), "{page:?}");
+        }
+    }
+
+    /// Each field differing on its own is a change, and the page as it was opened
+    /// is unchanged again: the comparison is against what was opened, not a
+    /// record of taps.
+    #[test]
+    fn an_existing_entry_is_unchanged_only_while_it_matches_what_was_opened() {
+        use GameColor::{Black, White};
+        use Infraction::{Obstruction, StickInfringement};
+        use PenaltyKind::{OneMinute, TwoMinute};
+
+        let cases = [
+            (
+                penalty(Black, OneMinute, StickInfringement),
+                vec![
+                    penalty(White, OneMinute, StickInfringement),
+                    penalty(Black, TwoMinute, StickInfringement),
+                    penalty(Black, OneMinute, Obstruction),
+                ],
+            ),
+            (
+                foul(Some(Black), StickInfringement),
+                vec![
+                    foul(Some(White), StickInfringement),
+                    foul(None, StickInfringement),
+                    foul(Some(Black), Obstruction),
+                ],
+            ),
+            (
+                warning(Black, StickInfringement, false),
+                vec![
+                    warning(White, StickInfringement, false),
+                    warning(Black, Obstruction, false),
+                    warning(Black, StickInfringement, true),
+                ],
+            ),
+        ];
+
+        for (page, changed_pages) in cases {
+            let opened = (page, 7);
+            assert!(entry_unchanged(Some(&opened), &page, 7), "{page:?}");
+            assert!(!entry_unchanged(Some(&opened), &page, 8), "{page:?}");
+            assert!(!entry_unchanged(Some(&opened), &page, 0), "{page:?}");
+            for changed in changed_pages {
+                assert!(
+                    !entry_unchanged(Some(&opened), &changed, 7),
+                    "{page:?} -> {changed:?}"
+                );
+            }
+        }
+    }
 
     /// The three questions the panel asks, for every page variant. `panel_role`
     /// is the single source of truth for all of them, so a wrong arm here greys

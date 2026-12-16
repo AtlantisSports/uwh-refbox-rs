@@ -1388,7 +1388,7 @@ pub enum KeypadPage {
         /// Set when the operator has explicitly attributed the goal to the team
         /// rather than to a player — an unknown scorer, or a penalty goal where
         /// no individual is credited. Mirrors `WarningAdd`'s `team_warning`: it
-        /// greys the number panel, and it is what lets DONE tell "the team
+        /// greys the number panel, and it is what lets APPLY tell "the team
         /// scored" apart from "nobody chosen yet".
         team_score: bool,
     },

@@ -1,4 +1,4 @@
-use super::{fl, languages::Language};
+use super::{fl, languages::Language, offline_recovery::EventFetch};
 use crate::{
     config::{BeepTestPreset, GameSource},
     portal_manager::{ItemId, PortalEvent},
@@ -136,8 +136,9 @@ pub enum Message {
     RequestGameRestart,
     /// Emitted when a portal schedule refresh triggered by
     /// `RequestPortalRefresh` ends without delivering a schedule (e.g. the
-    /// fetch failed). Clears the Game Info REFRESH button's "Refreshing..."
-    /// spinner; the success case is cleared in `RecvSchedule`.
+    /// site refused it). Clears the Game Info REFRESH button's "Refreshing..."
+    /// spinner; the success case is cleared in `RecvSchedule`, and a site that
+    /// could not be reached in `EventFetchUnreachable`.
     PortalRefreshFinished,
     /// Emitted when the operator taps RETRY ALL on the portal detail
     /// page. `update()` calls `PortalManager::retry_all`, which resets
@@ -237,6 +238,14 @@ pub enum Message {
     },
     AutoConfirmScores(TickUpdate),
     RecvEventList(Vec<Event>),
+    /// The portal's event list could not be fetched. Starts the wait before it
+    /// is asked for again.
+    EventListFailed,
+    /// An event's schedule or teams could not be fetched because the site did
+    /// not answer. Starts the wait before that piece is asked for again. Carries
+    /// the site generation it was issued under, so a failure from a site the
+    /// refbox has left is not repeated against the one it is on now.
+    EventFetchUnreachable(EventId, EventFetch, u64),
     /// The teams entered in an event. Carries the site generation it was
     /// fetched under so a reply from a site the refbox has left cannot be
     /// filed against the site it is on now.
@@ -435,6 +444,8 @@ impl Message {
             | Self::PortalUiTick
             | Self::PortalRefreshFinished
             | Self::RecvEventList(_)
+            | Self::EventListFailed
+            | Self::EventFetchUnreachable(_, _, _)
             | Self::RecvTeamsList(_, _, _)
             | Self::RecvTeamRoster(_, _, _)
             | Self::RecvSchedule(_, _, _)
@@ -592,6 +603,8 @@ impl Message {
             | Self::CustomSiteUrlChanged(_)
             | Self::CycleParameter(_)
             | Self::RecvEventList(_)
+            | Self::EventListFailed
+            | Self::EventFetchUnreachable(_, _, _)
             | Self::RecvTeamsList(_, _, _)
             | Self::RecvTeamRoster(_, _, _)
             | Self::RecvSchedule(_, _, _)
@@ -748,6 +761,7 @@ impl PartialEq for Message {
             | (Self::RequestPortalRefresh, Self::RequestPortalRefresh)
             | (Self::RequestGameRestart, Self::RequestGameRestart)
             | (Self::PortalRefreshFinished, Self::PortalRefreshFinished)
+            | (Self::EventListFailed, Self::EventListFailed)
             | (Self::PortalRetryAll, Self::PortalRetryAll)
             | (Self::ShowWarnings, Self::ShowWarnings)
             | (Self::EditCountdown, Self::EditCountdown)
@@ -939,6 +953,9 @@ impl PartialEq for Message {
             (Self::PenaltyShot(a), Self::PenaltyShot(b)) => a == b,
             (Self::TimeUpdaterStarted(a), Self::TimeUpdaterStarted(b)) => a.same_channel(b),
             (Self::RecvEventList(a), Self::RecvEventList(b)) => a == b,
+            (Self::EventFetchUnreachable(a, b, c), Self::EventFetchUnreachable(d, e, f)) => {
+                a == d && b == e && c == f
+            }
             (Self::RecvTeamsList(a, b, c), Self::RecvTeamsList(d, e, f)) => {
                 a == d && b == e && c == f
             }
@@ -1053,6 +1070,8 @@ impl PartialEq for Message {
             | (Self::ScoreConfirmation { .. }, _)
             | (Self::AutoConfirmScores(_), _)
             | (Self::RecvEventList(_), _)
+            | (Self::EventListFailed, _)
+            | (Self::EventFetchUnreachable(_, _, _), _)
             | (Self::RecvTeamsList(_, _, _), _)
             | (Self::RecvTeamRoster(_, _, _), _)
             | (Self::RecvSchedule(_, _, _), _)

@@ -36,6 +36,12 @@ pub(in super::super) fn build_penalty_overview_page<'a>(
             .map(|p| p.format_hint),
     );
 
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::PenaltyOverviewComplete { canceled: false }),
+        Some(Message::PenaltyOverviewComplete { canceled: true }),
+    );
+
     column![
         make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
         row![
@@ -68,12 +74,10 @@ pub(in super::super) fn build_penalty_overview_page<'a>(
                     default_pen_len,
                     Infraction::Unknown,
                 ))),
-            make_chrome_button(fl!("apply"))
+            make_chrome_button(confirm.label())
                 .style(green_button)
                 .width(Length::Fill)
-                .on_press_maybe(
-                    has_changes.then_some(Message::PenaltyOverviewComplete { canceled: false }),
-                ),
+                .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]

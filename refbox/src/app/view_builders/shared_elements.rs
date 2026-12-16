@@ -1372,10 +1372,11 @@ pub(super) fn cancel_or_back_label(has_changes: bool) -> String {
     }
 }
 
-/// What a settings page's green footer button is: `APPLY` (enabled when it
-/// carries a message, grey when it does not) or `DONE`, which is always enabled.
-/// Where `DONE` goes is the page's choice: most leave Settings, but SITE URL and
-/// Team Timeouts send the message their `APPLY` sends and return to Game Options.
+/// What a page's green footer button is: `APPLY` (enabled when it carries a
+/// message, grey when it does not) or `DONE`, which is always enabled. What
+/// `DONE` does is the page's choice: it leaves Settings, or sends the message
+/// `APPLY` sends (SITE URL and Team Timeouts), or sends the message `BACK` sends,
+/// which only closes the page.
 #[derive(Debug, Clone)]
 pub(super) enum ConfirmButton {
     Apply(Option<Message>),
@@ -1409,7 +1410,7 @@ impl ConfirmButton {
     }
 }
 
-/// Decides a settings page's green footer button. A page with pending changes
+/// Decides a page's green footer button. A page with pending changes
 /// shows `APPLY` carrying `apply` (`None` when Apply refuses the changes, which
 /// keeps a grey APPLY rather than offering DONE). A page with nothing pending
 /// shows `DONE` sending `done`; a page with no `done` keeps a grey APPLY.
@@ -2266,8 +2267,8 @@ fn infraction_bar_label(infraction: Infraction) -> String {
 }
 
 /// Returns true when any of the given format hints represents a pending change
-/// (anything other than `NoChange`). Used to gray the Apply button on the
-/// penalty / warning / foul overview pages until a row is added, edited, or
+/// (anything other than `NoChange`). Used on the penalty / warning / foul
+/// overview pages to show Back and Done until a row is added, edited, or
 /// deleted.
 pub(super) fn any_pending_change(hints: impl IntoIterator<Item = FormatHint>) -> bool {
     hints.into_iter().any(|h| h != FormatHint::NoChange)

@@ -835,14 +835,15 @@ fn build_parameter_rows(levels: &[Level], selected: usize) -> Vec<Element<'_, Me
 /// Mirrors the BeepTest Language picker layout: 3 rows of 4 sound
 /// buttons (from the shared `make_buzzer_grid_rows`, which the main Sound
 /// settings picker also uses), three trailing filler rows for vertical
-/// balance, and a Back or Cancel | TEST | Apply footer.
+/// balance, and a Back or Cancel | TEST | Done or Apply footer.
 /// There is no `make_game_time_button` header — BeepTest sub-pages have
 /// no timeout ribbon.
 ///
 /// `sound` is the staged `SoundSettings` from `edited_settings`
 /// (seeded by `BeepTestEditOpenSound`). The selected sound is
-/// `sound.buzzer_sound`. Apply enables when the staged sound differs
-/// from the live `config.sound.buzzer_sound`.
+/// `sound.buzzer_sound`. The footer reads Cancel and Apply when the staged
+/// sound differs from the live `config.sound.buzzer_sound`, Back and Done
+/// otherwise.
 pub(in super::super) fn build_beep_test_buzzer_picker<'a>(
     config: &Config,
     sound: &crate::sound_controller::SoundSettings,
@@ -865,8 +866,8 @@ pub(in super::super) fn build_beep_test_buzzer_picker<'a>(
         .push(row![horizontal_space()].height(Length::Fill))
         .push(row![horizontal_space()].height(Length::Fill));
 
-    // Footer: Back or Cancel | TEST | Apply (label and Apply both driven by
-    // has_changes).
+    // Footer: Back or Cancel | TEST | Done or Apply (both labels driven by
+    // has_changes). Done only closes the page, as Back does.
     let cancel = make_chrome_button(cancel_or_back_label(has_changes))
         .style(red_button)
         .width(Length::Fill)
@@ -875,16 +876,15 @@ pub(in super::super) fn build_beep_test_buzzer_picker<'a>(
         .style(blue_button)
         .width(Length::Fill)
         .on_press(Message::BeepTestTestBuzzer);
-    let apply = {
-        let b = make_chrome_button(fl!("apply"))
-            .style(green_button)
-            .width(Length::Fill);
-        if has_changes {
-            b.on_press(Message::BeepTestBuzzerSave)
-        } else {
-            b
-        }
-    };
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::BeepTestBuzzerSave),
+        Some(Message::BeepTestBuzzerCancel),
+    );
+    let apply = make_chrome_button(confirm.label())
+        .style(green_button)
+        .width(Length::Fill)
+        .on_press_maybe(confirm.message());
 
     col.push(row![cancel, test, apply].spacing(SPACING)).into()
 }

@@ -140,6 +140,12 @@ pub(in super::super) fn build_sudden_death_editor<'a>(
     let apply_enabled = sudden_death_edit_apply_enabled(edit, seed);
     let value_color = sudden_death_edit_refused(edit).then_some(RED);
 
+    let confirm = confirm_button(
+        has_changes,
+        apply_enabled.then_some(Message::ParameterEditComplete { canceled: false }),
+        Some(Message::ParameterEditComplete { canceled: true }),
+    );
+
     column![
         make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
         // The choices sit beside the time editor, not above it, so the page is
@@ -191,12 +197,10 @@ pub(in super::super) fn build_sudden_death_editor<'a>(
                 .width(Length::Fill)
                 .on_press(Message::ParameterEditComplete { canceled: true }),
             horizontal_space(),
-            make_chrome_button(fl!("apply"))
+            make_chrome_button(confirm.label())
                 .style(green_button)
                 .width(Length::Fill)
-                .on_press_maybe(
-                    apply_enabled.then_some(Message::ParameterEditComplete { canceled: false }),
-                ),
+                .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]

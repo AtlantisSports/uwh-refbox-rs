@@ -166,7 +166,7 @@ pub struct RefBoxApp {
     app_state: AppState,
     last_app_state: AppState,
     // The game/timeout clock times captured when the time-edit screen was opened,
-    // used to gray out the Apply button when no change has been made.
+    // used to tell whether either time has been changed.
     time_edit_old: (Duration, Option<Duration>),
     /// A schedule reply (the `RecvSchedule` payload) that arrived while TIME EDIT was
     /// open. TIME EDIT holds every clock still, and a reply can revive a court and
@@ -1100,7 +1100,7 @@ fn apply_rejects_address(page: ConfigPage, url: &str) -> bool {
 /// back from MANUAL, after the event was cleared, or when the address is
 /// unusable and APPLY is what says so. `source` is the live one. The event is
 /// asked of both sides: tapping MANUAL GAMES on and off again clears only the
-/// staged one, and Game Options then shows no event.
+/// staged one. DONE would then be wrong, though APPLY does not restore it either.
 fn custom_site_in_use(
     source: GameSource,
     live_event: Option<&EventId>,
@@ -1115,6 +1115,16 @@ fn custom_site_in_use(
         && !site_moves
         && committed_url == edited_url
         && custom_site::parse_custom_site(edited_url).is_ok()
+}
+
+/// The game number to store when the Game Number page is applied. 0 on that page
+/// means no number, so the stored one is kept as it is: a blank stays blank.
+fn game_number_after_edit(num: u32, stored: &str) -> GameNumber {
+    if num == 0 {
+        stored.to_string()
+    } else {
+        num.to_string()
+    }
 }
 
 /// Where closing the portal detail page lands: back on the Settings page it
@@ -7329,7 +7339,8 @@ impl RefBoxApp {
                         }
                         AppState::KeypadPage(KeypadPage::GameNumber(courts), num) => {
                             let edited_settings = self.edited_settings.as_mut().unwrap();
-                            edited_settings.game_number = num.to_string();
+                            edited_settings.game_number =
+                                game_number_after_edit(num, &edited_settings.game_number);
                             edited_settings.courts = courts;
                         }
                         AppState::KeypadPage(KeypadPage::TeamTimeouts(len, per_half), num) => {
@@ -13973,6 +13984,13 @@ mod source_tap_tests {
     #[test]
     fn an_unusable_address_is_not_in_use() {
         assert!(!in_use(GameSource::Custom, false, "not a url", "not a url"));
+    }
+
+    #[test]
+    fn no_number_entered_keeps_the_stored_game_number() {
+        assert_eq!(game_number_after_edit(0, ""), "");
+        assert_eq!(game_number_after_edit(0, "5"), "5");
+        assert_eq!(game_number_after_edit(7, ""), "7");
     }
 
     #[test]

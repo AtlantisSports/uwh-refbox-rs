@@ -227,25 +227,28 @@ impl PanelRole {
 /// this geometry too and a second copy would go stale silently.
 pub(in super::super) const PANEL_ROW_WIDTH: f32 = 3.0 * MIN_BUTTON_SIZE + 2.0 * SPACING;
 
-/// The title row's value when no individual player is named. Deliberately a
-/// glyph rather than a translated word — see `panel_value`.
+/// The title row's value when no individual player is named, or no game number
+/// is entered. Deliberately a glyph rather than a translated word — see
+/// `panel_value`.
 const NO_PLAYER_VALUE: &str = "-";
 
-/// Shown at the right of the panel's title row: the player's number, or
-/// `NO_PLAYER_VALUE` where no individual player is named.
+/// Shown at the right of the panel's title row: the number entered, or
+/// `NO_PLAYER_VALUE` where no individual player is named or no game number is
+/// entered.
 ///
 /// A glyph rather than a word for two reasons. It needs no translation, and one
 /// narrow character cannot overflow the fixed-width title row — a translated
 /// "TEAM" could, since German "MANNSCHAFT" at `MEDIUM_TEXT` is most of the row
 /// on its own.
 ///
-/// Derived from `PanelRole` rather than matched per page, so it cannot drift
-/// from `panel_role`, which is already the single source of truth for which
-/// pages name a player. The non-player pages keep their real digits, including
-/// `0`: zero timeouts per half is a legitimate setting, and a portal login code
-/// may begin with `0`.
-fn panel_value(role: PanelRole, player_num: u32) -> String {
-    if role.is_player_page() && player_num == 0 {
+/// Which pages name a player comes from `PanelRole`, so it cannot drift from
+/// `panel_role`, the single source of truth for that. On the Game Number page
+/// `0` means no number. The other non-player pages keep their real digits,
+/// including `0`: zero timeouts per half is a legitimate setting, and a portal
+/// login code may begin with `0`.
+fn panel_value(page: &KeypadPage, role: PanelRole, player_num: u32) -> String {
+    let zero_is_no_number = role.is_player_page() || matches!(page, KeypadPage::GameNumber(_));
+    if zero_is_no_number && player_num == 0 {
         NO_PLAYER_VALUE.to_string()
     } else {
         player_num.to_string()
@@ -345,7 +348,7 @@ fn make_panel_label<'a>(
             .align_x(Horizontal::Left)
             .width(Length::Fill)
             .height(Length::Shrink),
-        fit_text(panel_value(role, player_num))
+        fit_text(panel_value(page, role, player_num))
             .size(MEDIUM_TEXT)
             .shared_with(vec![widest_panel_value(page)])
             .align_x(Horizontal::Right)
@@ -710,7 +713,7 @@ mod tests {
                 // Lengths grow with the value, so the cap is the case to check; 0
                 // covers the no-player glyph and 1 a single digit.
                 for value in [0, 1, page.max_val()] {
-                    let shown = panel_value(role, value);
+                    let shown = panel_value(&page, role, value);
                     assert!(
                         shown.chars().count() <= reserved.chars().count(),
                         "{page:?} can show {shown:?}, wider than the reserved {reserved:?} \
@@ -743,23 +746,42 @@ mod tests {
     /// pages, since all three commit gates require `player_num > 0`.
     #[test]
     fn panel_value_shows_a_dash_where_no_player_is_named() {
+        let page = KeypadPage::AddScore {
+            color: GameColor::Black,
+            team_score: false,
+        };
+
         // Team entry — an equal foul or a team warning names nobody, ever.
-        assert_eq!(panel_value(PanelRole::TeamEntry, 0), "-");
+        assert_eq!(panel_value(&page, PanelRole::TeamEntry, 0), "-");
 
         // A player page with nothing entered yet.
-        assert_eq!(panel_value(PanelRole::Player(GameColor::Black), 0), "-");
+        let black = PanelRole::Player(GameColor::Black);
+        assert_eq!(panel_value(&page, black, 0), "-");
 
         // A player page with a number: the number, unchanged.
-        assert_eq!(panel_value(PanelRole::Player(GameColor::Black), 7), "7");
-        assert_eq!(panel_value(PanelRole::Player(GameColor::White), 99), "99");
+        let white = PanelRole::Player(GameColor::White);
+        assert_eq!(panel_value(&page, black, 7), "7");
+        assert_eq!(panel_value(&page, white, 99), "99");
     }
 
-    /// The pages that are not about a player keep showing real digits, including
-    /// `0`: timeouts-per-half of 0 is a legitimate setting, and a portal login
-    /// code may legitimately begin with 0.
+    /// These pages keep showing real digits, including `0`: timeouts-per-half of
+    /// 0 is a legitimate setting, and a portal login code may legitimately begin
+    /// with 0.
     #[test]
-    fn panel_value_keeps_zero_on_the_non_player_pages() {
-        assert_eq!(panel_value(PanelRole::NotPlayer, 0), "0");
-        assert_eq!(panel_value(PanelRole::NotPlayer, 42), "42");
+    fn panel_value_keeps_zero_on_team_timeouts_and_portal_login() {
+        for page in [
+            KeypadPage::TeamTimeouts(std::time::Duration::from_secs(60), true),
+            KeypadPage::PortalLogin(0, false),
+        ] {
+            assert_eq!(panel_value(&page, PanelRole::NotPlayer, 0), "0");
+            assert_eq!(panel_value(&page, PanelRole::NotPlayer, 42), "42");
+        }
+    }
+
+    #[test]
+    fn panel_value_shows_a_dash_for_no_game_number() {
+        let page = KeypadPage::GameNumber(1);
+        assert_eq!(panel_value(&page, PanelRole::NotPlayer, 0), "-");
+        assert_eq!(panel_value(&page, PanelRole::NotPlayer, 5), "5");
     }
 }

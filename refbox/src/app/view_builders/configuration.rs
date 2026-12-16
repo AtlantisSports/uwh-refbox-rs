@@ -631,11 +631,12 @@ fn make_cancel_apply_footer<'a>(
     // "nothing pending" alone can hide an edit left unapplied earlier, which
     // DONE would drop.
     // Remotes sits under Sound: leaving Settings from it would drop Sound-page
-    // edits not yet applied, so it always keeps a grey APPLY.
+    // edits not yet applied, so its DONE only closes the page, as BACK does.
     let done = match page {
         ConfigPage::App | ConfigPage::Display | ConfigPage::Sound => {
             done_allowed.then_some(Message::ConfigEditComplete)
         }
+        ConfigPage::Remotes(..) => Some(Message::CancelConfigPage(page)),
         _ => None,
     };
     let confirm = confirm_button(
@@ -2228,9 +2229,9 @@ pub(in super::super) fn build_game_parameter_editor<'a>(
 
     // Live Game Block validation: build a staged copy of the config with the
     // value currently being edited (and the staged 2-halves/1-period choice)
-    // so the colour and the disabled Done button reflect the pending edit, not
-    // the saved config. Only the Game Block editor validates; other parameters
-    // get None (no colour, Done always enabled, no note).
+    // so the colour and the grey APPLY reflect the pending edit, not the saved
+    // config. Only the Game Block editor validates this way; other parameters
+    // get None (no note).
     let game_block_validity = if matches!(param, LengthParameter::GameBlock) {
         let staged = GameConfig {
             game_block: length,
@@ -2352,6 +2353,11 @@ pub(in super::super) fn build_game_parameter_editor<'a>(
     let has_changes =
         param_edit_has_changes(length, old_length, param, single_half, config.single_half);
     let apply_enabled = param_apply_enabled(game_block_validity, param, length, has_changes);
+    let confirm = confirm_button(
+        has_changes,
+        apply_enabled.then_some(Message::ParameterEditComplete { canceled: false }),
+        Some(Message::ParameterEditComplete { canceled: true }),
+    );
 
     col.push(vertical_space())
         .push(
@@ -2361,12 +2367,10 @@ pub(in super::super) fn build_game_parameter_editor<'a>(
                     .width(Length::Fill)
                     .on_press(Message::ParameterEditComplete { canceled: true }),
                 horizontal_space(),
-                make_chrome_button(fl!("apply"))
+                make_chrome_button(confirm.label())
                     .style(green_button)
                     .width(Length::Fill)
-                    .on_press_maybe(
-                        apply_enabled.then_some(Message::ParameterEditComplete { canceled: false }),
-                    ),
+                    .on_press_maybe(confirm.message()),
             ]
             .spacing(SPACING),
         )
@@ -2450,6 +2454,11 @@ pub(in super::super) fn build_countdown_editor<'a>(
     } = data;
 
     let has_changes = countdown_edit_has_changes(settings, show_countdown, audible_countdown);
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::ParameterEditComplete { canceled: false }),
+        Some(Message::ParameterEditComplete { canceled: true }),
+    );
 
     column![
         make_game_time_button(snapshot, false, false, mode, clock, portal_indicator, None),
@@ -2477,12 +2486,10 @@ pub(in super::super) fn build_countdown_editor<'a>(
                 .width(Length::Fill)
                 .on_press(Message::ParameterEditComplete { canceled: true }),
             horizontal_space(),
-            make_chrome_button(fl!("apply"))
+            make_chrome_button(confirm.label())
                 .style(green_button)
                 .width(Length::Fill)
-                .on_press_maybe(
-                    has_changes.then_some(Message::ParameterEditComplete { canceled: false }),
-                ),
+                .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]
@@ -2528,8 +2535,8 @@ fn make_buzzer_select_page<'a>(
     // from its three filler rows.
     grid = grid.push(row![horizontal_space()].height(Length::Fill));
 
-    // Footer: Back or Cancel | TEST | Apply (label and Apply both driven by
-    // page_has_changes).
+    // Footer: Back or Cancel | TEST | Done or Apply (both labels driven by
+    // page_has_changes). Done only closes the page, as Back does.
     let cancel = make_chrome_button(cancel_or_back_label(has_changes))
         .style(red_button)
         .width(Length::Fill)
@@ -2538,16 +2545,15 @@ fn make_buzzer_select_page<'a>(
         .style(blue_button)
         .width(Length::Fill)
         .on_press(Message::TestBuzzer);
-    let apply = {
-        let b = make_chrome_button(fl!("apply"))
-            .style(green_button)
-            .width(Length::Fill);
-        if has_changes {
-            b.on_press(Message::ApplyConfigPage(ConfigPage::Buzzer))
-        } else {
-            b
-        }
-    };
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::ApplyConfigPage(ConfigPage::Buzzer)),
+        Some(Message::CancelConfigPage(ConfigPage::Buzzer)),
+    );
+    let apply = make_chrome_button(confirm.label())
+        .style(green_button)
+        .width(Length::Fill)
+        .on_press_maybe(confirm.message());
 
     grid.push(row![cancel, test, apply].spacing(SPACING)).into()
 }

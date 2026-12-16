@@ -123,19 +123,22 @@ pub(in super::super) fn build_score_edit_view<'a>(
     }
 
     // Confirmation mode keeps "Done" and stays always-clickable (the operator
-    // must be able to commit the final score). Edit mode uses "Apply" and grays
-    // out until the scores actually differ from what was shown on open.
+    // must be able to commit the final score). Edit mode shows "Apply" once the
+    // scores differ from what was shown on open, and until then a "Done" that
+    // only closes the page.
     let confirm_btn = if is_confirmation {
         make_chrome_button(fl!("done"))
             .style(green_button)
             .on_press(Message::ScoreEditComplete { canceled: false })
     } else {
-        make_chrome_button(fl!("apply"))
+        let confirm = confirm_button(
+            score_edit_has_changes(scores, old_scores),
+            Some(Message::ScoreEditComplete { canceled: false }),
+            Some(Message::ScoreEditComplete { canceled: true }),
+        );
+        make_chrome_button(confirm.label())
             .style(green_button)
-            .on_press_maybe(
-                score_edit_has_changes(scores, old_scores)
-                    .then_some(Message::ScoreEditComplete { canceled: false }),
-            )
+            .on_press_maybe(confirm.message())
     };
 
     // Confirmation mode keeps the (disabled) "Cancel" label — the operator is

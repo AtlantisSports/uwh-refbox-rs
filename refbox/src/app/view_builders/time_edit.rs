@@ -44,6 +44,12 @@ pub(in super::super) fn build_time_edit_view<'a>(
 
     let has_changes = time_edit_has_changes(time, timeout_time, old_time, old_timeout_time);
 
+    let confirm = confirm_button(
+        has_changes,
+        Some(Message::TimeEditComplete { canceled: false }),
+        Some(Message::TimeEditComplete { canceled: true }),
+    );
+
     column![
         make_game_time_button(snapshot, false, true, mode, clock, portal_indicator, None),
         edit_row,
@@ -58,12 +64,10 @@ pub(in super::super) fn build_time_edit_view<'a>(
                 .width(Length::Fill)
                 .on_press(Message::TimeEditComplete { canceled: true }),
             horizontal_space(),
-            make_chrome_button(fl!("apply"))
+            make_chrome_button(confirm.label())
                 .style(green_button)
                 .width(Length::Fill)
-                .on_press_maybe(
-                    has_changes.then_some(Message::TimeEditComplete { canceled: false }),
-                ),
+                .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]

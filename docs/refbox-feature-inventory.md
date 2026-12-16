@@ -418,11 +418,12 @@ stops the game clock; closing it restarts the clock if it was running. No title.
   (in whole seconds) from when the screen opened, BACK otherwise · The previous screen ·
   `refbox/src/app/view_builders/time_edit.rs:56`, label rule
   `refbox/src/app/view_builders/shared_elements.rs:1273`
-- **SCR-TIMEEDIT-05** · "APPLY" `apply` (green) · Sets the game clock, and the timeout clock if the
-  timeout is still running (SCR-TIMEEDIT-02), to the edited times and returns to the previous screen ·
-  Greyed until either time differs (in whole seconds) from when the screen opened · The previous
-  screen · `refbox/src/app/view_builders/time_edit.rs:61`, timeout only if held
-  `refbox/src/app/mod.rs:5270`
+- **SCR-TIMEEDIT-05** · "DONE" `done` or "APPLY" `apply` (green) · APPLY sets the game clock, and the
+  timeout clock if the timeout is still running (SCR-TIMEEDIT-02), to the edited times and returns to the
+  previous screen. DONE only closes the page, as BACK does · Always pressable. Reads APPLY once either
+  time differs (in whole seconds) from when the screen opened, DONE otherwise · The previous screen ·
+  `refbox/src/app/view_builders/time_edit.rs:67`, rule `time_edit.rs:86`, timeout only if held
+  `refbox/src/app/mod.rs:5526`
 
 ### Score Edit screen
 
@@ -445,11 +446,12 @@ in final-score mode the banner is locked and there is no ribbon.
   the score · Edit mode: pressable; reads CANCEL once a score differs from when the screen opened, BACK
   otherwise. Final-score mode: always reads CANCEL and is greyed (the final score must be entered) ·
   Main screen · `refbox/src/app/view_builders/score_edit.rs:24`, `score_edit.rs:145`, `score_edit.rs:165`
-- **SCR-SCOREEDIT-05** · "APPLY" `apply` (green) · Edit mode: saves the edited score. In sudden death,
-  an edit that leaves the scores unequal ends the game and opens the score confirmation · Edit mode only;
-  greyed until a score differs from when the screen opened · Main screen, or Score Confirmation in
-  sudden death · `refbox/src/app/view_builders/score_edit.rs:134`, handler
-  `refbox/src/app/mod.rs:5394`
+- **SCR-SCOREEDIT-05** · "DONE" `done` or "APPLY" `apply` (green) · Edit mode: APPLY saves the edited
+  score. In sudden death, an edit that leaves the scores unequal ends the game and opens the score
+  confirmation. DONE only closes the page, as BACK does · Edit mode only; always pressable. Reads APPLY
+  once a score differs from when the screen opened, DONE otherwise · Main screen, or Score Confirmation
+  in sudden death · `refbox/src/app/view_builders/score_edit.rs:139`, rule `score_edit.rs:182`, handler
+  `refbox/src/app/mod.rs:5650`
 - **SCR-SCOREEDIT-06** · "DONE" `done` (green) · Final-score mode: saves the final score and closes the
   score-confirmation window. Scores unequal: the game ends and the app moves to between games. Scores
   level: after the second half the pre-overtime break starts (overtime allowed), else the
@@ -524,11 +526,12 @@ banner and the timeout ribbon.
   screen · `refbox/src/app/view_builders/penalties.rs:58`
 - **SCR-PENALTIES-05** · "NEW" `new` (blue) · Opens a new penalty for Black with the default length ·
   Always · Penalty edit page (SCR-PENALTYEDIT) · `refbox/src/app/view_builders/penalties.rs:62`
-- **SCR-PENALTIES-06** · "APPLY" `apply` (green) · Saves all the changes. If the save fails part-way,
-  the Confirmation page error variant opens instead of the Main screen · Greyed until something
-  has been added, edited or deleted · Main screen, or the Confirmation page error variant (SCR-CONFIRM-03) ·
-  `refbox/src/app/view_builders/penalties.rs:71`, handler `refbox/src/app/mod.rs:5538`, limit
-  `refbox/src/penalty_editor.rs:425`
+- **SCR-PENALTIES-06** · "DONE" `done` or "APPLY" `apply` (green) · APPLY saves all the changes. If the
+  save fails part-way, the Confirmation page error variant opens instead of the Main screen. DONE only
+  closes the page, as BACK does · Always pressable. Reads APPLY once anything has been added, edited or
+  deleted, DONE otherwise · Main screen, or the Confirmation page error variant (SCR-CONFIRM-03) ·
+  `refbox/src/app/view_builders/penalties.rs:77`, handler `refbox/src/app/mod.rs:5742`, limit
+  `refbox/src/penalty_editor.rs:417`
 
 ### Keypad panel (shared by the number-entry pages)
 
@@ -541,7 +544,8 @@ banner and the timeout ribbon.
 - **SCR-KEYPAD-01** · Title row: the page's label on the left, the value on the right. Labels: "PLAYER /
   NUMBER:" `player-number` (Add Score, Penalty, Add Foul, Add Warning), "GAME / NUMBER:" `game-number`
   (Game Number), "CODE" `portal-login-code` (Portal login) · Shows what is being entered and the
-  number so far. On the player pages it shows "-" (a fixed symbol) when no player is chosen · Always · — ·
+  number so far. It shows "-" (a fixed symbol) on the player pages when no player is chosen, and on the
+  Game Number page when there is no number · Always · — ·
   `refbox/src/app/view_builders/keypad_pages/mod.rs:296`, labels `refbox/src/app/message.rs:1359`,
   value `keypad_pages/mod.rs:235`, Portal login label `refbox/src/app/message.rs:1368`
 - **SCR-KEYPAD-02** · Number pad: "7" "8" "9" / "4" "5" "6" / "1" "2" "3" / "0" and a backspace icon
@@ -644,7 +648,7 @@ page and are saved by its APPLY. No title. Built by
   choices · Always pressable. Reads CANCEL once the count, the period or the length differs from when the
   page opened, BACK otherwise · Game Options page (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:156`, return
-  `refbox/src/app/mod.rs:7420`
+  `refbox/src/app/mod.rs:7431`
 - **SCR-TEAMTIMEOUTS-05** · "DONE" `done` or "APPLY" `apply` (green) · Returns and keeps the choices for
   the Game Options page; changes already held there stay held · Always pressable. Reads APPLY once the
   count, the period or the length differs from when the page opened, DONE otherwise · Game Options page
@@ -666,13 +670,16 @@ Changes go back to that page and are saved by its APPLY. No title. Built by
   `refbox/src/config.rs:437`
 - **SCR-GAMENUMBER-02** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the changes ·
   Always pressable. Reads CANCEL once the number or the court count differs from when the page opened,
-  BACK otherwise · Game Options page (SCR-GAMEOPTS) ·
-  `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:57`, return `refbox/src/app/mod.rs:7417`
-- **SCR-GAMENUMBER-03** · "APPLY" `apply` (green) · Returns and keeps the number and court count for the
-  Game Options page · Greyed until the number or the court count differs from when the page opened. Also
-  pressable on an untouched page that opened with no game number, which shows 0 ·
-  Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:61`,
-  rule `game_number_edit.rs:78`
+  BACK otherwise. A page that opened with no game number shows "-", and reads BACK while that is
+  unchanged · Game Options page (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:62`, return `refbox/src/app/mod.rs:7428`
+- **SCR-GAMENUMBER-03** · "DONE" `done` or "APPLY" `apply` (green) · APPLY returns and keeps the number and
+  court count for the Game Options page; a number that was missing and is still missing stays blank. DONE
+  only closes the page, as BACK does · Reads APPLY once the number or the court count differs from when the
+  page opened, DONE otherwise. APPLY is greyed while a number the page opened with has been cleared to "-"
+  (or typed as 0) · Game Options page (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/keypad_pages/game_number_edit.rs:66`, rules `game_number_edit.rs:86`,
+  `game_number_edit.rs:98`, number kept `refbox/src/app/mod.rs:1122`
 
 ### Sudden Death page
 
@@ -697,9 +704,11 @@ the time banner and the timeout ribbon.
   choices · Always. Reads CANCEL once anything differs from when the page opened (the time counts only
   under SET) · Game Options page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/sudden_death_edit.rs:189`,
   return `refbox/src/app/mod.rs:7117`
-- **SCR-SUDDENDEATH-05** · "APPLY" `apply` (green) · Returns and keeps the choices for the Game Options page ·
-  Greyed until something changed, and while SET with 0:00 is chosen and sudden death is YES · Game Options
-  page (SCR-GAMEOPTS) · `refbox/src/app/view_builders/sudden_death_edit.rs:194`, rule
+- **SCR-SUDDENDEATH-05** · "DONE" `done` or "APPLY" `apply` (green) · APPLY returns and keeps the choices
+  for the Game Options page. DONE only closes the page, as BACK does · Reads APPLY once anything differs
+  from when the page opened (the time counts only under SET), DONE otherwise. APPLY is greyed while SET
+  with 0:00 is chosen and sudden death is YES · Game Options page (SCR-GAMEOPTS) ·
+  `refbox/src/app/view_builders/sudden_death_edit.rs:200`, rules `sudden_death_edit.rs:45`,
   `sudden_death_edit.rs:61`
 
 ### Confirmation page
@@ -858,9 +867,11 @@ saves it; the page's BACK/CANCEL throws it away. Each page compares the working 
 snapshot taken when the page was opened (`refbox/src/app/view_builders/configuration.rs:285`,
 snapshot `refbox/src/app/mod.rs:4416`): the left footer button reads "BACK" `back` while nothing
 differs and "CANCEL" `cancel` once something does
-(`refbox/src/app/view_builders/shared_elements.rs:1273`). While nothing differs the green button is a
-greyed "APPLY" `apply`, or a "DONE" `done`: on Game Options, App Options, Display Options, Sound Options
-and Language DONE leaves Settings, and on Site URL and Team Timeouts it returns to Game Options.
+(`refbox/src/app/view_builders/shared_elements.rs:1273`). The green button reads "DONE" `done` while
+nothing differs and "APPLY" `apply` once something does. On Game Options, App Options, Display Options,
+Sound Options and Language DONE leaves Settings; the first four show a greyed APPLY instead while they
+hold a change made earlier and not yet applied. On Site URL and Team Timeouts DONE returns to Game
+Options. On the other pages it only closes the page, as BACK does.
 After APPLY or CANCEL on a page, the app moves to that page's parent (Game Options, App Options, User
 Options and Language go to the Settings main page; Display Options and Sound Options go to User
 Options; Buzzer Sound and Remotes go to Sound Options; Site URL goes to Game Options) and takes a new
@@ -1065,11 +1076,12 @@ APPLY. Built by `refbox/src/app/view_builders/configuration.rs:2117`; opened at
   (half-length editor) the 2 HALVES / 1 PERIOD choice changed · Game Options (SCR-GAMEOPTS) ·
   `refbox/src/app/view_builders/configuration.rs:2288`, rule `configuration.rs:1886`, return
   `refbox/src/app/mod.rs:7111`
-- **SCR-LENGTHEDIT-07** · "APPLY" `apply` (green) · Returns and keeps the value (and, on the half-length
-  editor, the halves choice) for Game Options · Greyed until something changed, and while the value is
-  red (SCR-LENGTHEDIT-03) · Game Options (SCR-GAMEOPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:2293`, rule `configuration.rs:1988`, handler
-  `refbox/src/app/mod.rs:7008`
+- **SCR-LENGTHEDIT-07** · "DONE" `done` or "APPLY" `apply` (green) · APPLY returns and keeps the value
+  (and, on the half-length editor, the halves choice) for Game Options. DONE only closes the page, as BACK
+  does · Reads APPLY once the value differs in whole seconds from when the page opened, or the halves
+  choice changed, DONE otherwise. APPLY is greyed while the value is red (SCR-LENGTHEDIT-03) · Game
+  Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2370`, rules
+  `configuration.rs:1959`, `configuration.rs:2061`, handler `refbox/src/app/mod.rs:7306`
 
 ### Length help page
 
@@ -1142,7 +1154,7 @@ APPLY saves them under its usual conditions. Returning compares the page with th
   handler `refbox/src/app/mod.rs:6330`
 - **SCR-SITEURL-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping what was typed ·
   Always pressable. Reads CANCEL once the address differs from when the page opened, BACK otherwise ·
-  Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2630`
+  Game Options (SCR-GAMEOPTS) · `refbox/src/app/view_builders/configuration.rs:2636`
 - **SCR-SITEURL-05** · "DONE" `done` or "APPLY" `apply` (green) · Saves the address and makes the custom site
   the game source at once (without the Game Options APPLY), points the refbox at it, takes the event
   named in the address and fetches its teams and schedule. Re-applying an unchanged address is allowed; it is
@@ -1152,9 +1164,10 @@ APPLY saves them under its usual conditions. Returning compares the page with th
   site during a game (SCR-CONFIRM-09) or results are waiting (SCR-CONFIRM-10) · Always pressable. Reads
   DONE while the address is unchanged and that site is already in use, APPLY otherwise: once the address
   is changed, and also with it unchanged when coming back from MANUAL, when no event is held on Game
-  Options, or when the address is unusable · Game Options (SCR-GAMEOPTS), or the confirmation named ·
-  `refbox/src/app/view_builders/configuration.rs:2653`, rule `refbox/src/app/mod.rs:1104`, handler
-  `refbox/src/app/mod.rs:6588`, `refbox/src/app/mod.rs:6664`, adoption `refbox/src/app/mod.rs:6741`
+  Options (after MANUAL GAMES on and off again APPLY does not bring the event back; CANCEL on Game
+  Options does), or when the address is unusable · Game Options (SCR-GAMEOPTS), or the confirmation named ·
+  `refbox/src/app/view_builders/configuration.rs:2659`, rule `refbox/src/app/mod.rs:1104`, handler
+  `refbox/src/app/mod.rs:6598`, `refbox/src/app/mod.rs:6674`, adoption `refbox/src/app/mod.rs:6751`
 
 ### App Options page
 
@@ -1240,10 +1253,11 @@ values held on App Options; its choices go back there and are saved by that page
 - **SCR-COUNTDOWN-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the choices
   · Always pressable. Reads CANCEL once either choice differs from what App Options holds · App Options
   (SCR-APPOPTS) · `refbox/src/app/view_builders/configuration.rs:2404`, rule `configuration.rs:2307`
-- **SCR-COUNTDOWN-05** · "APPLY" `apply` (green) · Returns and keeps the choices for App Options ·
-  Greyed until a choice differs · App Options (SCR-APPOPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:2409`, handler `refbox/src/app/mod.rs:7078`, return
-  `refbox/src/app/mod.rs:7122`
+- **SCR-COUNTDOWN-05** · "DONE" `done` or "APPLY" `apply` (green) · APPLY returns and keeps the choices
+  for App Options. DONE only closes the page, as BACK does · Always pressable. Reads APPLY once either
+  choice differs from what App Options holds, DONE otherwise · App Options (SCR-APPOPTS) ·
+  `refbox/src/app/view_builders/configuration.rs:2489`, rule `configuration.rs:2382`, handler
+  `refbox/src/app/mod.rs:7383`, return `refbox/src/app/mod.rs:7427`
 
 ### Updates page
 
@@ -1430,15 +1444,16 @@ How you reach it: BUZZER SOUND on Sound Options (SCR-SOUNDOPTS-02), when sound i
   `refbox/src/app/view_builders/shared_elements.rs:1608`, handler `refbox/src/app/mod.rs:7563`
 - **SCR-BUZZER-02** · "BACK" `back` or "CANCEL" `cancel` (red) · Returns without keeping the choice ·
   Always pressable. Reads CANCEL once the choice differs from when the page opened, BACK otherwise ·
-  Sound Options (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2533`
+  Sound Options (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2540`
 - **SCR-BUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound. It uses the saved SOUND ENABLED and
   volumes, not changes held on Sound Options · Always · — ·
   `refbox/src/app/view_builders/configuration.rs:2525`, handler `refbox/src/app/mod.rs:7569`,
   volumes `refbox/src/sound_controller/mod.rs:476`
-- **SCR-BUZZER-04** · "APPLY" `apply` (green) · Saves the chosen sound at once (it does not wait for the
-  Sound Options APPLY) · Greyed until the choice differs from when the page opened · Sound Options
-  (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2529`, handler
-  `refbox/src/app/mod.rs:6386`
+- **SCR-BUZZER-04** · "DONE" `done` or "APPLY" `apply` (green) · APPLY saves the chosen sound at once (it
+  does not wait for the Sound Options APPLY). DONE only closes the page, as BACK does · Always pressable.
+  Reads APPLY once the choice differs from when the page opened, DONE otherwise · Sound Options
+  (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:2553`, handler
+  `refbox/src/app/mod.rs:6667`
 
 ### Remotes page `[hardware]`
 
@@ -1483,9 +1498,11 @@ their ID.
 - **SCR-REMOTES-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Throws away changes to the list ·
   Always pressable. Reads CANCEL once the list differs from when the page opened · Sound Options
   (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:588`
-- **SCR-REMOTES-05** · "APPLY" `apply` (green) · Saves the remote list at once (it does not wait for the
-  Sound Options APPLY) · Greyed until the list differs · Sound Options (SCR-SOUNDOPTS) ·
-  `refbox/src/app/view_builders/configuration.rs:593`, commit `refbox/src/app/mod.rs:3694`
+- **SCR-REMOTES-05** · "DONE" `done` or "APPLY" `apply` (green) · APPLY saves the remote list at once (it
+  does not wait for the Sound Options APPLY). DONE only closes the page, as BACK does · Always pressable.
+  Reads APPLY once the list differs from when the page opened, DONE otherwise · Sound Options
+  (SCR-SOUNDOPTS) · `refbox/src/app/view_builders/configuration.rs:647`, handler
+  `refbox/src/app/mod.rs:6651`
 
 ### Language page
 
@@ -1615,7 +1632,7 @@ here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warn
   warning (`warning`; "T" is `team-warning-abreviation`, the name is one of those under SCR-MAIN-09).
   Tapping a row opens that warning for editing. Unsaved changes are coloured: new green, edited orange,
   deleted red. Opening a row and pressing DONE counts as an edit even when nothing was changed: the
-  row turns orange, BACK becomes CANCEL and APPLY can be pressed. A row marked deleted can still be opened; DONE on it brings the warning back as an edit
+  row turns orange, BACK becomes CANCEL and DONE becomes APPLY. A row marked deleted can still be opened; DONE on it brings the warning back as an edit
   · Always · Add Warning page (SCR-ADDWARNING) ·
   `refbox/src/app/view_builders/warnings.rs:69`, title `warnings.rs:76`, row text `warnings.rs:94`,
   colours `warnings.rs:108`, restore rule `refbox/src/penalty_editor.rs:294`
@@ -1635,12 +1652,13 @@ here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warn
 - **SCR-WARNINGS-05** · "NEW" `new` (blue) · Opens a new warning for Black (player warning, no
   infraction chosen) · Always · Add Warning page (SCR-ADDWARNING) ·
   `refbox/src/app/view_builders/warnings.rs:45`
-- **SCR-WARNINGS-06** · "APPLY" `apply` (green) · Saves all the changes to the game. There is no limit
-  on how many warnings a team may have. If the save fails part-way, the Confirmation page error variant
-  opens instead · Greyed until something has been added, edited or deleted · Warnings and fouls
-  summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
-  `refbox/src/app/view_builders/warnings.rs:55`, handler `refbox/src/app/mod.rs:5570`, no limit
-  `refbox/src/penalty_editor.rs:559`
+- **SCR-WARNINGS-06** · "DONE" `done` or "APPLY" `apply` (green) · APPLY saves all the changes to the
+  game. There is no limit on how many warnings a team may have. If the save fails part-way, the
+  Confirmation page error variant opens instead. DONE only closes the page, as BACK does · Always
+  pressable. Reads APPLY once anything has been added, edited or deleted, DONE otherwise · Warnings and
+  fouls summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
+  `refbox/src/app/view_builders/warnings.rs:61`, handler `refbox/src/app/mod.rs:5764`, no limit
+  `refbox/src/penalty_editor.rs:551`
 
 ### Fouls screen (foul list for both teams and equal)
 
@@ -1654,7 +1672,7 @@ are held until APPLY. No title. Built by `refbox/src/app/view_builders/fouls.rs:
   infraction's name only (`foul`; names as under SCR-MAIN-09). Tapping a row opens that foul for
   editing. Unsaved changes are coloured: new green, edited orange, deleted red. Opening a row and
   pressing DONE counts as an edit even when nothing was changed: the row turns orange, BACK becomes
-  CANCEL and APPLY can be pressed. A row marked deleted
+  CANCEL and DONE becomes APPLY. A row marked deleted
   can still be opened; DONE on it brings the foul back as an edit · Always · Add Foul page
   (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:91`, titles `fouls.rs:98`, row text
   `fouls.rs:117`, colours `fouls.rs:131`, restore rule `refbox/src/penalty_editor.rs:294`
@@ -1673,12 +1691,13 @@ are held until APPLY. No title. Built by `refbox/src/app/view_builders/fouls.rs:
   `refbox/src/app/mod.rs:5589`
 - **SCR-FOULS-05** · "NEW" `new` (blue) · Opens a new equal foul (no team, no infraction chosen) ·
   Always · Add Foul page (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:47`
-- **SCR-FOULS-06** · "APPLY" `apply` (green) · Saves all the changes to the game. There is no limit on
-  how many fouls a list may hold. If the save fails part-way, the Confirmation page error variant
-  opens instead · Greyed until something has been added, edited or deleted · Warnings and fouls
-  summary (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
-  `refbox/src/app/view_builders/fouls.rs:56`, handler `refbox/src/app/mod.rs:5592`, no limit
-  `refbox/src/penalty_editor.rs:650`
+- **SCR-FOULS-06** · "DONE" `done` or "APPLY" `apply` (green) · APPLY saves all the changes to the game.
+  There is no limit on how many fouls a list may hold. If the save fails part-way, the Confirmation page
+  error variant opens instead. DONE only closes the page, as BACK does · Always pressable. Reads APPLY
+  once anything has been added, edited or deleted, DONE otherwise · Warnings and fouls summary
+  (SCR-WFSUMMARY), or the Confirmation page error variant (SCR-CONFIRM-03) ·
+  `refbox/src/app/view_builders/fouls.rs:62`, handler `refbox/src/app/mod.rs:5792`, no limit
+  `refbox/src/penalty_editor.rs:642`
 
 ### Add Warning page
 
@@ -2209,13 +2228,14 @@ by `refbox/src/app/view_builders/beep_test_settings.rs:844`. It looks like the B
   back to the saved one. Note: this also drops a buzzer chosen on an earlier visit to this page and not
   yet saved on the sound page · Always pressable. Reads CANCEL once the choice differs from the saved
   buzzer sound, BACK otherwise · Beep Test sound page (SCR-BEEPSOUND) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:870`, handler `refbox/src/app/mod.rs:9463`
+  `refbox/src/app/view_builders/beep_test_settings.rs:870`, handler `refbox/src/app/mod.rs:9474`
 - **SCR-BEEPBUZZER-03** · "TEST" `test` (blue) · Plays the chosen sound, as SCR-BUZZER-03 · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:871`, handler `refbox/src/app/mod.rs:9093`
-- **SCR-BEEPBUZZER-04** · "APPLY" `apply` (green) · Returns to the sound page with the chosen sound
-  held there; it is saved only by that page's APPLY (SCR-BEEPSOUND-08), unlike SCR-BUZZER-04 ·
-  Greyed until the choice differs from the saved buzzer sound · Beep Test sound page (SCR-BEEPSOUND)
-  · `refbox/src/app/view_builders/beep_test_settings.rs:875`, handler `refbox/src/app/mod.rs:9100`
+- **SCR-BEEPBUZZER-04** · "DONE" `done` or "APPLY" `apply` (green) · APPLY returns to the sound page with
+  the chosen sound held there; it is saved only by that page's APPLY (SCR-BEEPSOUND-08), unlike
+  SCR-BUZZER-04. DONE only closes the page, as BACK does · Always pressable. Reads APPLY once the choice
+  differs from the saved buzzer sound, DONE otherwise · Beep Test sound page (SCR-BEEPSOUND) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:884`, handler `refbox/src/app/mod.rs:9467`
 
 ### Edit Levels page
 

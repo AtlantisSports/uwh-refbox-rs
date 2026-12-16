@@ -1906,13 +1906,17 @@ where
     button
 }
 
-/// [`make_value_button`] for a time value with a word over it: the SUDDEN DEATH
-/// tile's `MAX` over its maximum time. The word is at the size
-/// `make_value_button` uses for a label and the time at the size it uses for a
-/// large value, each fitted to the value's share of the width.
-pub(super) fn make_max_time_value_button<'a>(
+/// [`make_value_button`] for a time value with a caption over it: the SUDDEN
+/// DEATH tile's `MAX` over its maximum time, and the TEAM TIMEOUTS tile's count
+/// over the timeout length. The caption is at the size `make_value_button` uses
+/// for a label and the time at the size it uses for a large value.
+///
+/// The value takes the width its text needs and the label has the rest. A fixed
+/// share would trim a long caption such as Indonesian "1/PERTANDINGAN".
+pub(super) fn make_captioned_time_value_button<'a>(
     first_label: impl IntoFragment<'a>,
-    max: Duration,
+    caption: impl IntoFragment<'a>,
+    time: Duration,
     message: Option<Message>,
 ) -> Button<'a, Message> {
     let mut button = button(
@@ -1920,21 +1924,19 @@ pub(super) fn make_max_time_value_button<'a>(
             fit_text(first_label)
                 .size(SMALL_TEXT)
                 .align_x(Horizontal::Left)
-                .width(Length::FillPortion(3))
+                .width(Length::Fill)
                 .height(Length::Shrink),
             column![
-                fit_text(fl!("sd-max"))
+                fit_text(caption)
                     .size(SMALL_TEXT)
-                    .align_x(Horizontal::Right)
-                    .width(Length::Fill)
+                    .width(Length::Shrink)
                     .height(Length::Shrink),
-                fit_text(time_string(max))
+                fit_text(time_string(time))
                     .size(MEDIUM_TEXT)
-                    .align_x(Horizontal::Right)
-                    .width(Length::Fill)
+                    .width(Length::Shrink)
                     .height(Length::Shrink),
             ]
-            .width(Length::FillPortion(2)),
+            .align_x(Horizontal::Right),
         ]
         .spacing(SPACING)
         .align_y(Alignment::Center)

@@ -1130,8 +1130,9 @@ fn make_event_config_page<'a>(
                     // maximum time. `sudden_death_limit` decides what a stored
                     // zero means, so it shows as YES here.
                     match (config.sudden_death_allowed, config.sudden_death_limit()) {
-                        (true, Some(max)) => make_max_time_value_button(
+                        (true, Some(max)) => make_captioned_time_value_button(
                             fl!("sudden-death-allowed"),
+                            fl!("sd-max"),
                             max,
                             Some(Message::EditSuddenDeath),
                         ),
@@ -1225,23 +1226,29 @@ fn make_event_config_page<'a>(
             )
             .push(
                 row![
-                    make_value_button(
-                        fl!("team-timeouts-label"),
-                        // Compact value, matching the "0 / 1/HALF / 1/GAME"
-                        // representation used on the Main and Game Info pages.
-                        if config.num_team_timeouts_allowed == 0 {
-                            "0".to_string()
-                        } else if config.timeouts_counted_per_half {
-                            format!("{}/{}", config.num_team_timeouts_allowed, fl!("half"))
-                        } else {
-                            format!("{}/{}", config.num_team_timeouts_allowed, fl!("game"))
-                        },
-                        (false, true),
-                        Some(Message::KeypadPage(KeypadPage::TeamTimeouts(
+                    // "0", or "1/HALF" / "1/GAME" over the timeout length.
+                    {
+                        let edit = Some(Message::KeypadPage(KeypadPage::TeamTimeouts(
                             config.team_timeout_duration,
                             config.timeouts_counted_per_half,
-                        ))),
-                    ),
+                        )));
+                        let label = fl!("team-timeouts-label");
+                        if config.num_team_timeouts_allowed == 0 {
+                            make_value_button(label, "0", (false, true), edit)
+                        } else {
+                            let per = if config.timeouts_counted_per_half {
+                                fl!("half")
+                            } else {
+                                fl!("game")
+                            };
+                            make_captioned_time_value_button(
+                                label,
+                                format!("{}/{per}", config.num_team_timeouts_allowed),
+                                config.team_timeout_duration,
+                                edit,
+                            )
+                        }
+                    },
                     make_value_button(
                         fl!("ot-half-time-length"),
                         time_string(config.ot_half_time_duration),

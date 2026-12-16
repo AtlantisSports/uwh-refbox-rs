@@ -643,7 +643,7 @@ How you reach it: the team timeouts tile on the Game Options page (SCR-GAMEOPTS)
 page and are saved by its APPLY. No title. Built by
 `refbox/src/app/view_builders/keypad_pages/team_timeout_edit.rs:16`; drawn without the keypad panel at
 `refbox/src/app/view_builders/keypad_pages/mod.rs:68`; reached from
-`refbox/src/app/view_builders/configuration.rs:1157`. Shows the time banner and the timeout ribbon.
+`refbox/src/app/view_builders/configuration.rs:1195`. Shows the time banner and the timeout ribbon.
 
 - **SCR-TEAMTIMEOUTS-01** · "TEAM TIMEOUT / COUNT:" `team-timeout-count` with "0" and "1" buttons (fixed
   symbols) · Choose whether each team gets no team timeouts or one; the chosen button is highlighted. A
@@ -966,9 +966,9 @@ Manual layout (four rows of three tiles):
   length editor · Manual layout. Always pressable. Red when it is 0:00 · Length editor (SCR-LENGTHEDIT)
   · `refbox/src/app/view_builders/configuration.rs:1129`
 - **SCR-GAMEOPTS-10** · "TEAM TIMEOUTS:" `team-timeouts-label` with "0", or the number followed by
-  "/HALF" or "/GAME" (`half`, `game`), for example "1/HALF" · Opens the team timeouts page · Manual
-  layout. Always pressable · Team Timeouts page (SCR-TEAMTIMEOUTS) ·
-  `refbox/src/app/view_builders/configuration.rs:1145`
+  "/HALF" or "/GAME" (`half`, `game`) over the timeout length, for example "1/HALF" over "1:00" · Opens
+  the team timeouts page · Manual layout. Always pressable · Team Timeouts page (SCR-TEAMTIMEOUTS) ·
+  `refbox/src/app/view_builders/configuration.rs:1193`
 - **SCR-GAMEOPTS-11** · "OT HALF TIME LENGTH" `ot-half-time-length` (no colon in the en-US text) with
   the time · Opens the length editor · Manual layout. Greyed unless OVERTIME ALLOWED is YES. Red when
   it is 0:00 while overtime is YES · Length editor (SCR-LENGTHEDIT) ·

@@ -3125,6 +3125,9 @@ impl RefBoxApp {
         // portal fetch; keep the two consistent.)
         self.site_generation = self.site_generation.wrapping_add(1);
         self.event_fetch_retries.clear();
+        // The remembered game belonged to the site being left. Two custom sites can use
+        // the same event id, so the event alone does not show that the site changed.
+        self.pending_restore_game = None;
     }
 
     /// Publish the site and the key store to the background uploader.
@@ -4862,6 +4865,43 @@ impl RefBoxApp {
         task
     }
 
+    /// Leave Settings for the main page, dropping the edits not applied. Then give the
+    /// game remembered from the last session its start time and timing, if the schedule
+    /// for it arrived while Settings was open.
+    fn close_settings(&mut self) -> Task<Message> {
+        self.edited_settings = None;
+        self.app_state = AppState::MainPage;
+        trace!("AppState changed to {:?}", self.app_state);
+
+        let period = self.tm.lock().current_period();
+        if !restore_waits_on_settings(
+            self.pending_restore_game.is_some(),
+            self.schedule.is_some(),
+            period,
+        ) {
+            return Task::none();
+        }
+        let (Some(event_id), Some(schedule)) =
+            (self.current_event_id.clone(), self.schedule.clone())
+        else {
+            return Task::none();
+        };
+        info!(
+            "Settings closed; acting on the schedule for event {} that arrived while it was open",
+            event_id.full()
+        );
+        // The replay must not hide the tap that closed Settings from the
+        // repeated-message guard.
+        let closing_message = self.last_message.clone();
+        let task = self.handle_message(Message::RecvSchedule(
+            event_id,
+            schedule,
+            self.site_generation,
+        ));
+        self.last_message = closing_message;
+        task
+    }
+
     fn navigate_to_parent(&mut self, page: ConfigPage) {
         let parent = match page {
             ConfigPage::Game | ConfigPage::App | ConfigPage::User | ConfigPage::Language => {
@@ -6401,9 +6441,15 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::ClosePortalDetailPage => {
-                self.app_state = portal_detail_close_target(self.portal_detail_return.take());
-                trace!("AppState changed to {:?}", self.app_state);
-                Task::none()
+                match portal_detail_close_target(self.portal_detail_return.take()) {
+                    // The tile may have been tapped from inside Settings, which this leaves.
+                    AppState::MainPage => self.close_settings(),
+                    target => {
+                        self.app_state = target;
+                        trace!("AppState changed to {:?}", self.app_state);
+                        Task::none()
+                    }
+                }
             }
             Message::ClosePortalAttentionAction => {
                 self.app_state = AppState::PortalDetailPage { scroll_index: 0 };
@@ -7332,37 +7378,7 @@ impl RefBoxApp {
                 //
                 // BeepTest mode no longer routes through EditGameConfig (it has its
                 // own Settings hierarchy), so this exit path always returns to MainPage.
-                self.edited_settings = None;
-                self.app_state = AppState::MainPage;
-                trace!("AppState changed to {:?}", self.app_state);
-
-                let period = self.tm.lock().current_period();
-                if restore_waits_on_settings(
-                    self.pending_restore_game.is_some(),
-                    self.schedule.is_some(),
-                    period,
-                ) {
-                    if let (Some(event_id), Some(schedule)) =
-                        (self.current_event_id.clone(), self.schedule.clone())
-                    {
-                        info!(
-                            "Settings closed; acting on the schedule for event {} that \
-                             arrived while it was open",
-                            event_id.full()
-                        );
-                        // The replay must not hide the tap that closed Settings from the
-                        // repeated-message guard.
-                        let closing_message = self.last_message.clone();
-                        let task = self.handle_message(Message::RecvSchedule(
-                            event_id,
-                            schedule,
-                            self.site_generation,
-                        ));
-                        self.last_message = closing_message;
-                        return task;
-                    }
-                }
-                Task::none()
+                self.close_settings()
             }
             Message::EditParameter(param) => {
                 // Seed the editor from the in-progress edits when present (mirroring

@@ -76,21 +76,11 @@ pub(super) fn make_scroll_list<'a, const LIST_LEN: usize>(
         can_scroll_up = false;
         can_scroll_down = false;
     } else {
-        top_len = index as u16;
-        bottom_len = (num_items - LIST_LEN - index) as u16;
+        top_len = index;
+        bottom_len = num_items - LIST_LEN - index;
         can_scroll_up = index > 0;
         can_scroll_down = index + LIST_LEN < num_items;
     }
-
-    let top_len = match top_len {
-        0 => Length::Shrink,
-        other => Length::FillPortion(other),
-    };
-
-    let bottom_len = match bottom_len {
-        0 => Length::Shrink,
-        other => Length::FillPortion(other),
-    };
 
     let scroll_btn_style =
         if cont_style(&Theme::default()).background == Some(Background::Color(blue())) {
@@ -99,7 +89,66 @@ pub(super) fn make_scroll_list<'a, const LIST_LEN: usize>(
             blue_button
         };
 
-    let mut up_btn = button(
+    let up = can_scroll_up.then_some(Message::Scroll {
+        which: scroll_option,
+        up: true,
+    });
+
+    let down = can_scroll_down.then_some(Message::Scroll {
+        which: scroll_option,
+        up: false,
+    });
+
+    container(
+        row![
+            main_col,
+            scroll_controls(
+                up,
+                down,
+                top_len,
+                LIST_LEN,
+                bottom_len,
+                true,
+                scroll_btn_style
+            ),
+        ]
+        .spacing(SPACING)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .padding(PADDING),
+    )
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .style(cont_style)
+}
+
+/// The up and down arrows with the position bar between them, as drawn beside
+/// every scrolling list.
+///
+/// `above`, `visible` and `below` are list lines; a `None` message greys that
+/// arrow. `with_bar: false` leaves the space between the arrows empty, for a
+/// caller whose list can be too short to give the bar any height: a quad with
+/// no height trips a debug assert in `iced_tiny_skia`.
+pub(super) fn scroll_controls<'a>(
+    up: Option<Message>,
+    down: Option<Message>,
+    above: usize,
+    visible: usize,
+    below: usize,
+    with_bar: bool,
+    btn_style: fn(&Theme, button::Status) -> button::Style,
+) -> iced::widget::Column<'a, Message> {
+    let top_len = match above as u16 {
+        0 => Length::Shrink,
+        other => Length::FillPortion(other),
+    };
+
+    let bottom_len = match below as u16 {
+        0 => Length::Shrink,
+        other => Length::FillPortion(other),
+    };
+
+    let up_btn = button(
         container(
             Svg::new(svg::Handle::from_memory(
                 &include_bytes!("../../../resources/arrow_drop_up.svg")[..],
@@ -112,9 +161,10 @@ pub(super) fn make_scroll_list<'a, const LIST_LEN: usize>(
     )
     .width(Length::Fixed(MIN_BUTTON_SIZE))
     .height(Length::Fixed(MIN_BUTTON_SIZE))
-    .style(scroll_btn_style);
+    .style(btn_style)
+    .on_press_maybe(up);
 
-    let mut down_btn = button(
+    let down_btn = button(
         container(
             Svg::new(svg::Handle::from_memory(
                 &include_bytes!("../../../resources/arrow_drop_down.svg")[..],
@@ -127,58 +177,38 @@ pub(super) fn make_scroll_list<'a, const LIST_LEN: usize>(
     )
     .width(Length::Fixed(MIN_BUTTON_SIZE))
     .height(Length::Fixed(MIN_BUTTON_SIZE))
-    .style(scroll_btn_style);
+    .style(btn_style)
+    .on_press_maybe(down);
 
-    if can_scroll_up {
-        up_btn = up_btn.on_press(Message::Scroll {
-            which: scroll_option,
-            up: true,
-        });
-    }
-
-    if can_scroll_down {
-        down_btn = down_btn.on_press(Message::Scroll {
-            which: scroll_option,
-            up: false,
-        });
-    }
-
-    let scroll_bar = row![]
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .push(horizontal_space())
-        .push(
-            container(column![
-                Space::with_height(top_len),
-                container(vertical_space())
-                    .width(Length::Fill)
-                    .height(Length::FillPortion(LIST_LEN as u16))
-                    .style(gray_container),
-                Space::with_height(bottom_len),
-            ])
-            .padding(PADDING)
-            .width(Length::FillPortion(2))
+    let scroll_bar: Element<'a, Message> = if with_bar {
+        row![]
+            .width(Length::Fill)
             .height(Length::Fill)
-            .style(scroll_bar_container),
-        )
-        .push(horizontal_space());
+            .push(horizontal_space())
+            .push(
+                container(column![
+                    Space::with_height(top_len),
+                    container(vertical_space())
+                        .width(Length::Fill)
+                        .height(Length::FillPortion(visible as u16))
+                        .style(gray_container),
+                    Space::with_height(bottom_len),
+                ])
+                .padding(PADDING)
+                .width(Length::FillPortion(2))
+                .height(Length::Fill)
+                .style(scroll_bar_container),
+            )
+            .push(horizontal_space())
+            .into()
+    } else {
+        vertical_space().into()
+    };
 
-    container(
-        row![
-            main_col,
-            column![up_btn, scroll_bar, down_btn]
-                .spacing(SPACING)
-                .width(Length::Fixed(MIN_BUTTON_SIZE))
-                .height(Length::Fill),
-        ]
+    column![up_btn, scroll_bar, down_btn]
         .spacing(SPACING)
-        .width(Length::Fill)
+        .width(Length::Fixed(MIN_BUTTON_SIZE))
         .height(Length::Fill)
-        .padding(PADDING),
-    )
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .style(cont_style)
 }
 
 /// Team timeouts can be cancelled (undone) for this long after they start.

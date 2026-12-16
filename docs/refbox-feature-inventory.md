@@ -129,7 +129,7 @@ Score Confirmation, the Confirmation page and the Power page.
   game results are still waiting to be sent; hidden otherwise, and never shown in Beep Test · Portal
   detail page (SCR-PORTALDETAIL) ·
   `refbox/src/app/view_builders/shared_elements.rs:478`, `refbox/src/app/view_builders/shared_elements.rs:977`,
-  rule `refbox/src/app/mod.rs:1341`, emblem choice `refbox/src/app/mod.rs:9408`
+  rule `refbox/src/app/mod.rs:1295`, emblem choice `refbox/src/app/mod.rs:9408`
 - **SCR-BANNER-09** · Play/pause button (a play triangle or a pause icon, no text) · Starts or stops the
   game clock. Shows pause while the clock runs (tap stops it) and play while it is stopped (tap starts
   it) · Rugby mode only. Does not respond on the locked screens · — ·
@@ -810,8 +810,8 @@ CHANGE" `keep-current-game-and-apply-change`, "OK" `ok`, "CANCEL" `cancel`, "RES
   Power page (if a game started while the page was open); and a downloaded update that has finished checking after a game started (it is dropped, nothing
   is swapped in). A refusal: nothing is changed · OK: the page it came from (Settings main page, Language
   page or App Options, with unsaved changes kept; App Options for every update refusal; the Settings main
-  page for every power refusal); the Main screen
-  when there are no unsaved settings to return to · `refbox/src/app/view_builders/confirmation.rs:65`,
+  page for every power refusal); when Settings is not open (an update refused from the startup rollback
+  notice), the Main screen, or the Beep Test screen in Beep Test · `refbox/src/app/view_builders/confirmation.rs:65`,
   rule `refbox/src/app/mod.rs:1071`, OK `refbox/src/app/mod.rs:7756`
 
 ### Power page `[hardware]`
@@ -1283,7 +1283,7 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   downloading, checking the download, or confirming a revert; BACK otherwise; greyed (as BACK) while
   installing or restarting. Reduced form: always BACK and pressable · App Options (SCR-APPOPTS), the
   Main screen, or stays · `refbox/src/app/view_builders/configuration.rs:2890`, reduced
-  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:7051`. After the startup rollback notice
+  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6853`. After the startup rollback notice
   in Beep Test mode, BACK goes to the Beep Test screen instead of the Main screen
 - **SCR-UPDATES-07** · "Install" `updates-install` (green) `[hardware]` · Downloads the update, checks
   it against its checksum, test-starts it (the new program must start and exit cleanly), swaps it in
@@ -3997,8 +3997,8 @@ none was run.
   (BEH-UPDATE-05) starts the app there (SCR-UPDATES-06). Its time banner opens Time Edit, which returns
   to it, and BACK goes to the Beep Test screen, also after a check for updates made there. The Portal
   status tile is never drawn in this mode, so the page leads nowhere else · Beep Test ·
-  SCR-UPDATES-06, SCR-BANNER-08 · BACK `refbox/src/app/mod.rs:7051`, where it lands
-  `refbox/src/app/mod.rs:1103`, tile rule `refbox/src/app/mod.rs:1341`
+  SCR-UPDATES-06, SCR-BANNER-08 · BACK `refbox/src/app/mod.rs:6853`, where it lands
+  `settings_page_or_home`, tile rule `refbox/src/app/mod.rs:1295`
 
 ## BEEP
 

@@ -1035,8 +1035,8 @@ pub(super) fn make_game_time_button<'a>(
         });
 
     // The health tile is rendered on a remote source with a linked event, or
-    // on MANUAL while results are still waiting to be sent; otherwise the
-    // banner falls back to the pre-feature layout. See
+    // on MANUAL while results are still waiting to be sent, and never in Beep
+    // Test; otherwise the banner falls back to the pre-feature layout. See
     // `ViewData.portal_indicator` and ADR 011 amendment 2026-04-23.
     let mut time_row = if let Some(state) = portal_indicator {
         row![make_health_tile(state, tile_size, mode), time_button]

@@ -126,9 +126,10 @@ Score Confirmation, the Confirmation page and the Power page.
   game site: the dot is green, yellow or red. The logo is the UWR logo in Rugby, the UWH Portal logo in
   Hockey, and a globe when the site is a custom (third-party) site. Tapping it opens the Portal detail
   page · Shown when the game source is remote and an event is linked, or when the source is MANUAL and
-  game results are still waiting to be sent; hidden otherwise · Portal detail page (SCR-PORTALDETAIL) ·
+  game results are still waiting to be sent; hidden otherwise, and never shown in Beep Test · Portal
+  detail page (SCR-PORTALDETAIL) ·
   `refbox/src/app/view_builders/shared_elements.rs:478`, `refbox/src/app/view_builders/shared_elements.rs:977`,
-  rule `refbox/src/app/mod.rs:1295`, emblem choice `refbox/src/app/mod.rs:9408`
+  rule `refbox/src/app/mod.rs:1341`, emblem choice `refbox/src/app/mod.rs:9408`
 - **SCR-BANNER-09** · Play/pause button (a play triangle or a pause icon, no text) · Starts or stops the
   game clock. Shows pause while the clock runs (tap stops it) and play while it is stopped (tap starts
   it) · Rugby mode only. Does not respond on the locked screens · — ·
@@ -843,7 +844,7 @@ SCR-CONFIRM-14 instead and nothing happens (`refbox/src/app/mod.rs:6056`).
 These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
 in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (SCR-BEEPSETTINGS) and never
 shows these pages (`refbox/src/app/mod.rs:6903`), except the Updates page as the startup rollback
-notice (SCR-UPDATES-06) and the pages that notice's Portal status tile can lead to (BEH-MODE-07). Every page in this group shows the time banner (short version, not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
+notice (SCR-UPDATES-06, BEH-MODE-07). Every page in this group shows the time banner (short version, not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
 ribbon (`refbox/src/app/mod.rs:9748`). None of them has a title unless an item below says so.
 
 **How changes are held.** Opening settings copies the current settings into a working copy
@@ -1195,8 +1196,7 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   source, a change that moves between the UWH and UWR portals (Rugby to or from any other mode; Beep
   Test uses the UWH portal's address) moves the refbox to the other portal's site, which is
   refused during a game (SCR-CONFIRM-09) and warned about when results are waiting (SCR-CONFIRM-10);
-  (2) a change between Hockey and Rugby, or to Beep Test, opens SCR-CONFIRM-08 (a change from Beep Test
-  does too, but this page is reached in Beep Test only by the route of BEH-MODE-07) and nothing is
+  (2) a change between Hockey and Rugby, or to Beep Test, opens SCR-CONFIRM-08 and nothing is
   saved unless RESTART TO APPLY is chosen; (3) otherwise everything is saved at once, a change
   between Hockey 6v6 and Hockey 3v3 included, even during a game · Greyed until something differs ·
   Settings main page, or the confirmation named · `refbox/src/app/view_builders/configuration.rs:593`,
@@ -1278,12 +1278,12 @@ BACK (`refbox/src/app/view_builders/configuration.rs:2773`).
   handler `refbox/src/app/mod.rs:6794`
 - **SCR-UPDATES-06** · "BACK" `back` or "CANCEL" `cancel` (red) · CANCEL stops what is under way:
   checking returns to Unknown; downloading or checking the download returns to Update available; the
-  revert question returns to Unknown. BACK leaves the page: to App Options, or to the Main screen when
-  the page was opened by the startup rollback notice · Full form: reads CANCEL while checking,
+  revert question returns to Unknown. BACK leaves the page: to App Options, or, when the page was opened
+  by the startup rollback notice, to the Main screen, also after a check for updates made there · Full form: reads CANCEL while checking,
   downloading, checking the download, or confirming a revert; BACK otherwise; greyed (as BACK) while
   installing or restarting. Reduced form: always BACK and pressable · App Options (SCR-APPOPTS), the
   Main screen, or stays · `refbox/src/app/view_builders/configuration.rs:2890`, reduced
-  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:6853`. After the startup rollback notice
+  `configuration.rs:2797`, handler `refbox/src/app/mod.rs:7051`. After the startup rollback notice
   in Beep Test mode, BACK goes to the Beep Test screen instead of the Main screen
 - **SCR-UPDATES-07** · "Install" `updates-install` (green) `[hardware]` · Downloads the update, checks
   it against its checksum, test-starts it (the new program must start and exit cleanly), swaps it in
@@ -3951,9 +3951,8 @@ none was run.
   opening SOUND SETTINGS, EDIT LEVELS or LANGUAGE. RESTART TO APPLY, shown only when the held mode
   differs from the mode in use, saves the new mode, unlinks the event, discards the waiting results
   when the source is the Portal (BEH-PORTAL-19). In Beep Test the source is never the Portal at launch,
-  only MANUAL or a saved custom site; only the route of BEH-MODE-07 can make it the Portal, and that
-  route never leads back to this page, so this discard does not happen in practice and restarts the app
-  at once, with no confirmation page (BEH-MODE-05). No other setting is changed by it · Beep Test ·
+  only MANUAL or a saved custom site, and nothing in this mode can make it the Portal, so this discard
+  does not happen in practice. The app then restarts at once, with no confirmation page (BEH-MODE-05). No other setting is changed by it · Beep Test ·
   SCR-BEEPSETTINGS-01, SCR-BEEPSETTINGS-07, SCR-BEEPSETTINGS-08 · shown
   `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9300`,
   launch source `refbox/src/app/mod.rs:4647`, held choice dropped `refbox/src/app/mod.rs:8915`,
@@ -3993,26 +3992,13 @@ none was run.
   updates `refbox/src/config.rs:519`, Beep Test clock `refbox/src/app/mod.rs:9799`, game settings with
   no mode `uwh-common/src/config.rs:56`
 
-- **BEH-MODE-07** · Game screens in Beep Test. The Beep Test screens never lead to a game screen, with
-  one exception. When an automatic revert (BEH-UPDATE-05) starts the app in Beep Test, it opens on the
-  Updates page (SCR-UPDATES-06). That page's BACK goes to the Beep Test screen. Its Portal status tile,
-  shown when a saved custom site is linked, opens the Portal detail page. Closing that page goes to the
-  game Main screen, and its "Access token expired" row (SCR-PORTALDETAIL-04, shown when the custom site
-  refused the key) opens the ordinary Game Options page. From either, the refbox shows the game screens and settings as in Hockey, and these differences
-  were traced: the Portal source button reads " PORTAL" with no name, and the Portal it would use is
-  the UWH Portal; the game clock is not driven, because the background game clock updater is not
-  started in Beep Test; and opening the penalty list (PENALTIES, SCR-MAIN-12) stops the app, as that
-  page has no penalty lengths for Beep Test (code reading only, not run). UNCONFIRMED: what else the
-  game screens and Game Options show and do in this state, and what the displays then show; not run.
-  The Beep Test stays idle, as it cannot be started from there, and nothing leads back to the Beep Test
-  screen; a restart does, for example a mode change on App Options · Beep Test · SCR-UPDATES-06,
-  SCR-BANNER-08, SCR-PORTALDETAIL-04, SCR-GAMEOPTS-13, SCR-MAIN-12 · revert landing
-  `refbox/src/app/mod.rs:4816`, BACK `refbox/src/app/mod.rs:6853`, tile
-  `refbox/src/app/view_builders/configuration.rs:2750`, row
-  `refbox/src/app/view_builders/portal_detail.rs:143`, Portal name
-  `refbox/src/app/view_builders/shared_elements.rs:468`, UWH address `refbox/src/app/mod.rs:1353`, no
-  updater `refbox/src/app/mod.rs:9799`, penalty list `refbox/src/app/view_builders/penalties.rs:28`,
-  only way back `refbox/src/app/mod.rs:8919`
+- **BEH-MODE-07** · Game screens in Beep Test. The Beep Test screens never lead to a game screen. The
+  one game settings page this mode can show is the Updates page, when an automatic revert
+  (BEH-UPDATE-05) starts the app there (SCR-UPDATES-06). Its time banner opens Time Edit, which returns
+  to it, and BACK goes to the Beep Test screen, also after a check for updates made there. The Portal
+  status tile is never drawn in this mode, so the page leads nowhere else · Beep Test ·
+  SCR-UPDATES-06, SCR-BANNER-08 · BACK `refbox/src/app/mod.rs:7051`, where it lands
+  `refbox/src/app/mod.rs:1103`, tile rule `refbox/src/app/mod.rs:1341`
 
 ## BEEP
 

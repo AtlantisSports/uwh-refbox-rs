@@ -1,6 +1,6 @@
 # Offline Recovery Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A refbox started without internet loads its event list, schedule and team names by itself once the site can be reached, and never shows "could not reach the site" as a rejected token.
 
@@ -86,7 +86,7 @@ EventListFailed,
 EventFetchUnreachable(EventId, EventFetch, u64), // u64 = site generation
 ```
 
-- [ ] **Step 1: Write the failing tests in `offline_recovery.rs`**
+- [x] **Step 1: Write the failing tests in `offline_recovery.rs`**
 
 Use `let t = Instant::now()` and `t + Duration::from_secs(n)`. Build events as `event_store.rs`'s test `event()` does.
 
@@ -118,7 +118,7 @@ r.unreachable(linked, Teams, t); r.unreachable(other, Schedule, t);
 // linked nor staged; false for source Manual; a custom event is wanted under Custom, not Portal.
 ```
 
-- [ ] **Step 2: Write the failing tests in `portal_manager/mod.rs`**, beside `a_genuine_transport_failure_is_still_a_connectivity_failure`
+- [x] **Step 2: Write the failing tests in `portal_manager/mod.rs`**, beside `a_genuine_transport_failure_is_still_a_connectivity_failure`
 
 ```rust
 // no_answer_is_worth_asking_again: GET http://127.0.0.1:1/ -> true
@@ -132,14 +132,14 @@ r.unreachable(linked, Teams, t); r.unreachable(other, Schedule, t);
 //   same, but "Content-Length: 500" and the socket closed after the 13 bytes -> true
 ```
 
-- [ ] **Step 3: Run and see them fail**
+- [x] **Step 3: Run and see them fail**
 
 Run: `CARGO_BUILD_JOBS=4 RUST_TEST_THREADS=4 cargo test -p refbox offline_recovery`
 Expected: does not compile, the functions do not exist.
 
-- [ ] **Step 4: Implement the pure functions.** `site_did_not_answer`: downcast to `reqwest::Error`; false if `is_builder()`; false if `is_decode()` and its `source()` is a `serde_json::Error`; otherwise true.
+- [x] **Step 4: Implement the pure functions.** `site_did_not_answer`: downcast to `reqwest::Error`; false if `is_builder()`; false if `is_decode()` and its `source()` is a `serde_json::Error`; otherwise true.
 
-- [ ] **Step 5: Wire it in `app/mod.rs` and `message.rs`**
+- [x] **Step 5: Wire it in `app/mod.rs` and `message.rs`**
 
 - Fields `event_list_retry: RetryClock` and `event_fetch_retries: EventFetchRetries`.
 - `request_event_list`, `request_teams_list` and `request_schedule` become `&mut self` and call `issued` first. Clone the event id where a caller holds a borrow of `self`. `request_event_list` failing sends `EventListFailed`; its no-client arm stays `Task::none()` (a bad address cannot cure itself).
@@ -150,12 +150,12 @@ Expected: does not compile, the functions do not exist.
 - `PortalUiTick`: if `event_list_retry_due(self.event_list_retry, self.source, staged source, self.events.portal_list_loaded(), now)`, batch `request_event_list()`. If `site_serves(self.current_site.kind, self.reply_source())`, batch a request for each `take_due(now, still_wanted ..)`. Keep the two existing calls in that arm.
 - `message.rs`: both messages are background messages. Put each in every list `PortalRefreshFinished` is in; add an equality arm for the one with data. Add both to the test `background_messages_are_never_ignored`.
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `CARGO_BUILD_JOBS=4 RUST_TEST_THREADS=4 cargo test -p refbox`
 Expected: all pass.
 
-- [ ] **Step 7: Lead reviews and commits:** `fix(refbox): reload event data after an offline start`. The spec and this plan go in their own commit before it: `docs(refbox): plan offline recovery`.
+- [x] **Step 7: Lead reviews and commits:** `fix(refbox): reload event data after an offline start`. The spec and this plan go in their own commit before it: `docs(refbox): plan offline recovery`.
 
 ---
 
@@ -165,7 +165,7 @@ Expected: all pass.
 
 **Interfaces, produced:** `fn restore_waits_on_settings(restore_pending: bool, schedule_loaded: bool, period: GamePeriod) -> bool`
 
-- [ ] **Step 1: Write the failing test** `a_restore_held_by_settings_runs_only_between_games`
+- [x] **Step 1: Write the failing test** `a_restore_held_by_settings_runs_only_between_games`
 
 ```rust
 assert!(restore_waits_on_settings(true, true, GamePeriod::BetweenGames));
@@ -174,10 +174,10 @@ assert!(!restore_waits_on_settings(true, false, GamePeriod::BetweenGames)); // n
 assert!(!restore_waits_on_settings(true, true, GamePeriod::FirstHalf));
 ```
 
-- [ ] **Step 2: Run it and see it fail** (same command as Task 1 Step 6; does not compile).
-- [ ] **Step 3: Implement.** In `ConfigEditComplete`, after `edited_settings = None` and the move to the main page: when it answers true and an event is linked, return `self.handle_message(Message::RecvSchedule(event, schedule, self.site_generation))` with clones of the linked event and `self.schedule`. No network. `handle_message`, not `update`, so the repeated-message guard still sees the tap that closed Settings. `pending_restore_game` is already cleared at kickoff and by every APPLY.
-- [ ] **Step 4: Run the tests.** Expected: all pass.
-- [ ] **Step 5: Commit:** `fix(refbox): restore the game when settings closes`
+- [x] **Step 2: Run it and see it fail** (same command as Task 1 Step 6; does not compile).
+- [x] **Step 3: Implement.** In `ConfigEditComplete`, after `edited_settings = None` and the move to the main page: when it answers true and an event is linked, return `self.handle_message(Message::RecvSchedule(event, schedule, self.site_generation))` with clones of the linked event and `self.schedule`. No network. `handle_message`, not `update`, so the repeated-message guard still sees the tap that closed Settings. `pending_restore_game` is already cleared at kickoff and by every APPLY.
+- [x] **Step 4: Run the tests.** Expected: all pass.
+- [x] **Step 5: Commit:** `fix(refbox): restore the game when settings closes`
 
 ---
 
@@ -203,7 +203,7 @@ pub(crate) fn token_recheck_due(clock: RetryClock, status: TokenStatus, game_pag
 
 `EditableSettings::uwhportal_token_valid: Option<bool>` becomes `token_status: TokenStatus` (`None` → `Checking`, `Some(true)` → `Connected`, `Some(false)` → `Rejected`). `Message::RecvTokenValid(EventId, bool, u64)` becomes `RecvTokenStatus(EventId, TokenStatus, u64)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
 // only_a_rejection_locks_court_and_game
@@ -222,8 +222,8 @@ for s in [Checking, Connected, NoConnection] { assert!(!s.locks_pickers()); }
 
 Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new type, same meaning.
 
-- [ ] **Step 2: Run them and see them fail** (does not compile).
-- [ ] **Step 3: Implement**
+- [x] **Step 2: Run them and see them fail** (does not compile).
+- [x] **Step 3: Implement**
 
 - Field `token_recheck: RetryClock`. `check_uwhportal_auth` becomes `&mut self`, calls `issued()`, and maps an error through `token_status_after_error`. No key held stays `Rejected`, with no request.
 - `RecvTokenStatus` handler: existing guards unchanged; when it stores `NoConnection`, also `token_recheck.failed(now)`.
@@ -232,18 +232,18 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 - `configuration.rs`: `token_rejected` uses `locks_pickers()`. Row: `NoConnection => (fl!("access-token-no-connection"), gray_container)`. The row stays tappable.
 - `access-token-no-connection`, after `access-token-checking` in each file: en-US `No Connection`; de-DE `Keine Verbindung`; es `Sin conexión`; fr `Pas de connexion`; id-ID `Tidak ada koneksi`; it-IT `Nessuna connessione`; ja-JP `接続なし`; ko-KR `연결 없음`; ms-MY `Tiada sambungan`; nl-NL `Geen verbinding`; pt-PT `Sem ligação`; th-TH `ไม่มีการเชื่อมต่อ`; tl-PH `Walang koneksyon`; tr-TR `Bağlantı yok`; zh-CN `无连接`. The refbox draws a missing glyph blank, so for ja, ko, th and zh check each character is already used elsewhere in that file, and report any that is not.
 
-- [ ] **Step 4: Run the tests.** Expected: all pass. `grep -rn "uwhportal_token_valid\|RecvTokenValid" refbox/src` prints nothing.
-- [ ] **Step 5: Lead reviews and commits:** `fix(refbox): show no connection apart from a bad token`
+- [x] **Step 4: Run the tests.** Expected: all pass. `grep -rn "uwhportal_token_valid\|RecvTokenValid" refbox/src` prints nothing.
+- [x] **Step 5: Lead reviews and commits:** `fix(refbox): show no connection apart from a bad token`
 
 ---
 
 ### Task 4: Documents, done by the lead
 
-- [ ] `docs/refbox-feature-inventory.md`: SCR-GAMEOPTS-14 (the list is asked for again), SCR-GAMEOPTS-16 (four states; COURT and GAME locked only on red), SCR-GAMEOPTS-17 if its wording goes stale, BEH-PORTAL-04 (the page's own recheck). Refresh only the line references these edits write.
-- [ ] `docs/decisions/017-portal-data-lifecycle.md`: an amendment dated 2026-12-16: retry rule, its limits, the restore when Settings closes.
+- [x] `docs/refbox-feature-inventory.md`: SCR-GAMEOPTS-14 (the list is asked for again), SCR-GAMEOPTS-16 (four states; COURT and GAME locked only on red), SCR-GAMEOPTS-17 if its wording goes stale, BEH-PORTAL-04 (the page's own recheck). Refresh only the line references these edits write.
+- [x] `docs/decisions/017-portal-data-lifecycle.md`: an amendment dated 2026-12-16: retry rule, its limits, the restore when Settings closes.
 - [x] The spec: the two additions above (done with the plan commit).
-- [ ] Delete `docs/backlog/event-list-never-refetched-after-offline-start/NOTE.md` (fixed here) and its mention in `docs/backlog/replayed-game-reposts-its-result-forever/NOTE.md:78`.
-- [ ] Commit: `docs(refbox): describe offline recovery`
+- [x] Delete `docs/backlog/event-list-never-refetched-after-offline-start/NOTE.md` (fixed here) and its mention in `docs/backlog/replayed-game-reposts-its-result-forever/NOTE.md:78`.
+- [x] Commit: `docs(refbox): describe offline recovery`
 
 ---
 
@@ -255,7 +255,7 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
   1. Portal off, launch with a linked event: EVENT reads "Loading...". Game info, REFRESH: the button returns to REFRESH within about 10 s.
   2. Settings, Game Options: the token row turns grey "No Connection". Enter a login code, then CANCEL: it does not stay on "Checking...".
   3. Portal on, page left open: within about 25 s EVENT fills, the row turns green, COURT and GAME can be used.
-  4. BACK to the main page: the break counts down to the remembered game's scheduled start.
+  4. BACK to the main page: the break counts down to the remembered game's scheduled start. Then repeat steps 1 and 3 leaving Settings by the Portal tile and its BACK instead: same result.
   5. Portal off at launch again, start a game, Portal on: game number and clock do not change.
   6. Custom site off at launch, then on: COURT and GAME fill, and team names show in the game list.
 
@@ -264,3 +264,7 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 - Task 1: the tests were first run against finished code, because the shared build slot was taken while the code was written.
 - Task 2: `handle_message` also records the last message, so the replay saves and restores it, as closing TIME EDIT does. The plan's reason for using it was wrong.
 - Task 2: `adopt_custom_event` now forgets the remembered game when the event changes. Custom sites reuse game numbers, so closing Settings could have applied the old site's game to the new one.
+- Task 2, from review: the Portal tile also leaves Settings, without `ConfigEditComplete`. Both now close Settings through one method.
+- Task 2, from review: moving to another site always forgets the remembered game, since two custom sites can use the same event id.
+- Task 2: the replay is not quite free of network: rosters still being fetched may be asked for a second time. Harmless.
+- Task 4: new code is cited by function name in the inventory, because its line references are pinned to an older commit. BEH-PORTAL-05 and -06 went stale too and were updated.

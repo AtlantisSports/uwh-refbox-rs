@@ -75,8 +75,9 @@ The operator's only signal is the connection indicator turning **yellow**. Nothi
 `refbox` only — `portal_manager/{queue,health}.rs` and the `PortalEvent` handling in `app/mod.rs`.
 Needs a portal that refuses duplicates, or a mock taught to. Its own branch and its own walkthrough.
 
-Related: `docs/backlog/event-list-never-refetched-after-offline-start/NOTE.md` — the other
-pre-existing portal-resilience gap found the same night.
+Related: the event list that was never fetched again after an offline start, the other
+pre-existing portal-resilience gap found the same night. Fixed 2026-12-16
+(`docs/superpowers/specs/2026-12-16-offline-recovery-design.md`).
 
 ## Cause (found 2026-11-27)
 

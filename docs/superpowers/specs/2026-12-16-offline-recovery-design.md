@@ -1,9 +1,8 @@
 # Offline recovery: event list retry and the "No Connection" token state
 
-Status: APPROVED by the PO 2026-12-16 (option 1), with his addition that a custom site recovers too. Copy to
-`docs/superpowers/specs/2026-12-16-offline-recovery-design.md` on the feature branch.
-Scope: `refbox` only. Background: `live-updates-design-notes-2026-12-16-offline-recovery.md`,
-`docs/backlog/event-list-never-refetched-after-offline-start/NOTE.md`.
+Status: APPROVED by the PO 2026-12-16 (option 1), with the PO's addition that a custom site recovers too.
+Scope: `refbox` only. First recorded in `docs/backlog/event-list-never-refetched-after-offline-start/NOTE.md`
+(2026-09-04), removed by this branch.
 
 ## Why
 A refbox started without internet never loads the Portal's event list, so REFRESH does nothing until a restart.
@@ -46,7 +45,8 @@ telling a server error apart from a rejection (it counts as a rejection, as in t
 - The row stays tappable, as today. Applies to the Portal and to custom sites.
 
 ## Added at plan approval (PO, 2026-12-16)
-- If the list or schedule arrives while Settings is open, the remembered game's start time and timing are set when Settings closes.
+- If the list or schedule arrives while Settings is open, the remembered game's start time and timing are set when Settings closes,
+  by BACK or by the Portal tile.
 - A login attempt that cannot reach the site ends on "No Connection", or on "Tap to Connect" if no token is held, never on "Checking...".
 
 ## Approaches

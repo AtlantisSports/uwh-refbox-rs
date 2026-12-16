@@ -47,13 +47,14 @@ pub(super) fn make_game_number_edit_page<'a>(
     };
 
     let has_changes = game_number_has_changes(value, courts, original.as_ref());
+    let untouched = game_number_is_untouched(value, courts, original.as_ref());
 
     column![
         row![court_button(1), court_button(2)].spacing(SPACING),
         row![court_button(3), court_button(4)].spacing(SPACING),
         vertical_space(),
         row![
-            make_chrome_button(cancel_or_back_label(has_changes))
+            make_chrome_button(cancel_or_back_label(!untouched))
                 .style(red_button)
                 .width(Length::Fill)
                 .on_press(Message::ParameterEditComplete { canceled: true }),
@@ -83,6 +84,16 @@ fn game_number_has_changes(value: u32, courts: u8, original: Option<&(String, u8
     }
 }
 
+/// Returns true when the page still shows what it opened with, so there is
+/// nothing to cancel. Differs from `game_number_has_changes` only when the stored
+/// number is blank (as it is after switching to MANUAL) or not a plain number:
+/// the keypad then opens at 0, which APPLY can still commit.
+fn game_number_is_untouched(value: u32, courts: u8, original: Option<&(String, u8)>) -> bool {
+    original.is_some_and(|(number, original_courts)| {
+        value == number.parse().unwrap_or(0) && courts == *original_courts
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,6 +118,22 @@ mod tests {
         // Without this, APPLY stays grey and the court count can only ever be
         // committed by also editing the game number.
         assert!(game_number_has_changes(5, 2, Some(&("5".to_string(), 1))));
+    }
+
+    #[test]
+    fn a_blank_number_opens_untouched_but_can_be_applied() {
+        let blank = (String::new(), 1);
+        assert!(game_number_is_untouched(0, 1, Some(&blank)));
+        assert!(game_number_has_changes(0, 1, Some(&blank)));
+    }
+
+    #[test]
+    fn an_edit_to_either_value_is_not_untouched() {
+        let original = ("5".to_string(), 1);
+        assert!(game_number_is_untouched(5, 1, Some(&original)));
+        assert!(!game_number_is_untouched(6, 1, Some(&original)));
+        assert!(!game_number_is_untouched(5, 2, Some(&original)));
+        assert!(!game_number_is_untouched(5, 1, None));
     }
 
     #[test]

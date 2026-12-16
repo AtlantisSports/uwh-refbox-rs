@@ -102,12 +102,22 @@ impl EventStore {
     ///
     /// The list names events and nothing more, so what was fetched separately for an event
     /// that is still listed is kept. Dropping it would empty COURT at every reconnection.
-    pub(crate) fn set_portal_list(&mut self, mut events: BTreeMap<EventId, Event>) {
+    ///
+    /// `in_use` are the events linked and staged. They are kept even when the new list leaves
+    /// them out: it holds only published events that are not over, and the list is reloaded
+    /// after every lost connection, so a dropout could otherwise cost a running event.
+    pub(crate) fn set_portal_list(
+        &mut self,
+        mut events: BTreeMap<EventId, Event>,
+        in_use: &[Option<&EventId>],
+    ) {
         for (id, old) in self.portal.take().unwrap_or_default() {
             if let Some(new) = events.get_mut(&id) {
                 new.teams = new.teams.take().or(old.teams);
                 new.schedule = new.schedule.take().or(old.schedule);
                 new.courts = new.courts.take().or(old.courts);
+            } else if in_use.contains(&Some(&id)) {
+                events.insert(id, old);
             }
         }
         self.portal = Some(events);
@@ -125,11 +135,13 @@ impl EventStore {
     }
 
     /// The portal answered a request for its list with an error. It can be reached, so a list
-    /// already held stays in use.
+    /// already held stays in use, and a missing one is not for want of a connection.
     pub(crate) fn portal_refused(&mut self) {
-        if self.portal.is_some() {
-            self.portal_link = PortalLink::Answered;
-        }
+        self.portal_link = if self.portal.is_some() {
+            PortalLink::Answered
+        } else {
+            PortalLink::Asked
+        };
     }
 
     /// Whether `source` picks its event from a list that is missing, or that came from a
@@ -218,6 +230,7 @@ mod test {
                     (e.id.clone(), e)
                 })
                 .collect(),
+            &[],
         );
     }
 
@@ -229,6 +242,7 @@ mod test {
         assert!(store.awaiting_list(GameSource::Portal) && store.no_connection());
         store.portal_asked();
         assert!(store.awaiting_list(GameSource::Portal) && !store.no_connection());
+        store.portal_unreachable();
         store.portal_refused();
         assert!(store.awaiting_list(GameSource::Portal) && !store.no_connection());
         portal_list(&mut store, &[]);
@@ -285,6 +299,19 @@ mod test {
     }
 
     #[test]
+    fn a_reloaded_list_never_drops_an_event_in_use() {
+        let mut store = EventStore::default();
+        let [linked, staged, other] = ["evt-A", "evt-B", "evt-C"].map(EventId::from_partial);
+        portal_list(&mut store, &["evt-A", "evt-B", "evt-C"]);
+        store.set_portal_list(BTreeMap::new(), &[Some(&linked), Some(&staged)]);
+        assert!(store.owns(GameSource::Portal, Some(&linked)));
+        assert!(store.owns(GameSource::Portal, Some(&staged)));
+        assert!(!store.owns(GameSource::Portal, Some(&other)));
+        store.set_portal_list(BTreeMap::new(), &[None, None]);
+        assert!(!store.owns(GameSource::Portal, Some(&linked)));
+    }
+
+    #[test]
     fn a_reloaded_list_keeps_what_was_fetched_for_an_event() {
         let mut store = EventStore::default();
         portal_list(&mut store, &["evt-A", "evt-B"]);
@@ -336,7 +363,7 @@ mod test {
         let mut store = EventStore::default();
         assert!(store.selectable(GameSource::Portal).is_none());
         assert!(!store.portal_list_loaded());
-        store.set_portal_list(BTreeMap::new());
+        store.set_portal_list(BTreeMap::new(), &[]);
         assert!(store.selectable(GameSource::Portal).is_some());
         assert!(store.portal_list_loaded());
     }
@@ -369,6 +396,7 @@ mod test {
             [(portal_copy.id.clone(), portal_copy)]
                 .into_iter()
                 .collect(),
+            &[],
         );
         let mut custom_copy = event("dup-1");
         custom_copy.name = "custom copy".to_string();

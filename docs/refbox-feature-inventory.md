@@ -3241,12 +3241,16 @@ being retried and expired; items that also run in Beep Test say so in their mode
 
 - **BEH-PORTAL-05** · The Portal event list. It is fetched at launch whatever the source (in Beep Test
   too), and on every switch into the Portal: a source-button tap, or turning MANUAL GAMES off when it
-  returns to the Portal. While the source is the Portal, in use or held in Settings, a failed fetch is
-  repeated 15 seconds after it ended, until the list has loaded; after that it is never fetched on a
-  timer. It asks for at most 100 events whose schedule
+  returns to the Portal. While the source is the Portal, in use or held in Settings (Beep Test excepted),
+  a failed fetch is repeated 15 seconds after it ended, until the list has loaded. A loaded list is
+  fetched again in the same way after a key check, a schedule or a team list could not reach the Portal,
+  and it then keeps the linked and held events even if the Portal no longer lists them. As soon as the
+  list or a schedule arrives, or a key check is answered, the rest of what is missing is asked for at
+  once. It asks for at most 100 events whose schedule
   is published and which are in progress or upcoming; launched with `--all-events` it asks the Portal
   for its "Past" events instead (UNCONFIRMED: whether the Portal then returns past events only or
-  every event). A failed fetch is logged only and EVENT keeps reading "Loading...". Note: until the
+  every event). A failed fetch is logged, and EVENT reads "No Connection" when the Portal could not be
+  reached (SCR-GAMEOPTS-14) and "Loading..." when it answered with an error. Note: until the
   list has arrived a Portal schedule that does arrive (for example from REFRESH) is thrown away with a
   log line; when the list arrives the linked event's schedule and teams are fetched (BEH-PORTAL-06) ·
   6v6 / 3v3 / Rugby (fetched in Beep Test, never used) · SCR-GAMEOPTS-14, SCR-PICKLIST-02 ·

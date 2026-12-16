@@ -91,7 +91,7 @@ use event_store::EventStore;
 
 mod offline_recovery;
 use offline_recovery::{
-    EventFetch, EventFetchRetries, RetryClock, TokenStatus, event_list_look_due,
+    EventFetch, EventFetchRetries, InUse, RetryClock, TokenStatus, event_list_look_due,
     event_list_retry_due, still_wanted, token_recheck_due, token_status_after_error,
 };
 
@@ -6602,13 +6602,16 @@ impl RefBoxApp {
                 // Ask again for what a site that could not be reached never sent.
                 let now = Instant::now();
                 let mut tasks = vec![];
-                if event_list_retry_due(
-                    self.event_list_retry,
-                    self.source,
-                    self.edited_settings.as_ref().map(|edited| edited.source),
-                    self.events.awaiting_list(GameSource::Portal),
-                    now,
-                ) {
+                // Beep Test has no use for the list, on any source.
+                if self.config.mode != Mode::BeepTest
+                    && event_list_retry_due(
+                        self.event_list_retry,
+                        self.source,
+                        self.edited_settings.as_ref().map(|edited| edited.source),
+                        self.events.awaiting_list(GameSource::Portal),
+                        now,
+                    )
+                {
                     // The EVENT row keeps saying "No Connection" until the answer arrives.
                     let no_connection = self.events.no_connection();
                     tasks.push(self.request_event_list());
@@ -6618,19 +6621,18 @@ impl RefBoxApp {
                 }
                 let source = self.reply_source();
                 if site_serves(self.current_site.kind, source) {
-                    let staged = self
-                        .edited_settings
-                        .as_ref()
-                        .and_then(|edited| edited.current_event_id.as_ref());
+                    let linked = self.current_event_id.as_ref().map(|event| InUse {
+                        event,
+                        has_schedule: self.schedule.is_some(),
+                    });
+                    let staged = self.edited_settings.as_ref().and_then(|edited| {
+                        Some(InUse {
+                            event: edited.current_event_id.as_ref()?,
+                            has_schedule: edited.schedule.is_some(),
+                        })
+                    });
                     let due = self.event_fetch_retries.take_due(now, |event, fetch| {
-                        still_wanted(
-                            &self.events,
-                            source,
-                            self.current_event_id.as_ref(),
-                            staged,
-                            event,
-                            fetch,
-                        )
+                        still_wanted(&self.events, source, &[linked, staged], event, fetch)
                     });
                     for (event_id, fetch) in due {
                         tasks.push(match fetch {
@@ -8667,10 +8669,19 @@ impl RefBoxApp {
                 self.event_list_retry.failed(Instant::now());
                 if unreachable {
                     self.events.portal_unreachable();
-                } else {
-                    self.events.portal_refused();
+                    return Task::none();
                 }
-                Task::none()
+                let source = self.active_source();
+                let was_awaited = self.events.awaiting_list(source);
+                self.events.portal_refused();
+                // The list already held is back in use, so what waited for it goes ahead, as
+                // in `RecvEventList`.
+                if was_awaited && !self.events.awaiting_list(source) {
+                    self.site_answered();
+                    self.refresh_shown_token()
+                } else {
+                    Task::none()
+                }
             }
             Message::EventFetchFailed {
                 event,
@@ -8715,7 +8726,12 @@ impl RefBoxApp {
                 // parked in its Q2.
                 let source = self.active_source();
                 let was_awaited = self.events.awaiting_list(source);
-                self.events.set_portal_list(e_map);
+                let staged = self
+                    .edited_settings
+                    .as_ref()
+                    .and_then(|edited| edited.current_event_id.as_ref());
+                self.events
+                    .set_portal_list(e_map, &[self.current_event_id.as_ref(), staged]);
                 // The token check of an open Settings page has been waiting for this.
                 if was_awaited {
                     self.site_answered();

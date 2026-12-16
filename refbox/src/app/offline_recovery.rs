@@ -129,21 +129,35 @@ impl EventFetchRetries {
     }
 }
 
-/// In use (linked or staged), held by `source`, and that piece still missing.
+/// An event in use, linked or staged, and whether that selection has its schedule.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct InUse<'a> {
+    pub(crate) event: &'a EventId,
+    pub(crate) has_schedule: bool,
+}
+
+/// In use, held by `source`, and that piece still missing. The schedule is asked of the
+/// selection, not of the store: picking an event again starts it without one, while the
+/// store still holds the copy from the first time.
 pub(crate) fn still_wanted(
     events: &EventStore,
     source: GameSource,
-    linked: Option<&EventId>,
-    staged: Option<&EventId>,
+    in_use: &[Option<InUse>],
     event: &EventId,
     fetch: EventFetch,
 ) -> bool {
-    let in_use = linked == Some(event) || staged == Some(event);
-    in_use
-        && events.get(source, event).is_some_and(|held| match fetch {
-            EventFetch::Schedule => held.schedule.is_none(),
-            EventFetch::Teams => held.teams.is_none(),
-        })
+    let mut selections = in_use.iter().flatten().filter(|used| used.event == event);
+    match fetch {
+        EventFetch::Schedule => {
+            events.owns(source, Some(event)) && selections.any(|used| !used.has_schedule)
+        }
+        EventFetch::Teams => {
+            selections.next().is_some()
+                && events
+                    .get(source, event)
+                    .is_some_and(|held| held.teams.is_none())
+        }
+    }
 }
 
 /// What the ACCESS TOKEN row knows about the key for the event shown.
@@ -243,6 +257,7 @@ mod test {
                 .iter()
                 .map(|p| (EventId::from_partial(p), event(p)))
                 .collect(),
+            &[],
         );
         store
     }
@@ -373,6 +388,14 @@ mod test {
         assert!(r.take_due(t + secs(60), |_, _| true).is_empty());
     }
 
+    /// An event in use whose selection has no schedule yet.
+    fn bare(event: &EventId) -> Option<InUse<'_>> {
+        Some(InUse {
+            event,
+            has_schedule: false,
+        })
+    }
+
     #[test]
     fn looking_at_another_event_keeps_the_linked_one_waiting() {
         let t = Instant::now();
@@ -383,7 +406,7 @@ mod test {
         r.unreachable(linked.clone(), Teams, t);
         r.unreachable(other, Schedule, t);
         let due = r.take_due(t + secs(15), |event, fetch| {
-            still_wanted(&store, Portal, Some(&linked), None, event, fetch)
+            still_wanted(&store, Portal, &[bare(&linked), None], event, fetch)
         });
         assert_eq!(due, vec![(linked, Teams)]);
     }
@@ -392,15 +415,25 @@ mod test {
     fn a_piece_is_wanted_until_it_has_loaded() {
         let mut store = portal_store(&["evt-A"]);
         let a = EventId::from_partial("evt-A");
-        let wanted =
-            |store: &EventStore, fetch| still_wanted(store, Portal, Some(&a), None, &a, fetch);
-        assert!(wanted(&store, Schedule));
-        assert!(wanted(&store, Teams));
-
+        let used = |has_schedule| {
+            [Some(InUse {
+                event: &a,
+                has_schedule,
+            })]
+        };
+        assert!(still_wanted(&store, Portal, &used(false), &a, Schedule));
+        assert!(!still_wanted(&store, Portal, &used(true), &a, Schedule));
+        assert!(still_wanted(&store, Portal, &used(true), &a, Teams));
         store.get_mut(Portal, &a).unwrap().teams = Some(BTreeMap::new());
-        assert!(wanted(&store, Schedule));
-        assert!(!wanted(&store, Teams));
+        assert!(!still_wanted(&store, Portal, &used(true), &a, Teams));
+    }
 
+    /// Picking an event again starts the selection without a schedule, while the store still
+    /// holds the one from the first time.
+    #[test]
+    fn an_event_picked_again_still_wants_its_schedule() {
+        let mut store = portal_store(&["evt-A"]);
+        let a = EventId::from_partial("evt-A");
         store.get_mut(Portal, &a).unwrap().schedule = Some(schedule::Schedule {
             event_id: a.clone(),
             games: Default::default(),
@@ -411,7 +444,18 @@ mod test {
             final_results_order: None,
             referees_by_game_number: None,
         });
-        assert!(!wanted(&store, Schedule));
+        let linked = Some(InUse {
+            event: &a,
+            has_schedule: true,
+        });
+        assert!(still_wanted(
+            &store,
+            Portal,
+            &[linked, bare(&a)],
+            &a,
+            Schedule
+        ));
+        assert!(!still_wanted(&store, Portal, &[linked, None], &a, Schedule));
     }
 
     #[test]
@@ -419,9 +463,15 @@ mod test {
         let store = portal_store(&["evt-A", "evt-B"]);
         let a = EventId::from_partial("evt-A");
         let b = EventId::from_partial("evt-B");
-        assert!(still_wanted(&store, Portal, Some(&b), Some(&a), &a, Teams));
-        assert!(!still_wanted(&store, Portal, Some(&b), None, &a, Teams));
-        assert!(!still_wanted(&store, Portal, None, None, &a, Teams));
+        assert!(still_wanted(
+            &store,
+            Portal,
+            &[bare(&b), bare(&a)],
+            &a,
+            Teams
+        ));
+        assert!(!still_wanted(&store, Portal, &[bare(&b), None], &a, Teams));
+        assert!(!still_wanted(&store, Portal, &[None, None], &a, Teams));
     }
 
     #[test]
@@ -430,20 +480,24 @@ mod test {
         store.adopt_custom(event("mine-1"));
         let a = EventId::from_partial("evt-A");
         let mine = EventId::from_partial("mine-1");
-        assert!(!still_wanted(&store, Manual, Some(&a), None, &a, Schedule));
+        assert!(!still_wanted(
+            &store,
+            Manual,
+            &[bare(&a), None],
+            &a,
+            Schedule
+        ));
         assert!(still_wanted(
             &store,
             Custom,
-            Some(&mine),
-            None,
+            &[bare(&mine), None],
             &mine,
             Schedule
         ));
         assert!(!still_wanted(
             &store,
             Portal,
-            Some(&mine),
-            None,
+            &[bare(&mine), None],
             &mine,
             Schedule
         ));
@@ -474,7 +528,7 @@ mod test {
         );
         // A custom site has no list to wait for.
         assert_eq!(token_row_before_the_list(&events, Custom), None);
-        events.set_portal_list(BTreeMap::new());
+        events.set_portal_list(BTreeMap::new(), &[]);
         assert_eq!(token_row_before_the_list(&events, Portal), None);
     }
 

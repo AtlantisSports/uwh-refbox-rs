@@ -109,7 +109,7 @@ timeouts-counted-per = AUSZEITEN
 game = SPIEL
 half = HALBZEIT
 minimum-brk-btwn-games = MIN. PAUSE
-    ZWISCHEN SPIELEN:
+    ZW. SPIELEN:
 ot-half-time-length = VERLÄNGERUNGS-
     PAUSENDAUER
 manual-games = MANUELLE SPIELE:

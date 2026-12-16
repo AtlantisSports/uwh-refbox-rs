@@ -109,8 +109,8 @@ game = MATCH
 half = PÉRIODE
 minimum-brk-btwn-games = PAUSE MIN. ENTRE
     LES MATCHS:
-ot-half-time-length = DURÉE DE LA PAUSE
-    A LA PROLONGATION
+ot-half-time-length = MI-TEMPS
+    PROLONGATION
 manual-games = MATCHS MANUELS:
 source-portal = { $portal } PORTAL
 source-custom = PERSONNALISÉ

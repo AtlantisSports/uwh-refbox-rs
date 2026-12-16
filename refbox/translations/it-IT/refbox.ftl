@@ -94,14 +94,14 @@ half-length-full = DURATA TEMPO:
 game-length = DURATA PARTITA:
 overtime-allowed = TEMPI SUPPL.
     CONSENTITI:
-sudden-death-allowed = MORTE IMPROVVISA
+sudden-death-allowed = MORTE IMPROVV.
     CONSENTITA:
 half-time-length = DURATA
     INTERVALLO:
 pre-ot-break-length = PAUSA PRE
     SUPPLEMENTARI:
-pre-sd-break-length = PAUSA PRE
-    MORTE IMPROVVISA:
+pre-sd-break-length = PAUSA PRE MORTE
+    IMPROVVISA:
 ot-half-length = DURATA TEMPO
     SUPPLEMENTARE:
 timeouts-counted-per = TIME-OUT

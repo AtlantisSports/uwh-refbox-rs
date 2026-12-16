@@ -105,8 +105,8 @@ timeouts-counted-per = MGA TIMEOUT
     BIBILANGIN PER:
 game = LARO
 half = KALAHATI
-minimum-brk-btwn-games = PINAKAMALIIT NA PAHINGA
-    SA PAGITAN NG MGA LARO:
+minimum-brk-btwn-games = MIN. PAHINGA SA
+    PAGITAN NG LARO:
 ot-half-time-length = HABA NG PAHINGA
     SA OVERTIME
 manual-games = MANUAL NA LARO:

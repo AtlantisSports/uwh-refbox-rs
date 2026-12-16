@@ -357,7 +357,9 @@ pub use container::{
 };
 
 pub mod text;
-pub use text::{black_text, green_text, orange_text, red_text, white_text, yellow_text};
+pub use text::{
+    background_text, black_text, green_text, orange_text, red_text, white_text, yellow_text,
+};
 
 pub mod svg;
 pub use svg::{black_svg, blue_svg, disabled_svg, white_svg};

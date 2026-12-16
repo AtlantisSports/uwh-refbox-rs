@@ -290,8 +290,11 @@ pub(in super::super) fn build_score_confirmation_page<'a>(
         _ => String::new(),
     };
     let headings = column![
-        fit_text(fl!("confirm-final-score")).height(Length::Shrink),
+        fit_text(fl!("confirm-final-score"))
+            .style(background_text)
+            .height(Length::Shrink),
         fit_text(countdown)
+            .style(background_text)
             .size(SMALL_TEXT)
             .height(Length::Fixed(CONFIRM_COUNTDOWN_HEIGHT)),
     ]
@@ -325,6 +328,7 @@ pub(in super::super) fn build_score_confirmation_page<'a>(
     };
     let footer = row![
         fit_text(note)
+            .style(background_text)
             .size(SMALL_TEXT)
             .align_x(Horizontal::Right)
             .width(Length::FillPortion(2))
@@ -380,6 +384,7 @@ fn make_confirm_team_row<'a>(
             .height(Length::Fixed(MIN_BUTTON_SIZE)),
         change("-", false),
         fit_text(score.to_string())
+            .style(background_text)
             .size(LARGE_TEXT)
             .no_wrap()
             .width(Length::Fixed(CONFIRM_SCORE_WIDTH))

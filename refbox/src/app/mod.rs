@@ -6301,9 +6301,7 @@ impl RefBoxApp {
                     } => self.foul_edit.is_deleted(color, index).ok(),
                     _ => None,
                 };
-                if is_deleted == Some(false) {
-                    self.entry_opened_with = Some((page, init_val));
-                }
+                self.entry_opened_with = entry_to_compare(page, init_val, is_deleted);
                 self.app_state = AppState::KeypadPage(page, init_val);
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()

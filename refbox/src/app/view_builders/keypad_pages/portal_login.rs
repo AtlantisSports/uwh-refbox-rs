@@ -57,8 +57,8 @@ pub(super) fn make_portal_login_page<'a>(
 }
 
 /// Returns true once a code has been typed. `0` is how the page opens, and no
-/// code is lost by refusing it: the Portal's codes are six digits and never
-/// begin with 0.
+/// code is lost by refusing it: neither the Portal nor a custom site may issue a
+/// code that begins with 0 ("No leading zeros", `docs/third-party-integration.md`).
 fn portal_login_can_commit(code: u32) -> bool {
     code > 0
 }

@@ -65,6 +65,17 @@ struct EntryFooter {
     unchanged: bool,
 }
 
+/// What an entry page is compared against while it is open. `is_deleted` is `None`
+/// when the page does not hold an existing entry. An entry marked deleted is not
+/// compared: applying it unchanged restores it, so it always has something to apply.
+pub(crate) fn entry_to_compare(
+    page: KeypadPage,
+    player_num: u32,
+    is_deleted: Option<bool>,
+) -> Option<(KeypadPage, u32)> {
+    (is_deleted == Some(false)).then_some((page, player_num))
+}
+
 /// Whether an existing penalty, foul or warning still reads as it did when it was
 /// opened, so there is nothing to apply. `opened` is `None` for a new entry and
 /// for one marked deleted, which always have something to apply.
@@ -164,9 +175,8 @@ pub(in super::super) fn build_keypad_page<'a>(
                 Length::Shrink
             }),
             match page {
-                // A goal opened here is always a new one, so never unchanged.
                 KeypadPage::AddScore { color, team_score } =>
-                    make_score_add_page(color, team_score, player_num, false),
+                    make_score_add_page(color, team_score, player_num),
                 KeypadPage::Penalty(origin, color, kind, foul) => {
                     make_penalty_edit_page(
                         EntryFooter {
@@ -287,8 +297,8 @@ const NO_PLAYER_VALUE: &str = "-";
 /// Which pages name a player comes from `PanelRole`, so it cannot drift from
 /// `panel_role`, the single source of truth for that. On the Game Number page
 /// `0` means no number. The other non-player pages keep their real digits,
-/// including `0`: zero timeouts per half is a legitimate setting, and a portal
-/// login code may begin with `0`.
+/// including `0`: zero timeouts per half is a legitimate setting, and the login
+/// page opens at `0`.
 fn panel_value(page: &KeypadPage, role: PanelRole, player_num: u32) -> String {
     let zero_is_no_number = role.is_player_page() || matches!(page, KeypadPage::GameNumber(_));
     if zero_is_no_number && player_num == 0 {
@@ -582,6 +592,23 @@ mod tests {
             assert!(!entry_unchanged(None, &page, 0), "{page:?}");
             assert!(!entry_unchanged(None, &page, 7), "{page:?}");
         }
+    }
+
+    /// A deleted entry opened and applied as it stands must count as changed, or DONE
+    /// would close the page and leave the entry deleted.
+    #[test]
+    fn only_an_existing_entry_not_marked_deleted_is_compared() {
+        let page = penalty(
+            GameColor::Black,
+            PenaltyKind::OneMinute,
+            Infraction::StickInfringement,
+        );
+        assert_eq!(entry_to_compare(page, 7, Some(false)), Some((page, 7)));
+        assert_eq!(entry_to_compare(page, 7, Some(true)), None);
+        assert_eq!(entry_to_compare(page, 7, None), None);
+
+        let deleted = entry_to_compare(page, 7, Some(true));
+        assert!(!entry_unchanged(deleted.as_ref(), &page, 7));
     }
 
     /// Each field differing on its own is a change, and the page as it was opened

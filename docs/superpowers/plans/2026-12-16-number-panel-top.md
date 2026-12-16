@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** BUILT 2026-12-16. PLAN APPROVED by the PO the same day ("1", as written, Rugby's number pad included). PO walk: not done yet.
+**Status:** BUILT 2026-12-16. PLAN APPROVED by the PO the same day ("1", as written, Rugby's number pad included). PO walk passed the same day, 6v6 and 3v3.
 
 **Goal:** On the player pages (goal, foul, warning, penalty) the number buttons sit directly under "PLAYER NUMBER:", and spare height goes below them.
 

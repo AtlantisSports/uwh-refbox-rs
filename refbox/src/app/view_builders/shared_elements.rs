@@ -2164,7 +2164,7 @@ const FOUL_NUMBER_GAP: f32 = 4.0;
 
 /// One foul in the FOULS AND WARNINGS summary's column layout: the foul's
 /// short name and, for a team foul, the player number, in the team's colour
-/// (blue for an equal foul). It fills the size the column layout gives it.
+/// (blue for an equal foul). The caller sets its width; its height is fixed.
 ///
 /// Every foul name on the page is drawn at one size: `names` holds each name
 /// the page shows, and the name is sized so that all of them fit its box

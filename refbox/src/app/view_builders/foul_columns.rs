@@ -20,7 +20,7 @@ use std::{cell::RefCell, ops::Range, slice};
 /// Height of one foul cell.
 pub(super) const CELL_HEIGHT: f32 = 23.0;
 /// Widest a foul cell is ever drawn.
-pub(super) const NORMAL_CELL_WIDTH: f32 = 220.0;
+pub(super) const MAX_CELL_WIDTH: f32 = 220.0;
 
 /// How many cells fit, one above the other, in a box `height` tall. Always at
 /// least one, so a tiny or unmeasured box can still page through every foul.
@@ -96,13 +96,13 @@ pub(super) fn foul_page(count: usize, lines_fit: usize, top_line: usize) -> Foul
 }
 
 /// Width of each of `columns` cells sharing a line `box_width` wide: an equal
-/// share of what the gaps leave, up to `NORMAL_CELL_WIDTH`.
+/// share of what the gaps leave, up to `MAX_CELL_WIDTH`.
 pub(super) fn cell_width(columns: usize, box_width: f32) -> f32 {
     let columns = columns.max(1);
     let gaps = (columns - 1) as f32 * SPACING;
-    // Both bounds are constants with 0.0 < NORMAL_CELL_WIDTH, so `clamp`
+    // Both bounds are constants with 0.0 < MAX_CELL_WIDTH, so `clamp`
     // cannot panic.
-    ((box_width - gaps) / columns as f32).clamp(0.0, NORMAL_CELL_WIDTH)
+    ((box_width - gaps) / columns as f32).clamp(0.0, MAX_CELL_WIDTH)
 }
 
 /// Fills the space it is given with whatever `build` returns for that size.

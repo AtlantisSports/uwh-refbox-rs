@@ -987,7 +987,8 @@ Remote layout (a row of source buttons, then three full-width rows):
   `refbox/src/app/mod.rs:3033`, CANCEL baseline `refbox/src/app/mod.rs:3167`
 - **SCR-GAMEOPTS-14** · "EVENT:" `event` with the event's name, "None Selected" `none-selected`, or
   "Loading..." `loading` · Opens the event list · Remote layout, Portal held (a custom site shows SITE
-  here instead). Reads "Loading..." and is greyed until the Portal event list has arrived · Select
+  here instead). Reads "Loading..." and is greyed until the Portal event list has arrived, which is
+  asked for again by itself until it does (BEH-PORTAL-05) · Select
   list, events (SCR-PICKLIST) · `refbox/src/app/view_builders/configuration.rs:1023`, label
   `configuration.rs:836`, press `configuration.rs:848`
 - **SCR-GAMEOPTS-15** · "SITE:" `custom-site` with the custom site address as last applied, shown in
@@ -996,10 +997,15 @@ Remote layout (a row of source buttons, then three full-width rows):
   layout, custom site held, in place of EVENT. Always pressable · Site URL page (SCR-SITEURL) ·
   `refbox/src/app/view_builders/configuration.rs:1012`
 - **SCR-GAMEOPTS-16** · "ACCESS TOKEN:" `access-token` with a status box: "Connected"
-  `access-token-connected` (green), "Tap to Connect" `access-token-tap-to-connect` (red), or
-  "Checking..." `access-token-checking` (grey) · Shows whether the refbox holds a working access key
-  for the held event; tapping opens the login page to enter a code. A rejected key (red) also greys
-  COURT and GAME · Remote layout. Pressable, and showing a status, only when an event is held;
+  `access-token-connected` (green), "Tap to Connect" `access-token-tap-to-connect` (red),
+  "Checking..." `access-token-checking` (grey), or "No Connection" `access-token-no-connection` (grey)
+  · Shows whether the refbox holds a working access key for the held event; tapping opens the login
+  page to enter a code. Red means the site rejected the key (any error answer counts, a server error
+  included) or no key is held, and also greys COURT and GAME. "No Connection" means the site could not
+  be reached, so nothing is known about the key: COURT and GAME stay usable, and the key is checked
+  again every 15 seconds while this page is open, with the label left as it is during each check. A
+  login attempt that cannot reach the site ends on "No Connection", or on red when no key is held ·
+  Remote layout. Pressable, and showing a status, only when an event is held;
   otherwise the box is blank and greyed. Tapping during a game opens SCR-CONFIRM-11 instead ·
   Portal login page (SCR-PORTALLOGIN), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
   `configuration.rs:908`, `configuration.rs:933`, game check `refbox/src/app/mod.rs:5840`
@@ -3215,7 +3221,7 @@ being retried and expired; items that also run in Beep Test say so in their mode
   greyed; the site not reached, or the request refused before leaving the computer: a red tile only,
   with REFRESH still usable, cleared by the next check that reaches the site. Nothing else is shown.
   The key is also checked, separately, when Settings is opened, an event is picked and the site
-  changes (SCR-GAMEOPTS-16) · 6v6 / 3v3 / Rugby / Beep Test (custom site) · SCR-BANNER-08,
+  changes, and every 15 seconds while Game Options shows "No Connection" (SCR-GAMEOPTS-16) · 6v6 / 3v3 / Rugby / Beep Test (custom site) · SCR-BANNER-08,
   SCR-PORTALDETAIL-04,
   SCR-GAMEOPTS-16, SCR-GAMEINFO-04, SCR-GAMEINFO-06 · timing
   `refbox/src/portal_manager/health.rs:20`, `refbox/src/portal_manager/health.rs:24`,
@@ -3225,17 +3231,20 @@ being retried and expired; items that also run in Beep Test say so in their mode
 
 - **BEH-PORTAL-05** · The Portal event list. It is fetched at launch whatever the source (in Beep Test
   too), and on every switch into the Portal: a source-button tap, or turning MANUAL GAMES off when it
-  returns to the Portal. It is never fetched on a timer. It asks for at most 100 events whose schedule
+  returns to the Portal. While the source is the Portal, in use or held in Settings, a failed fetch is
+  repeated 15 seconds after it ended, until the list has loaded; after that it is never fetched on a
+  timer. It asks for at most 100 events whose schedule
   is published and which are in progress or upcoming; launched with `--all-events` it asks the Portal
   for its "Past" events instead (UNCONFIRMED: whether the Portal then returns past events only or
-  every event). A failed fetch is logged only and EVENT keeps reading "Loading...". Note: after a
-  launch without network the list is not fetched again until a switch into the Portal, and until it
-  has arrived a Portal schedule that does arrive (for example from REFRESH) is thrown away with a log
-  line · 6v6 / 3v3 / Rugby (fetched in Beep Test, never used) · SCR-GAMEOPTS-14, SCR-PICKLIST-02 ·
+  every event). A failed fetch is logged only and EVENT keeps reading "Loading...". Note: until the
+  list has arrived a Portal schedule that does arrive (for example from REFRESH) is thrown away with a
+  log line; when the list arrives the linked event's schedule and teams are fetched (BEH-PORTAL-06) ·
+  6v6 / 3v3 / Rugby (fetched in Beep Test, never used) · SCR-GAMEOPTS-14, SCR-PICKLIST-02 ·
   `refbox/src/app/mod.rs:2366`, request `uwh-common/src/uwhportal/mod.rs:682`, launch
   `refbox/src/app/mod.rs:5017`, switch `refbox/src/app/mod.rs:3134`, MANUAL GAMES
   `refbox/src/app/mod.rs:7442`, flag `refbox/src/main.rs:159`, schedule thrown away
-  `refbox/src/app/mod.rs:8409`
+  `refbox/src/app/mod.rs:8409`, repeat rule `event_list_retry_due` in
+  `refbox/src/app/offline_recovery.rs`
 
 - **BEH-PORTAL-06** · Teams and schedule. Picking a Portal event fetches its team list and its schedule
   (the schedule only when a key is held for it). A custom site's are fetched when it is adopted: on a
@@ -3244,10 +3253,16 @@ being retried and expired; items that also run in Beep Test say so in their mode
   when its result is recorded; by
   REFRESH; after a successful login; after RESTART; when an APPLY moves the refbox onto the Portal with
   an event already staged; and at launch for a restored Portal link, once the event list has arrived
-  and only if the event is in it. It is never fetched on a timer. Each schedule fetch also asks the site
+  and only if the event is in it. When the site could not be reached and the schedule or the team list
+  is still missing, the missing one is asked for again 15 seconds after the last attempt ended, until
+  it loads. This holds for the Portal and custom sites, and only for the event in use. A site that
+  answers, even with an error, is not asked again. A schedule or team list already loaded is never
+  fetched on a timer. Each schedule fetch also asks the site
   for referee names; if that fails the schedule still loads and referees show "-". A failed schedule
   fetch changes nothing and shows nothing (REFRESH stops spinning). A schedule that arrives while TIME
-  EDIT is open is held and applied when the page closes. What a new schedule does to the next game and
+  EDIT is open is held and applied when the page closes. One that arrives while Settings is open is
+  stored, and the next game is left alone; if the game remembered from the last session was still
+  waiting for it, that game gets its start time and timing when Settings closes. What a new schedule does to the next game and
   the break clock is under GAME-FLOW (BEH-GAME-FLOW-14, -15, -19, -20) · 6v6 / 3v3 / Rugby ·
   SCR-PICKLIST-02, SCR-GAMEINFO-04, SCR-GAMEINFO-05 · pick `refbox/src/app/mod.rs:7222`, custom
   `refbox/src/app/mod.rs:3010`, `refbox/src/app/mod.rs:5021`, game end `refbox/src/app/mod.rs:3388` (not
@@ -3255,7 +3270,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   REFRESH `refbox/src/app/mod.rs:6234`, login `refbox/src/app/mod.rs:8547`, RESTART
   `refbox/src/app/mod.rs:2201`, APPLY `refbox/src/app/mod.rs:6494`, restore
   `refbox/src/app/mod.rs:8063`, referee names `refbox/src/app/mod.rs:2509`, held
-  `refbox/src/app/mod.rs:8150`
+  `refbox/src/app/mod.rs:8150`, repeat rule `still_wanted` in `refbox/src/app/offline_recovery.rs`,
+  Settings closing `restore_waits_on_settings` in `refbox/src/app/mod.rs`
 
 - **BEH-PORTAL-07** · Rosters (cap numbers for the player grid). When a schedule arrives, the roster of
   every team named in it that the refbox does not already hold is fetched, once per team per run of

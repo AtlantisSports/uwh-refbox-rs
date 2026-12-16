@@ -279,6 +279,28 @@ new one. The game-in-progress refusal still comes first and is unchanged.
 
 PO rulings of 2026-11-06. Built on `fix/refbox/manual-dead-end-results-waiting`.
 
+### Amendment 2026-12-16 — data that could not be fetched is asked for again
+
+A refbox started without internet asked for the event list once and never again,
+so REFRESH did nothing until a restart. Three rules now apply.
+
+- **The event list** is asked for again 15 seconds after the last attempt ended,
+  while the source is the Portal (in use, or staged in Settings), until it has
+  loaded. The 2026-08-27 request at launch, whatever the source, is unchanged.
+- **The schedule and team list of the event in use**, on the Portal or a custom
+  site, are asked for again on the same wait when the site could not be reached
+  and that piece is still missing. A site that answers with an error is not asked
+  again, so a custom site that serves no team list is not asked for ever.
+- **A remembered game** whose schedule arrives while Settings is open gets its
+  start time and timing when Settings closes.
+
+The ACCESS TOKEN row gains a fourth state, grey "No Connection", for a site that
+could not be reached. It leaves COURT and GAME usable; only a rejected or missing
+token locks them.
+
+PO rulings of 2026-12-16. See
+`docs/superpowers/specs/2026-12-16-offline-recovery-design.md`.
+
 ### What is not in scope for this ADR
 
 - Persisting `using_uwhportal` across sessions in `config.toml` (currently

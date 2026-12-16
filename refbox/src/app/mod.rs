@@ -1096,6 +1096,18 @@ fn portal_detail_close_target(ret: Option<ConfigPage>) -> AppState {
     }
 }
 
+/// Where leaving a page that can be open without Settings lands: back on
+/// `page` while Settings is open, or on the page the app opens on otherwise.
+/// The startup rollback notice opens the Updates page on its own, and a
+/// Settings page cannot be drawn without the Settings edit copy.
+fn settings_page_or_home(page: ConfigPage, settings_open: bool, mode: Mode) -> AppState {
+    if settings_open {
+        AppState::EditGameConfig(page)
+    } else {
+        home_page(mode)
+    }
+}
+
 /// Where Back on the Power page lands: the main Settings page it is opened
 /// from, or the main page if no Settings edit copy exists. Leaving the copy
 /// behind made the app act as if Settings were still open.
@@ -7047,7 +7059,11 @@ impl RefBoxApp {
                         | UpdateUiState::UpToDate
                         | UpdateUiState::UpdateAvailable
                         | UpdateUiState::Error(_) => {
-                            self.app_state = AppState::EditGameConfig(ConfigPage::App);
+                            self.app_state = settings_page_or_home(
+                                ConfigPage::App,
+                                self.edited_settings.is_some(),
+                                self.config.mode,
+                            );
                             trace!("AppState changed to {:?}", self.app_state);
                         }
                     }
@@ -7831,15 +7847,16 @@ impl RefBoxApp {
                 // returns the operator to the page it was raised from. Nothing
                 // was changed, so there is nothing to undo. The Updates page can
                 // be reached at startup without opening settings, so with no
-                // staged settings there is no page to return to: go to MainPage.
+                // staged settings there is no page to return to: go to the page the
+                // app opens on.
                 if let AppState::ConfirmationPage(ConfirmationKind::RestartLockedByGame(page)) =
                     self.app_state
                 {
-                    self.app_state = if self.edited_settings.is_none() {
-                        AppState::MainPage
-                    } else {
-                        AppState::EditGameConfig(page)
-                    };
+                    self.app_state = settings_page_or_home(
+                        page,
+                        self.edited_settings.is_some(),
+                        self.config.mode,
+                    );
                     trace!("AppState changed to {:?}", self.app_state);
                     return Task::none();
                 }
@@ -16082,5 +16099,40 @@ mod home_page_tests {
         for mode in [Mode::Hockey6V6, Mode::Hockey3V3, Mode::Rugby] {
             assert!(matches!(home_page(mode), AppState::MainPage), "{mode:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod settings_page_or_home_tests {
+    use super::*;
+
+    #[test]
+    fn with_settings_open_the_page_is_returned() {
+        for mode in [Mode::Hockey6V6, Mode::Hockey3V3, Mode::Rugby] {
+            assert!(
+                matches!(
+                    settings_page_or_home(ConfigPage::App, true, mode),
+                    AppState::EditGameConfig(ConfigPage::App)
+                ),
+                "{mode:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn with_settings_closed_no_settings_page_is_opened() {
+        for mode in [Mode::Hockey6V6, Mode::Hockey3V3, Mode::Rugby] {
+            assert!(
+                matches!(
+                    settings_page_or_home(ConfigPage::App, false, mode),
+                    AppState::MainPage
+                ),
+                "{mode:?}"
+            );
+        }
+        assert!(matches!(
+            settings_page_or_home(ConfigPage::App, false, Mode::BeepTest),
+            AppState::BeepTestPage
+        ));
     }
 }

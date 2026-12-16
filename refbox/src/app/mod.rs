@@ -3579,6 +3579,21 @@ impl RefBoxApp {
         )
     }
 
+    /// Both teams' cap numbers as the player picker offers them now. The screen
+    /// and the team buttons both read this, so they cannot disagree about which
+    /// numbers are on a team's list.
+    ///
+    /// Between games the roster is read live so a roster arriving mid-break
+    /// appears; during play the kickoff copy is used as-is, which is also why
+    /// this is a Cow rather than an owned clone -- the mid-game path allocates
+    /// nothing per frame. See `picker_roster_game`.
+    fn picker_rosters(&self) -> Cow<'_, BlackWhiteBundle<Vec<u8>>> {
+        match picker_roster_game(&self.snapshot) {
+            Some(game_num) => Cow::Owned(self.rosters_for_game(game_num)),
+            None => Cow::Borrowed(&self.game_rosters),
+        }
+    }
+
     /// Push the selected court's game list into the engine, so a catch-up after the
     /// machine has slept can find the true schedule position. The engine otherwise
     /// knows only about the *next* game and cannot cross a game boundary.
@@ -6337,6 +6352,40 @@ impl RefBoxApp {
                 Task::none()
             }
             Message::ChangeColor(new_color) => {
+                let (old_color, old_num) = match self.app_state {
+                    AppState::KeypadPage(
+                        KeypadPage::AddScore { color, .. }
+                        | KeypadPage::Penalty(_, color, _, _)
+                        | KeypadPage::WarningAdd { color, .. },
+                        player_num,
+                    ) => (Some(color), player_num),
+                    AppState::KeypadPage(KeypadPage::FoulAdd { color, .. }, player_num) => {
+                        (color, player_num)
+                    }
+                    _ => {
+                        unreachable!()
+                    }
+                };
+                // Decided before the colour changes: it depends on what the panel
+                // was showing for the old team.
+                let new_num = match new_color {
+                    Some(new_color) => {
+                        let rosters = self.picker_rosters();
+                        let old_team: &[u8] = match old_color {
+                            Some(old_color) => &rosters[old_color],
+                            None => &[],
+                        };
+                        number_after_team_tap(
+                            old_num,
+                            old_team,
+                            &rosters[new_color],
+                            self.config.mode,
+                            self.config.keypad_numbers_forced(),
+                        )
+                    }
+                    // An equal foul names no player.
+                    None => 0,
+                };
                 match self.app_state {
                     AppState::KeypadPage(
                         KeypadPage::AddScore { ref mut color, .. },
@@ -6351,35 +6400,18 @@ impl RefBoxApp {
                         ref mut player_num,
                     ) => {
                         *color = new_color.expect("Invalid color value");
-                        // A number chosen for one team means nothing on the
-                        // other — #7 is a different person on each roster.
-                        *player_num = 0;
+                        *player_num = new_num;
                     }
                     AppState::KeypadPage(
                         KeypadPage::FoulAdd { ref mut color, .. },
                         ref mut player_num,
                     ) => {
                         *color = new_color;
-                        *player_num = 0;
+                        *player_num = new_num;
                     }
                     _ => {
                         unreachable!()
                     }
-                }
-                // The number was just cleared; with cap numbers off it cannot be
-                // re-entered, so the warning must become a team warning to be saved.
-                if let AppState::KeypadPage(
-                    KeypadPage::WarningAdd {
-                        ref mut team_warning,
-                        ..
-                    },
-                    _,
-                ) = self.app_state
-                {
-                    *team_warning = team_warning_after_team_tap(
-                        *team_warning,
-                        self.config.collect_scorer_cap_num,
-                    );
                 }
                 trace!("AppState changed to {:?}", self.app_state);
                 Task::none()
@@ -10217,14 +10249,7 @@ impl RefBoxApp {
                 indices
             ),
             AppState::KeypadPage(page, player_num) => {
-                // Between games the roster is read live so a roster arriving
-                // mid-break appears; during play the kickoff copy is used as-is,
-                // which is also why this is a Cow rather than an owned clone --
-                // the mid-game path allocates nothing per frame.
-                let rosters = match picker_roster_game(&self.snapshot) {
-                    Some(game_num) => Cow::Owned(self.rosters_for_game(game_num)),
-                    None => Cow::Borrowed(&self.game_rosters),
-                };
+                let rosters = self.picker_rosters();
                 build_keypad_page(
                     data,
                     page,

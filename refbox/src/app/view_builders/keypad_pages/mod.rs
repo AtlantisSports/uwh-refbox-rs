@@ -36,11 +36,10 @@ use foul_add::*;
 
 mod warning_add;
 use warning_add::*;
-pub(crate) use warning_add::{
-    initial_team_warning, team_warning_after_team_tap, team_warning_toggle_allowed,
-};
+pub(crate) use warning_add::{initial_team_warning, team_warning_toggle_allowed};
 
 mod player_grid;
+pub(crate) use player_grid::number_after_team_tap;
 use player_grid::*;
 
 mod portal_login;

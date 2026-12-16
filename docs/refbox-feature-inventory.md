@@ -567,10 +567,15 @@ banner and the timeout ribbon.
   kick-off is used); and the number already entered, if any, is on that roster. Otherwise the number
   pad is shown · — · `refbox/src/app/view_builders/keypad_pages/player_grid.rs:115`,
   `player_grid.rs:394`, size limit `player_grid.rs:89`, roster choice `refbox/src/app/mod.rs:9481`
-- **SCR-KEYPAD-04** · Tapping a team button clears the number · Tapping either team button on a player
-  page (the chosen one included) resets the number to none, because a number means a different person
-  on each roster · Player pages · — ·
-  `refbox/src/app/mod.rs:5925`, reset `refbox/src/app/mod.rs:5942`
+- **SCR-KEYPAD-04** · Tapping a team button keeps the number, with one exception · The number is
+  cleared only when the player grid (SCR-KEYPAD-03) was showing for the old team and the new team has a
+  grid without that number. It is kept when the number pad was showing, when the number is on the new
+  team's grid, when the new team has no grid (the number pad appears with the number in it), and when the
+  team tapped is already chosen. A cleared number is not remembered: going back to the first team does
+  not bring it back. A team warning still holds its number (SCR-ADDWARNING-02), and the same rule applies
+  to it. Choosing "=" on the Add Foul page always clears the number · Player pages · — ·
+  `refbox/src/app/mod.rs:6158`, rule
+  `refbox/src/app/view_builders/keypad_pages/player_grid.rs:143`
 
 ### Add Score page (scorer entry)
 
@@ -1728,10 +1733,10 @@ or the number pad as SCR-KEYPAD-03 sets out, and is greyed with TEAM WARNING on 
 NUMBER is NO.
 
 - **SCR-ADDWARNING-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose the
-  team; the chosen one is highlighted. Tapping a team button (even the chosen one) clears the player
-  number (SCR-KEYPAD-04) · Always
-  · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:74`, `warning_add.rs:82`, handler
-  `refbox/src/app/mod.rs:5936`
+  team; the chosen one is highlighted. The player number is kept or cleared as SCR-KEYPAD-04 sets out ·
+  Always
+  · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:78`, `warning_add.rs:89`, handler
+  `refbox/src/app/mod.rs:6158`
 - **SCR-ADDWARNING-02** · "TEAM / WARNING" `team-warning-line-1` + `team-warning-line-2` (blue, between
   the two team buttons) · Makes it a team warning, with no player. Turning it on greys the keypad panel;
   tap again to turn it off. Highlighted while on. Note: unlike TEAM SCORE (SCR-ADDSCORE-02), turning
@@ -1739,11 +1744,12 @@ NUMBER is NO.
   and comes back into use if TEAM WARNING is turned off. A team warning is saved without it · Always
   shown. When TRACK CAP NUMBER is NO it cannot be tapped (it still shows highlighted while on), and a
   new warning opens with it already on; a warning being edited keeps what it was saved as, its number
-  included. Tapping a team button clears the number (SCR-KEYPAD-04) and, when TRACK CAP NUMBER is NO,
-  makes it a team warning · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:83`, style
-  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7436`, no toggling without cap numbers
-  `refbox/src/app/mod.rs:7447`, opens as a team warning `refbox/src/app/mod.rs:5940`, team tap
-  `refbox/src/app/mod.rs:6056`, saved without a number `refbox/src/app/mod.rs:5695`
+  included. Tapping a team button never turns TEAM WARNING on or off; what it does to the number is
+  SCR-KEYPAD-04, so with TRACK CAP NUMBER at NO a warning saved with a number keeps it when its team is
+  changed · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:83`, style
+  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7600`, no toggling without cap numbers
+  `refbox/src/app/mod.rs:7611`, opens as a team warning `refbox/src/app/mod.rs:6080`, team tap
+  `refbox/src/app/mod.rs:6158`, saved without a number `refbox/src/app/mod.rs:5920`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
   reading "Infraction: Make selection" `select-infraction` until one is chosen; then two rows of six
   picture buttons, one per infraction, in the order Unknown ("?"), Stick Foul, Illegal Advance, Sub
@@ -1784,10 +1790,10 @@ foul being edited keeps its number).
 
 - **SCR-ADDFOUL-01** · "BLACK" `dark-team-name-caps`, "=" (a fixed symbol, not translated, on blue) and
   "WHITE" `light-team-name-caps` · Choose who the foul is against: a team, or "=" for an equal foul
-  with no player. The chosen one is highlighted. Tapping any of the three (even the chosen one) clears
-  the player number (SCR-KEYPAD-04) ·
+  with no player. The chosen one is highlighted. "=" clears the player number; a team button keeps or
+  clears it as SCR-KEYPAD-04 sets out ·
   Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:67`, `foul_add.rs:70`,
-  `foul_add.rs:76`, handler `refbox/src/app/mod.rs:5945`
+  `foul_add.rs:76`, handler `refbox/src/app/mod.rs:6158`
 - **SCR-ADDFOUL-02** · Infraction picker with its name bar, exactly as SCR-ADDWARNING-03 ("Infraction:
   { name }" `infraction`, "Make selection" `select-infraction` until one is chosen) · Choose the
   infraction · Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:82`

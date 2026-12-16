@@ -14,7 +14,6 @@ pub(super) fn make_score_add_page<'a>(
     color: GameColor,
     team_score: bool,
     player_num: u32,
-    unchanged: bool,
 ) -> Element<'a, Message> {
     let (black_style, white_style): (StyleFn, StyleFn) = match color {
         GameColor::Black => (black_selected_button, white_button),
@@ -27,11 +26,12 @@ pub(super) fn make_score_add_page<'a>(
         blue_button
     };
 
+    // Always a new goal, never an edit of one already held, so never DONE.
     let confirm = confirm_button(
-        !unchanged,
+        true,
         score_add_can_commit(team_score, player_num)
             .then_some(Message::AddScoreComplete { canceled: false }),
-        Some(Message::AddScoreComplete { canceled: true }),
+        None,
     );
 
     column![
@@ -51,7 +51,7 @@ pub(super) fn make_score_add_page<'a>(
         .spacing(SPACING),
         vertical_space(),
         row![
-            make_chrome_button(cancel_or_back_label(!unchanged))
+            make_chrome_button(fl!("cancel"))
                 .style(red_button)
                 .width(Length::Fill)
                 .on_press(Message::AddScoreComplete { canceled: true }),

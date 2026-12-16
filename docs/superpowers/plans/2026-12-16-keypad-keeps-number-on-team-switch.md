@@ -139,3 +139,4 @@ Needs two teams with lists sharing a #7, one number only White has, and one page
 - The failing-test runs were skipped: they would only have shown that the new function did not exist yet.
 - Task 2 groups arguments to stay inside clippy's limit of seven: `build_keypad_page` takes `KeypadOriginals`, and the penalty and warning pages take `EntryFooter` instead of `origin`.
 - A team warning switched off, given a number and switched on again reads CANCEL / APPLY, though it would save the same warning.
+- After the code review: the goal page no longer takes `unchanged` (it was always false), and the choice of which entries are compared moved into `entry_to_compare`, with a test.

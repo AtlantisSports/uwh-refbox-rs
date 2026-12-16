@@ -218,7 +218,8 @@ Observable by the human, on a linked event (the San Diego Beach Bash sandbox, `e
    that team only, and the number already selected is cleared. *(Superseded 2026-12-16: it is now
    kept. See `docs/superpowers/plans/2026-12-16-keypad-keeps-number-on-team-switch.md`.)*
 3. Tap a number, then tap it again: selection clears; on the goal page pressing DONE then
-   records a team goal, as it does today.
+   records a team goal, as it does today. *(Superseded: the button is now APPLY, greyed until a
+   number or TEAM SCORE is chosen.)*
 4. Record a foul from the grid and confirm the penalty/foul list shows that number.
 5. Switch to 3v3 and to UWR: 2-row and 5-row grids, same button size, no clipping against the
    timeout ribbon.

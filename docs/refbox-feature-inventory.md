@@ -2075,7 +2075,7 @@ since the schedule last finished (`refbox/src/app/mod.rs:8774`, cleared at
 ### Beep Test screen
 
 How you reach it: the screen the app opens on in Beep Test mode (`refbox/src/app/mod.rs:4806`); also
-BACK on the Beep Test settings page (SCR-BEEPSETTINGS-07). Built by
+BACK, CANCEL or DONE on the Beep Test settings page (SCR-BEEPSETTINGS-07, -08). Built by
 `refbox/src/app/view_builders/beep_test.rs:45`; called from `refbox/src/app/mod.rs:9614`. It has no
 title. Layout: three readout tiles across the top, the levels table below them, and three buttons
 along the bottom.
@@ -2162,17 +2162,19 @@ player display brightness here.
 - **SCR-BEEPSETTINGS-06** · Layout preview (a picture, no text) · Shows how the player display looks
   in the layout DISPLAY LAYOUT shows · Always · — ·
   `refbox/src/app/view_builders/beep_test_settings.rs:106`, pictures `beep_test_settings.rs:982`
-- **SCR-BEEPSETTINGS-07** · "BACK" `back` (red) · Leaves settings and drops a held APP MODE choice ·
-  Always (it never reads CANCEL) · Beep Test screen (SCR-BEEPTEST) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:137`, handler `refbox/src/app/mod.rs:8915`
-- **SCR-BEEPSETTINGS-08** · "RESTART TO APPLY" `restart-to-apply` (blue, bottom right) · Saves the new
+- **SCR-BEEPSETTINGS-07** · "BACK" `back` or "CANCEL" `cancel` (red) · Leaves settings and drops a held
+  APP MODE choice · Always pressable. Reads CANCEL while the mode held on APP MODE differs from the mode
+  in use and the test has not run, BACK otherwise · Beep Test screen (SCR-BEEPTEST) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:140`, handler `refbox/src/app/mod.rs:9282`
+- **SCR-BEEPSETTINGS-08** · "DONE" `done` (green) or "RESTART TO APPLY" `restart-to-apply` (blue), bottom
+  right · DONE only closes the page, as BACK does. RESTART TO APPLY saves the new
   mode and restarts the app in it, at once, with no confirmation page. It also unlinks the linked
   event, and when the game source is the Portal it discards any game results still waiting to be sent.
   Normally there are none: switching into Beep Test on the Portal goes through the confirmation page
-  (SCR-CONFIRM-08), whose restart already empties that list · Shown only when the mode held on APP MODE differs from the mode in use and the test has not run;
-  otherwise the slot is empty · — (the app restarts) ·
-  `refbox/src/app/view_builders/beep_test_settings.rs:144`, handler `refbox/src/app/mod.rs:9300`,
-  discard `refbox/src/app/mod.rs:9325`, earlier
+  (SCR-CONFIRM-08), whose restart already empties that list · Always pressable. Reads RESTART TO APPLY while the mode held on APP MODE differs from the mode in use and the test has not run,
+  DONE otherwise · Beep Test screen (SCR-BEEPTEST), or — (the app restarts) ·
+  `refbox/src/app/view_builders/beep_test_settings.rs:146`, handler `refbox/src/app/mod.rs:9667`,
+  discard `refbox/src/app/mod.rs:9693`, earlier
   emptying `refbox/src/app/mod.rs:3573`, `refbox/src/app/mod.rs:4245`
 
 ### Beep Test sound page

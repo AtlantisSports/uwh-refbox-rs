@@ -1719,8 +1719,12 @@ fn snapshot_in_use(
 /// left unapplied earlier, so the page-entry snapshot cannot answer this alone.
 /// DONE leaves Settings and drops the edit buffer, so it may only show when
 /// this holds. False for a page that owns no fields.
-fn page_matches_live(page: ConfigPage, edited: &EditableSettings, live: &EditableSettings) -> bool {
-    match page_snapshot(page, live) {
+///
+/// The two differences `snapshot_in_use` allows for are not edits here either. So
+/// DONE, like BACK, drops a length edited on MANUAL and not applied before the
+/// source was switched: the page on screen does not show it.
+fn page_matches_live(page: ConfigPage, edited: &EditableSettings, live: EditableSettings) -> bool {
+    match snapshot_in_use(page, live, edited) {
         Some(snapshot) => !page_has_changes(page, edited, Some(&snapshot)),
         None => false,
     }
@@ -9827,7 +9831,7 @@ impl RefBoxApp {
                     | ConfigPage::App
                     | ConfigPage::Display
                     | ConfigPage::Sound => {
-                        page_matches_live(page, edited, &self.live_editable_settings(None))
+                        page_matches_live(page, edited, self.live_editable_settings(None))
                     }
                     // Language has no sub-page, so its entry snapshot (the language
                     // the app runs in) is never re-taken from unapplied edits.
@@ -16114,7 +16118,7 @@ mod done_gate_tests {
             entry.as_ref()
         ));
         // ...yet the whistle change is not live, so DONE must not show.
-        assert!(!page_matches_live(ConfigPage::Sound, &edited, &live));
+        assert!(!page_matches_live(ConfigPage::Sound, &edited, live));
     }
 
     #[test]
@@ -16127,7 +16131,7 @@ mod done_gate_tests {
             ConfigPage::Display,
             ConfigPage::Sound,
         ] {
-            assert!(page_matches_live(page, &edited, &live), "{page:?}");
+            assert!(page_matches_live(page, &edited, live.clone()), "{page:?}");
         }
     }
 
@@ -16141,7 +16145,7 @@ mod done_gate_tests {
         // earlier is in the snapshot.
         let entry = page_snapshot(ConfigPage::Game, &edited);
         assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
-        assert!(!page_matches_live(ConfigPage::Game, &edited, &live));
+        assert!(!page_matches_live(ConfigPage::Game, &edited, live));
     }
 
     #[test]
@@ -16322,10 +16326,52 @@ mod done_gate_tests {
     }
 
     #[test]
+    fn done_shows_after_applying_a_game_with_other_lengths() {
+        let mut live = live();
+        live.source = GameSource::Custom;
+        live.schedule = Some(schedule());
+        live.current_court = Some(String::from("Court 1"));
+        live.game_number = String::from("12");
+        let mut edited = live.clone();
+        live.config.half_play_duration += Duration::from_secs(60);
+        assert_ne!(edited.config, live.config);
+        assert!(page_matches_live(ConfigPage::Game, &edited, live.clone()));
+        // An unapplied pick on that same page still hides DONE.
+        edited.game_number = String::from("13");
+        assert!(!page_matches_live(ConfigPage::Game, &edited, live));
+    }
+
+    #[test]
+    fn done_shows_after_a_site_change_with_a_left_over_game_number() {
+        for schedule in [None, Some(schedule())] {
+            let mut live = live();
+            live.source = GameSource::Custom;
+            live.schedule = schedule;
+            live.current_court = None;
+            live.game_number = String::from("27");
+            let mut edited = live.clone();
+            edited.game_number = String::new();
+            assert!(page_matches_live(ConfigPage::Game, &edited, live.clone()));
+            // A court picked and not applied still hides DONE.
+            edited.current_court = Some(String::from("Court 2"));
+            assert!(!page_matches_live(ConfigPage::Game, &edited, live));
+        }
+    }
+
+    #[test]
+    fn an_unapplied_manual_length_hides_done() {
+        let mut live = live();
+        live.source = GameSource::Manual;
+        let mut edited = live.clone();
+        edited.config.half_play_duration += Duration::from_secs(60);
+        assert!(!page_matches_live(ConfigPage::Game, &edited, live));
+    }
+
+    #[test]
     fn pages_without_fields_never_match_live() {
         let live = live();
         for page in [ConfigPage::Main, ConfigPage::User] {
-            assert!(!page_matches_live(page, &live, &live), "{page:?}");
+            assert!(!page_matches_live(page, &live, live.clone()), "{page:?}");
         }
     }
 }

@@ -8,6 +8,7 @@ use iced::{
 pub(super) fn make_portal_login_page<'a>(
     id: u32,
     requested: bool,
+    code: u32,
     mode: Mode,
     source: GameSource,
 ) -> Element<'a, Message> {
@@ -25,6 +26,13 @@ pub(super) fn make_portal_login_page<'a>(
         )
     };
 
+    // Always a new code, never an edit of one already held, so never DONE.
+    let confirm = confirm_button(
+        true,
+        portal_login_can_commit(code).then_some(Message::ParameterEditComplete { canceled: false }),
+        None,
+    );
+
     column![
         text(instructions).width(Length::Fill),
         vertical_space(),
@@ -34,16 +42,35 @@ pub(super) fn make_portal_login_page<'a>(
                 .width(Length::Fill)
                 .on_press(Message::ParameterEditComplete { canceled: true }),
             make_chrome_button(if !requested {
-                fl!("done")
+                confirm.label()
             } else {
                 fl!("loading")
             })
             .style(green_button)
             .width(Length::Fill)
-            .on_press(Message::ParameterEditComplete { canceled: false }),
+            .on_press_maybe(confirm.message()),
         ]
         .spacing(SPACING),
     ]
     .spacing(SPACING)
     .into()
+}
+
+/// Returns true once a code has been typed. `0` is how the page opens, and no
+/// code is lost by refusing it: the Portal's codes are six digits and never
+/// begin with 0.
+fn portal_login_can_commit(code: u32) -> bool {
+    code > 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_needs_a_code() {
+        assert!(!portal_login_can_commit(0));
+        assert!(portal_login_can_commit(4));
+        assert!(portal_login_can_commit(999_999));
+    }
 }

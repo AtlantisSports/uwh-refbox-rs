@@ -12923,7 +12923,7 @@ fn take_remote_id(
     }
 }
 
-/// Where a Portal login answer lands. The answer comes back up to ten seconds after DONE, and
+/// Where a Portal login answer lands. The answer comes back up to ten seconds after APPLY, and
 /// the operator may have left Settings by then. Its screen (Game Options, the failure page or
 /// the unusable-key page) is shown only while Settings is still open. Otherwise nothing on
 /// screen changes: Game Options with no settings behind it would crash the app, and a failure

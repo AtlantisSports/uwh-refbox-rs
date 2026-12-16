@@ -218,7 +218,7 @@ pub(in super::super) fn build_keypad_page<'a>(
                     team_warning_toggle_allowed(collect_scorer_cap_num),
                 ),
                 KeypadPage::PortalLogin(id, requested) => {
-                    make_portal_login_page(id, requested, mode, source)
+                    make_portal_login_page(id, requested, player_num, mode, source)
                 }
             }
         ]

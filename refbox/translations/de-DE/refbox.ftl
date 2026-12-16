@@ -119,6 +119,7 @@ access-token = ZUGRIFFSTOKEN:
 access-token-connected = Verbunden
 access-token-tap-to-connect = Zum Verbinden tippen
 access-token-checking = Wird geprüft...
+access-token-no-connection = Keine Verbindung
 custom-site = SERVER:
 custom-site-url-title = SERVER-URL
 custom-site-placeholder = https://ihre-seite/api/1234-A

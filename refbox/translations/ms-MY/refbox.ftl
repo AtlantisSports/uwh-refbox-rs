@@ -116,6 +116,7 @@ access-token = TOKEN AKSES:
 access-token-connected = Bersambung
 access-token-tap-to-connect = Ketik untuk menyambung
 access-token-checking = Menyemak...
+access-token-no-connection = Tiada sambungan
 custom-site = LAMAN:
 custom-site-url-title = URL LAMAN
 custom-site-placeholder = https://laman-anda/api/1234-A

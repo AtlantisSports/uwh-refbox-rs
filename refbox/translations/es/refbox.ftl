@@ -119,6 +119,7 @@ access-token = TOKEN DE ACCESO:
 access-token-connected = Conectado
 access-token-tap-to-connect = Toca para conectar
 access-token-checking = Comprobando...
+access-token-no-connection = Sin conexión
 custom-site = SITIO:
 custom-site-url-title = URL DEL SITIO
 custom-site-placeholder = https://su-sitio/api/1234-A

@@ -4,7 +4,13 @@
 //! unit-testable while the `update()` loop that uses them is not.
 
 use super::event_store::EventStore;
-use crate::{config::GameSource, portal_manager::health::DEGRADED_CADENCE};
+use crate::{
+    config::GameSource,
+    portal_manager::{
+        classify_error,
+        health::{DEGRADED_CADENCE, PortalCallError},
+    },
+};
 use std::collections::BTreeMap;
 use tokio::time::Instant;
 use uwh_common::uwhportal::schedule::EventId;
@@ -109,11 +115,64 @@ pub(crate) fn still_wanted(
         })
 }
 
+/// What the ACCESS TOKEN row knows about the key for the event shown.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum TokenStatus {
+    /// A check is on its way.
+    #[default]
+    Checking,
+    /// The site accepted the key.
+    Connected,
+    /// The site answered with anything else, or no key is held.
+    Rejected,
+    /// The site could not be asked, so nothing is known about the key.
+    NoConnection,
+}
+
+impl TokenStatus {
+    /// Whether COURT and GAME are greyed out.
+    pub(crate) fn locks_pickers(self) -> bool {
+        self == Self::Rejected
+    }
+}
+
+/// What a failed check of a held key says about that key.
+pub(crate) fn token_status_after_error(e: Box<dyn std::error::Error>) -> TokenStatus {
+    match classify_error(e) {
+        PortalCallError::Unreachable(_) | PortalCallError::NotSent(_) => TokenStatus::NoConnection,
+        PortalCallError::Failed(_) => TokenStatus::Rejected,
+    }
+}
+
+/// What the row shows after a login that got no usable answer. `None` = leave it as it is.
+pub(crate) fn token_status_after_failed_login(
+    holds_key: bool,
+    e: Box<dyn std::error::Error>,
+) -> Option<TokenStatus> {
+    match token_status_after_error(e) {
+        TokenStatus::NoConnection if holds_key => Some(TokenStatus::NoConnection),
+        // With no key there is nothing to recheck: the row asks for a login again.
+        TokenStatus::NoConnection => Some(TokenStatus::Rejected),
+        _ => None,
+    }
+}
+
+/// Whether to check the key again. Only while the operator is looking at "No Connection".
+pub(crate) fn token_recheck_due(
+    clock: RetryClock,
+    status: TokenStatus,
+    game_page_open: bool,
+    now: Instant,
+) -> bool {
+    game_page_open && status == TokenStatus::NoConnection && clock.due(now)
+}
+
 #[cfg(test)]
 mod test {
     use super::{
         EventFetch::{Schedule, Teams},
         GameSource::{Custom, Manual, Portal},
+        TokenStatus::{Checking, Connected, NoConnection, Rejected},
         *,
     };
     use tokio::time::Duration;
@@ -318,5 +377,72 @@ mod test {
             &mine,
             Schedule
         ));
+    }
+
+    /// The error from asking for `url`. The timeout is for hosts that drop a connection to
+    /// a closed port instead of refusing it.
+    async fn asking_fails(url: &str) -> Box<dyn std::error::Error> {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_millis(500))
+            .build()
+            .unwrap();
+        Box::new(client.get(url).send().await.unwrap_err())
+    }
+
+    /// Port 1 is never bound, so this fails without leaving the machine.
+    const UNREACHABLE: &str = "http://127.0.0.1:1/";
+
+    #[test]
+    fn only_a_rejection_locks_court_and_game() {
+        assert!(Rejected.locks_pickers());
+        for status in [Checking, Connected, NoConnection] {
+            assert!(!status.locks_pickers(), "{status:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_site_that_could_not_be_reached_is_no_connection() {
+        let e = asking_fails(UNREACHABLE).await;
+        assert_eq!(token_status_after_error(e), NoConnection);
+    }
+
+    #[tokio::test]
+    async fn a_request_that_was_never_sent_is_no_connection() {
+        let e = asking_fails("localhost:9099").await;
+        assert_eq!(token_status_after_error(e), NoConnection);
+    }
+
+    #[test]
+    fn an_error_answer_is_a_rejection() {
+        assert_eq!(token_status_after_error("401".into()), Rejected);
+    }
+
+    #[tokio::test]
+    async fn a_login_that_could_not_connect() {
+        let e = asking_fails(UNREACHABLE).await;
+        assert_eq!(token_status_after_failed_login(true, e), Some(NoConnection));
+        let e = asking_fails(UNREACHABLE).await;
+        assert_eq!(token_status_after_failed_login(false, e), Some(Rejected));
+        for holds_key in [true, false] {
+            assert_eq!(
+                token_status_after_failed_login(holds_key, "500".into()),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn the_row_is_rechecked_only_while_it_is_showing_no_connection() {
+        let t = Instant::now();
+        let mut c = RetryClock::default();
+        c.failed(t);
+        assert!(!token_recheck_due(c, NoConnection, true, t + secs(14)));
+        assert!(token_recheck_due(c, NoConnection, true, t + secs(15)));
+        assert!(!token_recheck_due(c, NoConnection, false, t + secs(15)));
+        for status in [Checking, Connected, Rejected] {
+            assert!(!token_recheck_due(c, status, true, t + secs(15)));
+        }
+        c.issued();
+        assert!(!token_recheck_due(c, NoConnection, true, t + secs(60)));
     }
 }

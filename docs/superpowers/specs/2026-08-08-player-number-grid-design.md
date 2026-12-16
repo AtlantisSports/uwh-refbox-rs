@@ -104,7 +104,7 @@ that team's grid — or to the number pad if that team has no usable roster. One
 same page is normal and expected.
 
 Switching teams **clears the number already selected**: #7 on one roster is not #7 on the
-other.
+other. *(Superseded 2026-12-16: see `docs/superpowers/plans/2026-12-16-keypad-keeps-number-on-team-switch.md`.)*
 
 With no team selected at all — an "equal" foul (`color == None`) or a team warning
 (`team_warning == true`) — the panel greys out, as the pad does today.

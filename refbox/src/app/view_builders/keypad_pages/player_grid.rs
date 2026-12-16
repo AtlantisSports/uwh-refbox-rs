@@ -129,6 +129,35 @@ pub(super) fn show_grid(
     }
 }
 
+/// The player number after a team button is tapped.
+///
+/// The number is kept, with one exception: the player grid was showing and will
+/// still be showing for the new team, whose list does not have the number. It
+/// is then cleared to `0`, or the panel would drop to the number pad to show a
+/// player the operator never typed.
+///
+/// `old_team` and `new_team` are the two teams' cap numbers, empty for a team
+/// with no list and for a foul that had no team. Whether the panel is greyed
+/// plays no part: a team warning still holds its number, and that must not come
+/// back for a team without it when TEAM WARNING is turned off.
+pub(crate) fn number_after_team_tap(
+    player_num: u32,
+    old_team: &[u8],
+    new_team: &[u8],
+    mode: Mode,
+    force_keypad_numbers: bool,
+) -> u32 {
+    let grid_was_showing = show_grid(old_team, mode, player_num, force_keypad_numbers);
+    let new_team_has_grid = show_grid(new_team, mode, 0, force_keypad_numbers);
+    let number_on_new_grid = show_grid(new_team, mode, player_num, force_keypad_numbers);
+
+    if grid_was_showing && new_team_has_grid && !number_on_new_grid {
+        0
+    } else {
+        player_num
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,6 +288,51 @@ mod tests {
     #[test]
     fn number_off_the_roster_falls_back_to_the_pad() {
         assert!(!show_grid(&[1, 7, 12], Mode::Hockey6V6, 23, false));
+    }
+
+    const W: &[u8] = &[3, 7, 12];
+    const B_WITH: &[u8] = &[7, 9];
+    const B_WITHOUT: &[u8] = &[4, 9];
+    const M: Mode = Mode::Hockey6V6;
+
+    #[test]
+    fn team_tap_buttons_keep_a_number_the_new_team_has() {
+        assert_eq!(number_after_team_tap(7, W, B_WITH, M, false), 7);
+    }
+
+    #[test]
+    fn team_tap_buttons_clear_a_number_the_new_team_lacks() {
+        assert_eq!(number_after_team_tap(7, W, B_WITHOUT, M, false), 0);
+    }
+
+    #[test]
+    fn team_tap_on_the_same_team_keeps_the_number() {
+        assert_eq!(number_after_team_tap(7, W, W, M, false), 7);
+    }
+
+    #[test]
+    fn team_tap_with_a_forced_keypad_keeps_the_number() {
+        assert_eq!(number_after_team_tap(7, W, B_WITHOUT, M, true), 7);
+    }
+
+    #[test]
+    fn team_tap_keeps_a_number_off_the_old_list_as_it_was_on_the_keypad() {
+        assert_eq!(number_after_team_tap(55, W, B_WITHOUT, M, false), 55);
+    }
+
+    #[test]
+    fn team_tap_with_no_old_list_means_the_keypad_was_showing() {
+        assert_eq!(number_after_team_tap(7, &[], B_WITHOUT, M, false), 7);
+    }
+
+    #[test]
+    fn team_tap_with_no_new_list_means_the_keypad_appears_and_keeps_it() {
+        assert_eq!(number_after_team_tap(7, W, &[], M, false), 7);
+    }
+
+    #[test]
+    fn team_tap_with_no_number_stays_no_number() {
+        assert_eq!(number_after_team_tap(0, W, B_WITHOUT, M, false), 0);
     }
 
     #[test]

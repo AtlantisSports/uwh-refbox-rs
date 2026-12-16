@@ -22,7 +22,7 @@
 ## Review Focus
 
 1. Rugby <-> Beep Test must name **UWR**, not UWH: the portal name comes from whichever side is not Beep Test. Pinned by T3's `rugby_to_beep_test_names_uwr`.
-2. Both teams overflowing in one APPLY must give the "both" sentence, not two dialogs or only one team. Pinned by T2's `both_lists_too_long_names_both`.
+2. Both teams overflowing in one APPLY must give the "both" sentence, not two dialogs or only one team. Pinned by T2's `both_lists_too_long_names_both`. SUPERSEDED by Task 2R: the message is removed.
 3. A Custom-source mode switch into or out of Beep Test must keep today's custom-site sentence. Pinned by T3's `custom_source_keeps_custom_site_text`.
 4. Japanese `{ $portal } Portal` gains a space like the others (it was `}Portal`, not `}PORTAL`). Pinned by T1's scan, which matches both spellings.
 5. The penalty list check still stops the editor session and still returns to a confirmation page with an OK button. This is unchanged code, so the reviewer reads the diff; it needs no new test.
@@ -85,6 +85,9 @@
 
 ### Task 3: Beep Test mode-switch sentences
 
+> SUPERSEDED in part (PO ruling 2026-12-16): `mode-switch-out-of-beep-test`, its code arm and its test
+> `beep_test_to_hockey_uses_out_of_text` were removed. Only `mode-switch-into-beep-test` is kept.
+
 **Files:**
 - Modify: `refbox/src/app/view_builders/confirmation.rs` (the two `PortalTenantSwitch` header arms, lines ~46-56; tests module ~line 347)
 - Modify: all 15 ftl files (new keys `mode-switch-into-beep-test`, `mode-switch-out-of-beep-test`, arg `$portal`, placed after `mode-switch-custom-site`)
@@ -109,7 +112,7 @@
 - [ ] Built-in `code-review` skill on the branch diff, and every finding fixed or answered.
 - [ ] Fit pictures for the new and longer strings in every locale (Xvfb driver, see the design handover), checking for overflow.
 - [ ] PO walkthrough (book refbox with the coordinator, sound off): Settings > App Options > CHECK VERSION; the Portal settings with an empty field, then APPLY; App Mode Hockey → Beep Test and back; a 9th penalty for one team, then for both.
-- [ ] Translations for the three new keys are added to item 30's translator round.
+- [ ] Translations for the one new key (`mode-switch-into-beep-test`) are added to item 30's translator round.
 
 ## Deviations
 
@@ -156,3 +159,8 @@
 - 2026-12-16 CHECKED: `just check` green on the final code. Hidden-screen check (Claude-driven, check 3, sound off): the
   rollback notice in Beep Test mode, BACK -> game main page on the old build (409fafdd), Beep Test page on the new one;
   9 Black penalties then APPLY -> main page with no message, and the log line is written.
+- 2026-12-16 CODE-REVIEW 2 (high, on the rebased branch, tip bc5cc8b7): no bug added by the branch. FIXED: the
+  `tenant_switch_text` comment, inventory BEH-MODE-07, SCR-APPOPTS-11, BEH-PORTAL-19 and the settings introduction, and
+  this plan's superseded items. CORRECTION: the BACK fix does not make the blank portal name unreachable. In Beep Test
+  the rollback notice's Portal tile, then closing the detail page, still goes to the game main page. NOT FIXED, both
+  already on master: that route, and a crash when BACK is pressed after CHECK FOR UPDATES on the rollback notice.

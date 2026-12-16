@@ -843,7 +843,7 @@ SCR-CONFIRM-14 instead and nothing happens (`refbox/src/app/mod.rs:6056`).
 These pages are reached from "SETTINGS" on the Game Information screen (SCR-GAMEINFO-08) and are used
 in Hockey 6v6, Hockey 3v3 and Rugby. Beep Test has its own settings (SCR-BEEPSETTINGS) and never
 shows these pages (`refbox/src/app/mod.rs:6903`), except the Updates page as the startup rollback
-notice (SCR-UPDATES-06). Every page in this group shows the time banner (short version, not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
+notice (SCR-UPDATES-06) and the pages that notice's Portal status tile can lead to (BEH-MODE-07). Every page in this group shows the time banner (short version, not locked: tapping it opens Time Edit, which returns to the same settings page) and the timeout
 ribbon (`refbox/src/app/mod.rs:9748`). None of them has a title unless an item below says so.
 
 **How changes are held.** Opening settings copies the current settings into a working copy
@@ -1195,7 +1195,8 @@ countdown page and the Updates page. Built by `refbox/src/app/view_builders/conf
   source, a change that moves between the UWH and UWR portals (Rugby to or from any other mode; Beep
   Test uses the UWH portal's address) moves the refbox to the other portal's site, which is
   refused during a game (SCR-CONFIRM-09) and warned about when results are waiting (SCR-CONFIRM-10);
-  (2) a change between Hockey and Rugby, or to or from Beep Test, opens SCR-CONFIRM-08 and nothing is
+  (2) a change between Hockey and Rugby, or to Beep Test, opens SCR-CONFIRM-08 (a change from Beep Test
+  does too, but this page is reached in Beep Test only by the route of BEH-MODE-07) and nothing is
   saved unless RESTART TO APPLY is chosen; (3) otherwise everything is saved at once, a change
   between Hockey 6v6 and Hockey 3v3 included, even during a game · Greyed until something differs ·
   Settings main page, or the confirmation named · `refbox/src/app/view_builders/configuration.rs:593`,
@@ -3355,7 +3356,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   `refbox/src/app/mod.rs:8423`
 
 - **BEH-PORTAL-19** · Changing APP MODE between Portals. A change between Hockey and Rugby, or to or
-  from Beep Test, restarts the app (SCR-CONFIRM-08) and unlinks the event. With the Portal as source,
+  from Beep Test, restarts the app and unlinks the event. SCR-CONFIRM-08 asks first, except when leaving
+  Beep Test from its own settings page, which restarts at once (BEH-MODE-04). With the Portal as source,
   every waiting result is discarded during that restart. Between Hockey and Rugby the operator is first
   warned by SCR-CONFIRM-10, because the Portal address changes; from Hockey to Beep Test there is no such
   warning, because Beep Test uses the UWH address, so waiting results are discarded silently (log line
@@ -3993,10 +3995,10 @@ none was run.
 
 - **BEH-MODE-07** · Game screens in Beep Test. The Beep Test screens never lead to a game screen, with
   one exception. When an automatic revert (BEH-UPDATE-05) starts the app in Beep Test, it opens on the
-  Updates page (SCR-UPDATES-06). That page's BACK goes to the game Main screen. Its Portal status tile,
-  shown when a saved custom site is linked, opens the Portal detail page, whose "Access token expired"
-  row (SCR-PORTALDETAIL-04, shown when the custom site refused the key) opens the ordinary Game Options
-  page. From either, the refbox shows the game screens and settings as in Hockey, and these differences
+  Updates page (SCR-UPDATES-06). That page's BACK goes to the Beep Test screen. Its Portal status tile,
+  shown when a saved custom site is linked, opens the Portal detail page. Closing that page goes to the
+  game Main screen, and its "Access token expired" row (SCR-PORTALDETAIL-04, shown when the custom site
+  refused the key) opens the ordinary Game Options page. From either, the refbox shows the game screens and settings as in Hockey, and these differences
   were traced: the Portal source button reads " PORTAL" with no name, and the Portal it would use is
   the UWH Portal; the game clock is not driven, because the background game clock updater is not
   started in Beep Test; and opening the penalty list (PENALTIES, SCR-MAIN-12) stops the app, as that

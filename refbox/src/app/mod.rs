@@ -1150,6 +1150,47 @@ fn game_number_after_edit(num: u32, stored: &str) -> GameNumber {
     }
 }
 
+/// The number the GAME tile stands for right now: the next game's between games,
+/// the running game's otherwise.
+fn live_game_number(tm: &TournamentManager) -> GameNumber {
+    if tm.current_period() == GamePeriod::BetweenGames {
+        tm.next_game_number()
+    } else {
+        tm.game_number()
+    }
+}
+
+/// The number an APPLY in manual games stores: the staged one, or the one in use
+/// when nothing is staged, so a number nobody typed is never wiped.
+fn staged_or_live_number(staged: &str, live: &str) -> GameNumber {
+    if staged.is_empty() {
+        live.to_string()
+    } else {
+        staged.to_string()
+    }
+}
+
+/// Hand the number typed while switching to manual games to the engine. Between
+/// games it names the next game; during a game it renames the running one. Blank
+/// means nothing was typed, and changes nothing.
+///
+/// The period is read here, not passed in: a game can end by itself while the
+/// KEEP GAME question is up, and the number then belongs to the next game.
+fn use_manual_number(tm: &mut TournamentManager, typed: &str) {
+    if typed.is_empty() {
+        return;
+    }
+    if tm.current_period() == GamePeriod::BetweenGames {
+        tm.set_next_game(NextGameInfo {
+            number: typed.to_string(),
+            timing: None,
+            start_time: None,
+        });
+    } else {
+        tm.set_game_number(typed);
+    }
+}
+
 /// Where closing the portal detail page lands: back on the Settings page it
 /// was opened from (by SEE QUEUED RESULTS), or the main page otherwise.
 fn portal_detail_close_target(ret: Option<ConfigPage>) -> AppState {
@@ -4116,6 +4157,17 @@ impl RefBoxApp {
         self.persist_link_session();
     }
 
+    /// Show the number now in use on the GAME tile, once a switch to manual games
+    /// is applied. Call it after `clear_portal_selections_to_manual`: until that
+    /// drops the schedule link, the engine may name no next game. Locks `self.tm`,
+    /// so never call it while a `tm` guard is held.
+    fn stage_live_game_number(&mut self) {
+        let number = live_game_number(&self.tm.lock());
+        if let Some(edited) = self.edited_settings.as_mut() {
+            edited.game_number = number;
+        }
+    }
+
     /// Commit the staged court count: to the settings file, and to the engine as
     /// the game-number step.
     ///
@@ -4176,6 +4228,16 @@ impl RefBoxApp {
             return Some(ConfirmationKind::UwhPortalIncompleteFromApply);
         }
 
+        // Already in manual games: a blank number means nobody typed one, so fill
+        // in the one in use. Written back, so the branches below and the
+        // confirmation handlers all read a real number.
+        if self.source == GameSource::Manual && edited.source == GameSource::Manual {
+            let live = live_game_number(&self.tm.lock());
+            let edited = self.edited_settings.as_mut()?;
+            edited.game_number = staged_or_live_number(&edited.game_number, &live);
+        }
+        let edited = self.edited_settings.as_ref()?;
+
         let mut tm = self.tm.lock();
 
         // Detect the ON→OFF portal transition.  At function entry `self.uses_remote()`
@@ -4187,18 +4249,21 @@ impl RefBoxApp {
                 // Mid-game: surface the confirmation page; Task 4 will handle the actions.
                 return Some(ConfirmationKind::SwitchToManualFromApply);
             }
-            // Between games: commit the clean manual slate directly.
+            // Between games: commit the clean manual slate directly, keeping only a
+            // game number typed since MANUAL GAMES was switched on.
             // Safety: BetweenGames checked above; set_config only errors when a game is
             // in progress, so this path is unreachable.
             tm.set_config(edited.config.clone()).unwrap();
             let now = Instant::now();
             tm.reset_to_manual_break(now);
+            use_manual_number(&mut tm, &edited.game_number);
             // Snapshot the config we need before dropping the `edited` borrow so we can
             // call `&mut self` methods below (mirrors the existing config-change branch at
             // ~line 1049).
             let manual_config = edited.config.clone();
             std::mem::drop(tm);
             self.clear_portal_selections_to_manual(manual_config);
+            self.stage_live_game_number();
             return None;
         }
 
@@ -4728,10 +4793,12 @@ impl RefBoxApp {
     /// This confirmation is raised when the operator turns the portal toggle OFF while
     /// a game is in progress.  The four options mean:
     ///
-    /// - `EndGameAndApply` — end the current game, reset to a clean manual slate.
-    /// - `KeepGameAndApply` — leave the running game untouched; only clear the portal
+    /// - `EndGameAndApply` — end the current game, reset to a clean manual slate. A
+    ///   game number typed before APPLY becomes the next game's.
+    /// - `KeepGameAndApply` — leave the running game going; only clear the portal
     ///   next-game/grid so the break after this game uses the nominal break duration
-    ///   from the manual config.
+    ///   from the manual config. A game number typed before APPLY renames the running
+    ///   game.
     /// - `DiscardChanges` — revert the edited settings and return to the main settings
     ///   page (mirrors the shared DiscardChanges arm).
     /// - `GoBack` — return to the Game sub-page without committing anything (mirrors
@@ -4757,7 +4824,8 @@ impl RefBoxApp {
                 // Safety: *FromApply confirmations are only raised while
                 // `edited_settings` is Some; the invariant is enforced by
                 // `apply_game_options`.
-                let manual_config = self.edited_settings.as_ref().unwrap().config.clone();
+                let edited = self.edited_settings.as_ref().unwrap();
+                let manual_config = edited.config.clone();
                 let now = Instant::now();
                 {
                     let mut tm = self.tm.lock();
@@ -4774,8 +4842,10 @@ impl RefBoxApp {
                     // below commits the same manual source to the app, so the
                     // engine's view of linkage and the app's end up agreeing.
                     tm.reset_to_manual_break(now);
+                    use_manual_number(&mut tm, &edited.game_number);
                 }
                 self.clear_portal_selections_to_manual(manual_config);
+                self.stage_live_game_number();
                 // Clear the page-entry snapshot like the sibling apply arms so a
                 // later path can't read a stale "has changes" state.
                 self.page_entry_snapshot = None;
@@ -4790,17 +4860,20 @@ impl RefBoxApp {
                 // reset_to_manual_break — that would error (game in progress) or
                 // disrupt the live clock.  Only clear the portal next-game/grid so
                 // the break after this game uses the nominal break duration from the
-                // manual config.
+                // manual config, and use the game number if one was typed.
                 //
                 // Safety: *FromApply confirmations are only raised while
                 // `edited_settings` is Some; the invariant is enforced by
                 // `apply_game_options`.
-                let manual_config = self.edited_settings.as_ref().unwrap().config.clone();
+                let edited = self.edited_settings.as_ref().unwrap();
+                let manual_config = edited.config.clone();
                 {
                     let mut tm = self.tm.lock();
                     tm.clear_portal_next_game();
+                    use_manual_number(&mut tm, &edited.game_number);
                 }
                 self.clear_portal_selections_to_manual(manual_config);
+                self.stage_live_game_number();
                 // Clear the page-entry snapshot like the sibling apply arms so a
                 // later path can't read a stale "has changes" state.
                 self.page_entry_snapshot = None;
@@ -8056,11 +8129,17 @@ impl RefBoxApp {
                     edited_settings.clear_for_remote_switch();
                 }
                 if was_using && !edited_settings.uses_remote() {
-                    // remote -> manual is a clean slate.
+                    // remote -> manual drops the event, court and schedule. The
+                    // number goes blank too, unless manual games are still in use:
+                    // then it goes back to the one in use.
                     edited_settings.current_event_id = None;
                     edited_settings.current_court = None;
                     edited_settings.schedule = None;
-                    edited_settings.game_number = String::new();
+                    edited_settings.game_number = if self.source == GameSource::Manual {
+                        live_game_number(&self.tm.lock())
+                    } else {
+                        GameNumber::new()
+                    };
                 }
 
                 // Refresh the list on every switch into PORTAL, including from
@@ -12600,6 +12679,127 @@ mod link_note_game_tests {
         tm.set_schedule_linked(true);
         assert_eq!(tm.next_game_number(), "");
         assert_eq!(link_note_game(&tm), LinkNoteGame::Write(None));
+    }
+}
+
+#[cfg(test)]
+mod manual_game_number_tests {
+    use super::*;
+
+    /// An engine linked to a site's schedule, with `next` named as the next game.
+    /// The games are short and end level, so a test can play one out.
+    fn linked_engine(next: &str) -> TournamentManager {
+        let mut tm = TournamentManager::new(GameConfig {
+            half_play_duration: Duration::from_secs(10),
+            half_time_duration: Duration::from_secs(3),
+            nominal_break: Duration::from_secs(180),
+            overtime_allowed: false,
+            sudden_death_allowed: false,
+            ..Default::default()
+        });
+        tm.set_schedule_linked(true);
+        tm.set_next_game(NextGameInfo {
+            number: next.to_string(),
+            timing: None,
+            start_time: None,
+        });
+        tm
+    }
+
+    /// Run the clock on from `start`, a second at a time, until the game ends.
+    fn play_out(tm: &mut TournamentManager, start: Instant) {
+        for secs in 1..=60 {
+            tm.update(start + Duration::from_secs(secs)).unwrap();
+            if tm.current_period() == GamePeriod::BetweenGames {
+                return;
+            }
+        }
+        panic!("the game did not end");
+    }
+
+    #[test]
+    fn a_blank_number_is_filled_from_the_one_in_use() {
+        assert_eq!(staged_or_live_number("", "12"), "12");
+        assert_eq!(staged_or_live_number("15", "12"), "15");
+    }
+
+    #[test]
+    fn a_number_typed_while_switching_is_the_next_game() {
+        let mut tm = linked_engine("5");
+        let now = Instant::now();
+        tm.reset_to_manual_break(now);
+        use_manual_number(&mut tm, "12");
+
+        assert_eq!(tm.next_game_number(), "12");
+        assert!(tm.clock_is_running());
+        assert_eq!(tm.game_clock_time(now), Some(Duration::from_secs(180)));
+
+        tm.update(now + Duration::from_secs(180)).unwrap();
+        assert_eq!(tm.current_period(), GamePeriod::FirstHalf);
+        assert_eq!(tm.game_number(), "12");
+        assert_eq!(live_game_number(&tm), "12");
+    }
+
+    #[test]
+    fn nothing_typed_leaves_game_one_next() {
+        let mut tm = linked_engine("5");
+        tm.reset_to_manual_break(Instant::now());
+        use_manual_number(&mut tm, "");
+
+        assert_eq!(tm.next_game_number(), "1");
+    }
+
+    #[test]
+    fn courts_step_on_from_the_typed_number() {
+        let mut tm = linked_engine("5");
+        tm.set_game_number_step(3);
+        let now = Instant::now();
+        tm.reset_to_manual_break(now);
+        use_manual_number(&mut tm, "12");
+
+        let start = now + Duration::from_secs(180);
+        tm.update(start).unwrap();
+        assert_eq!(tm.game_number(), "12");
+        play_out(&mut tm, start);
+
+        assert_eq!(tm.next_game_number(), "15");
+    }
+
+    #[test]
+    fn keep_game_renames_the_running_game() {
+        let mut tm = linked_engine("11");
+        tm.start_play_now(Instant::now()).unwrap();
+        tm.clear_portal_next_game();
+        use_manual_number(&mut tm, "12");
+
+        assert_eq!(tm.game_number(), "12");
+        assert_eq!(live_game_number(&tm), "12");
+        assert_eq!(tm.current_period(), GamePeriod::FirstHalf);
+        assert!(tm.clock_is_running());
+    }
+
+    #[test]
+    fn keep_game_with_nothing_typed_keeps_the_number() {
+        let mut tm = linked_engine("G27");
+        tm.start_play_now(Instant::now()).unwrap();
+        tm.clear_portal_next_game();
+        use_manual_number(&mut tm, "");
+
+        assert_eq!(tm.game_number(), "G27");
+    }
+
+    /// The running game can end by itself while the KEEP GAME question is up.
+    #[test]
+    fn a_game_that_ended_first_gives_the_number_to_the_next_game() {
+        let mut tm = linked_engine("11");
+        let now = Instant::now();
+        tm.start_play_now(now).unwrap();
+        play_out(&mut tm, now);
+        tm.clear_portal_next_game();
+        use_manual_number(&mut tm, "12");
+
+        assert_eq!(tm.game_number(), "11", "the finished game keeps its number");
+        assert_eq!(live_game_number(&tm), "12");
     }
 }
 

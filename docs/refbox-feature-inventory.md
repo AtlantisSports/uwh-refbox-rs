@@ -932,8 +932,9 @@ layout** when it is the Portal or a custom site. Both share MANUAL GAMES at top 
   games are entered by hand. On YES, tapping it holds the remote source last applied (the Portal or
   the custom site) and the page changes to the remote layout; when that source is the Portal, the
   Portal event list is fetched again. On NO, tapping it holds MANUAL and clears the held event, court
-  and game. Either way nothing is saved until APPLY · Always · — ·
-  `refbox/src/app/view_builders/configuration.rs:794`, handler `refbox/src/app/mod.rs:7407`
+  and schedule; the held game number goes blank, or back to the number in use when MANUAL is still the
+  source in use. Either way nothing is saved until APPLY · Always · — ·
+  `refbox/src/app/view_builders/configuration.rs:841`, handler `refbox/src/app/mod.rs:7789`
 
 Manual layout (four rows of three tiles):
 
@@ -1046,30 +1047,34 @@ Footer (both layouts):
   schedule · Settings main page · `refbox/src/app/view_builders/configuration.rs:1214`, rule
   `configuration.rs:295`, handler `refbox/src/app/mod.rs:6512`
 - **SCR-GAMEOPTS-19** · "GAME:" `game-select` with a game number · Manual layout: shows the number held
-  on the page (when opened: the next game's number between games, the current game's during a game)
-  and opens the game number page. Remote layout: shows the held game's number; "None Selected" (in
-  smaller text) when that number is not a game on the held court; "Loading..." while the schedule
-  has not arrived, or "No Connection" `no-connection` when that is because the site could not be
-  reached; blank when no event and court are held or the event is not from the held source;
+  on the page (when opened, and again once a switch to MANUAL is applied: the next game's number
+  between games, the current game's during a game; blank after switching from a remote source in use
+  to MANUAL, until a number is typed or APPLY is pressed) and opens the game number page. Remote
+  layout: shows the held game's number; "None Selected" (in smaller text) when that number is not a
+  game on the held court; "Loading..." while the schedule has not arrived, or "No Connection"
+  `no-connection` when that is because the site could not be reached; blank when no event and court
+  are held or the event is not from the held source;
   it opens the game list · Manual layout: always pressable. Remote layout: pressable only when the
   access key is not rejected, the held event belongs to the held source, and the event, court and
   schedule are all present · Game Number page (SCR-GAMENUMBER), or Select list, games (SCR-PICKLIST)
-  · `refbox/src/app/view_builders/configuration.rs:1222`, label `configuration.rs:768`, press
-  `configuration.rs:753`, starting number `refbox/src/app/mod.rs:4522`
+  · `refbox/src/app/view_builders/configuration.rs:1269`, label `configuration.rs:816`, press
+  `configuration.rs:800`, starting number `refbox/src/app/mod.rs:4799`
 - **SCR-GAMEOPTS-20** · "APPLY" `apply` (green) · Saves the page. Between games: the game settings
   (manual layout) or the chosen game's timing from the schedule (remote layout) take effect for the
   next game, the next game number is set, the court count is saved, and the event and court become
   the linked ones; switching to MANUAL between games also clears the link and restarts the break
-  clock. A confirmation opens instead when: game settings, the game number or a switch to MANUAL
+  clock, and the next game is the number typed on the page, or game 1 when none was typed. When MANUAL
+  was already in use and the number is blank, the number in use is kept. A confirmation opens instead
+  when: game settings, the game number or a switch to MANUAL
   change during a game (SCR-CONFIRM-01, -02, -07); the change would move the refbox to another site
   during a game (SCR-CONFIRM-09); results are waiting and the source or site would change
   (SCR-CONFIRM-10) · Greyed until something on the page differs from when it was opened. Also greyed
   while: (remote layout) the event, court and game are not all chosen, the chosen game is not on the
   chosen court, or the event is not from the held source on the site the refbox is talking to;
   (manual layout) GAME BLOCK is red, or any length tile is red · Settings main page, or the
-  confirmation named · `refbox/src/app/view_builders/configuration.rs:1229`, rules
-  `configuration.rs:204`, `configuration.rs:2104`, handler `refbox/src/app/mod.rs:6317`, commit
-  `refbox/src/app/mod.rs:3771`
+  confirmation named · `refbox/src/app/view_builders/configuration.rs:1286`, rules
+  `configuration.rs:207`, `configuration.rs:2177`, handler `refbox/src/app/mod.rs:6671`, commit
+  `refbox/src/app/mod.rs:4045`
 
 ### Length editor page
 
@@ -2594,13 +2599,16 @@ is covered under BEEP (`refbox/src/app/mod.rs:4637`, `refbox/src/app/mod.rs:4806
   games with the new settings. The break that follows: MANUAL, the minimum break (counting down if the
   clock was running, otherwise held); remote source, a countdown to the chosen game's start, never
   shorter than the minimum break; on a switch to MANUAL (SCR-CONFIRM-07), the nominal break (15:00)
-  counting down, with the game number reset so the next game is game 1 · 6v6 / 3v3 / Rugby ·
+  counting down; the next game is the number typed on the Game Options page, or game 1 when none was
+  typed · 6v6 / 3v3 / Rugby ·
   SCR-CONFIRM-01, SCR-CONFIRM-02, SCR-CONFIRM-07 · `refbox/src/app/mod.rs:4037`,
   `refbox/src/app/mod.rs:4323`, `refbox/src/tournament_manager/mod.rs:894`,
   `refbox/src/tournament_manager/mod.rs:540`
 
 - **BEH-GAME-FLOW-23** · KEEP CURRENT GAME AND APPLY CHANGE on a switch to MANUAL (SCR-CONFIRM-07)
-  lets the game in play carry on. The schedule's next game is forgotten, so when this game ends the
+  lets the game in play carry on. A game number typed on the Game Options page renames the game in play
+  (if that game ended while the question was up, it becomes the next game's number); with none typed the
+  game keeps its number. The schedule's next game is forgotten, so when this game ends the
   break is the nominal break (15:00), never shorter than the minimum break; the next game number
   follows BEH-GAME-FLOW-15's manual rule, so after a game such as "G27" the next game is game 1 · 6v6 /
   3v3 / Rugby · SCR-CONFIRM-07 · `refbox/src/app/mod.rs:4372`,

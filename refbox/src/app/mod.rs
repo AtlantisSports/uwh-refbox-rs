@@ -1691,7 +1691,8 @@ fn page_snapshot(page: ConfigPage, edited: &EditableSettings) -> Option<PageEntr
 /// Two fields can differ from `edited` on a remote source with nothing edited:
 /// - The game lengths. Applying a game gives the engine that game's lengths and
 ///   leaves the editor's own alone, for a later switch to MANUAL. The page does not
-///   show them on a remote source, so the editor's are kept.
+///   show them on a remote source, so the editor's are kept, including a length
+///   edited on MANUAL and not applied before the source was switched.
 /// - The game number. The live one comes from the last tick's game snapshot, so with
 ///   no schedule or no court it can still name the previous site's game. No game is
 ///   in use then, so it is blanked: CANCEL must not put the old site's game back. It
@@ -3331,6 +3332,7 @@ impl RefBoxApp {
         // CANCEL must not offer to put the old source and selection back into
         // the editor. The snapshot comes from the settings in use, so an edit
         // not yet applied stays pending and CANCEL restores the value in use.
+        // Game lengths are the exception: see `snapshot_in_use`.
         self.capture_live_snapshot_for(ConfigPage::Game);
         task
     }
@@ -4771,8 +4773,8 @@ impl RefBoxApp {
         // from a sub-page (Cancel/Apply on a sub-page consumes or clears the snapshot).
         // It comes from the settings in use, so an edit not yet applied stays pending
         // and CANCEL restores the value in use.
-        // capture_live_snapshot_for early-returns for Main and User, so this is a no-op
-        // for navigation-only parents.
+        // Main and User own no fields, so nothing is stored for those parents (the
+        // `tm` lock is still taken).
         self.capture_live_snapshot_for(parent);
     }
 }

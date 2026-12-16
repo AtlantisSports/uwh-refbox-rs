@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
 
-**STATUS:** APPROVED by the PO 2026-12-16 (reply "1"), including the branch. Tasks 1 and 2 built 2026-12-16; checks (Task 3) under way.
+**STATUS:** APPROVED by the PO 2026-12-16 (reply "1"), including the branch. Tasks 1 and 2 built 2026-12-16; checks (Task 3) done, PO walk passed 2026-12-16. A check on a Raspberry Pi is owed for the crash.
 
 **Goal:** Every way out of the startup rollback notice lands on a screen that exists for the mode, and none stops the app.
 

@@ -306,9 +306,22 @@ static SCORE_CONFIRM_PAUSE_ACTIONS: &[(u64, Action)] = &[
     (0, StartClock),
 ];
 
+// tied_second_half_leaves_35_seconds — a tied second half left to confirm itself, with
+//     a pre-overtime break long enough (3:00) for the confirm pause to stop short of it.
+//     The pause runs 2:25 from t=5, so PreOvertime appears with 35 s left and passes
+//     0:30, where the warning whistle sounds. The other scenarios' breaks are all under
+//     1:00, where the pause is half the break.
+static TIED_SECOND_HALF_LEAVES_35_SECONDS_ACTIONS: &[(u64, Action)] = &[
+    (
+        0,
+        SetupPeriod(GamePeriod::SecondHalf, Duration::from_secs(5)),
+    ),
+    (0, StartClock),
+];
+
 // 19. single_half — single_half=true; one period (FirstHalf) instead of two.
-//     Ends correctly after the single half.  Add a score so the game is
-//     unequal → end_game fires directly (no confirm pause path for FirstHalf).
+//     Ends correctly after the single half, through the confirm pause (3 s here)
+//     like any last period.  Add a score so the game is unequal.
 static SINGLE_HALF_ACTIONS: &[(u64, Action)] = &[
     (
         0,
@@ -559,8 +572,8 @@ static RUGBY_PENALTY_SHOT_EXPIRES_ACTIONS: &[(u64, Action)] = &[
     (1, StartRugbyPenaltyShot), // 15s shot; half clock hits 0 at t=5 -> extended; shot ends ~t=16
 ];
 
-// Single-half game that ends tied and continues to overtime: exercises the
-// single_half branch of end_first_half (-> PreOvertime, not game end).
+// Single-half game that ends tied and continues to overtime: the confirm pause at the
+// end of its only half leads to PreOvertime, not game end.
 static SINGLE_HALF_TO_OVERTIME_ACTIONS: &[(u64, Action)] = &[
     (
         0,
@@ -570,9 +583,7 @@ static SINGLE_HALF_TO_OVERTIME_ACTIONS: &[(u64, Action)] = &[
 ];
 
 // Single-half game DECIDED by a score (overtime enabled but not needed): the half
-// ends with a winner -> end_game. With a non-tie score, are_not_equal() is true so
-// the `||` short-circuits, distinguishing it from `&&`: this is the config that
-// exercises the second clause of end_first_half's single_half branch (1368).
+// ends with a winner, so the confirm pause leads to game end although extra time is on.
 static SINGLE_HALF_DECIDED_ACTIONS: &[(u64, Action)] = &[
     (
         0,
@@ -583,9 +594,7 @@ static SINGLE_HALF_DECIDED_ACTIONS: &[(u64, Action)] = &[
 ];
 
 // Single-half game that ends in a DRAW with no overtime/sudden-death configured:
-// the half ends the game directly. With a tie (are_not_equal() false), the second
-// clause of end_first_half's single_half branch decides the outcome, so flipping the
-// sudden-death term (1368) changes BetweenGames -> PreSuddenDeath (observable).
+// with no extra time to come, the confirm pause leads to game end on a tie.
 static SINGLE_HALF_DRAWN_ACTIONS: &[(u64, Action)] = &[
     (
         0,
@@ -700,7 +709,7 @@ static GAME_ENDING_RUGBY_PENALTY_SHOT_ACTIONS: &[(u64, Action)] = &[
     (0, StartClock),
     (1, StartRugbyPenaltyShot), // 15s shot; game clock hits 0 at ~t=5 → half extended
     (6, AddScore(Color::Black)), // goal scored on the shot → B1/W0 (decisive)
-    (8, EndTimeout), // would-end-game → end_game_ending_timeout arms the confirm pause (R6)
+    (8, EndTimeout), // opens-confirm → end_game_ending_timeout arms the confirm pause (R6)
     (10, ConfirmGameEnd), // confirm the score → game ends → BetweenGames
 ];
 
@@ -928,6 +937,18 @@ pub(super) fn all() -> Vec<Scenario> {
             config: reg_config(), // overtime_allowed=false, sudden_death_allowed=false
             actions: SCORE_CONFIRM_PAUSE_ACTIONS,
             run_secs: 20,
+        },
+        Scenario {
+            name: "tied_second_half_leaves_35_seconds",
+            config: GameConfig {
+                overtime_allowed: true,
+                pre_overtime_break: Duration::from_secs(180),
+                // Longer than the break, or the pause would be worked out from this instead.
+                minimum_break: Duration::from_secs(240),
+                ..reg_config()
+            },
+            actions: TIED_SECOND_HALF_LEAVES_35_SECONDS_ACTIONS,
+            run_secs: 160, // SecondHalf 5s + conf_pause 145s + 10s of the 35s left
         },
         Scenario {
             name: "single_half",

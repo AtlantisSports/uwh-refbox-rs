@@ -8720,11 +8720,17 @@ impl RefBoxApp {
             Message::EndTimeout => {
                 let mut tm = self.tm.lock();
                 let now = Instant::now();
-                let would_end = tm.timeout_end_would_end_game(now).unwrap();
-                if would_end {
-                    // Arm the end-of-game confirm pause so the confirm screen (below) can finish
-                    // the game cleanly; a bare halt would leave `end_confirm_pause` with no pause
-                    // to end, panicking on confirm (R6).
+                // With CONFIRM SCORE off the page opens only where `timeout_end_would_end_game`
+                // says so, which leaves out a tie with extra time to come, and one-period games.
+                let opens = if self.config.confirm_score {
+                    tm.timeout_end_opens_confirm(now).unwrap()
+                } else {
+                    tm.timeout_end_would_end_game(now).unwrap()
+                };
+                if opens {
+                    // Arm the confirm pause so the confirm screen (below) can finish the period
+                    // cleanly; a bare halt would leave `end_confirm_pause` with no pause to end,
+                    // panicking on confirm (R6).
                     tm.end_game_ending_timeout(now).unwrap();
                 } else {
                     tm.end_timeout(now).unwrap();
@@ -8761,7 +8767,7 @@ impl RefBoxApp {
                 std::mem::drop(tm);
                 let task = self.apply_snapshot(snapshot);
 
-                if would_end {
+                if opens {
                     self.app_state = AppState::ConfirmScores(self.snapshot.scores);
                     trace!("AppState changed to {:?}", self.app_state);
                 }

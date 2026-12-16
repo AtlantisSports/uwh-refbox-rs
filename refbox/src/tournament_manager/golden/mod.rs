@@ -79,9 +79,7 @@ pub(super) enum Action {
     /// engine's own current score, a no-op write now that scores are applied when they are
     /// entered, then `tm.end_confirm_pause(now)`, which finishes the game.
     ///
-    /// Also the only way to finish a game-ending timeout's confirm pause, which the driver's
-    /// tick loop cannot auto-end because `end_game_ending_timeout` → `halt_clock` drops the
-    /// start/stop latch (so no tick fires to reach `pause_has_ended`).
+    /// Left alone, the pause ends by itself in the tick loop, after END TIMEOUT too.
     ConfirmGameEnd,
     /// Start a timed penalty for `(color, player_number, kind)`.
     StartPenalty(Color, u8, PenaltyKind),
@@ -193,17 +191,17 @@ fn tick(tm: &mut TournamentManager, now: Instant) {
 //                          add_deciding_goal(color, 0, now) — record the goal, then open the
 //                          score-confirmation window; the window ends the game, either route.
 //   ConfirmGameEnd       → Message::ScoreConfirmation { correct: true }: set_scores(current)
-//                          (a no-op write) + end_confirm_pause(now). Also the only way to finish
-//                          a game-ending timeout's confirm pause (halt_clock stopped the latch,
-//                          so the tick loop cannot auto-confirm it).
+//                          (a no-op write) + end_confirm_pause(now). Left alone, the tick loop
+//                          auto-confirms the pause, after END TIMEOUT too.
 //   StartPenalty         → penalty_editor.rs add_to_tm → tm.start_penalty(...)
 //   StartTeamTimeout     → Message::TeamTimeout  (start_team_timeout)
 //   StartRefTimeout      → Message::RefTimeout   (start_ref_timeout)
 //   StartPenaltyShot     → Message::PenaltyShot  (start_penalty_shot, UWH mode)
 //   StartRugbyPenaltyShot→ Message::PenaltyShot  (start_rugby_penalty_shot, Rugby mode)
-//   EndTimeout           → Message::EndTimeout   (mirrors BOTH branches of the app handler:
-//                          timeout_end_would_end_game ? end_game_ending_timeout(now)  [R6, arms the
-//                          end-of-game confirm pause]  :  end_timeout(now) + update(now))
+//   EndTimeout           → Message::EndTimeout   (mirrors BOTH branches of the app handler, with
+//                          CONFIRM SCORE on:
+//                          timeout_end_opens_confirm ? end_game_ending_timeout(now)  [R6, arms the
+//                          confirm pause]  :  end_timeout(now) + update(now))
 //   SetGameClock         → Message::TimeEditComplete (set_game_clock_time). Models the
 //                          clock-stopped path only; the real handler additionally calls
 //                          start_clock(now)+update(now) when the clock was running. Scenarios
@@ -295,11 +293,11 @@ fn apply_action(tm: &mut TournamentManager, action: Action, now: Instant) {
             tm.start_rugby_penalty_shot(now).unwrap();
         }
         Action::EndTimeout => {
-            // Mirrors Message::EndTimeout (app/mod.rs). A game-ending timeout (e.g. a
-            // game-ending rugby penalty shot at the end of the second half) arms the
-            // end-of-game confirm pause via end_game_ending_timeout so the confirm screen
-            // finishes the game cleanly (R6); otherwise the timeout ends and play resumes.
-            if tm.timeout_end_would_end_game(now).unwrap() {
+            // Mirrors Message::EndTimeout (app/mod.rs) with CONFIRM SCORE on. A rugby penalty
+            // shot that kept the last period open at 0:00 arms the confirm pause via
+            // end_game_ending_timeout so the confirm screen finishes the period cleanly (R6);
+            // otherwise the timeout ends and play resumes.
+            if tm.timeout_end_opens_confirm(now).unwrap() {
                 tm.end_game_ending_timeout(now).unwrap();
             } else {
                 tm.end_timeout(now).unwrap();
@@ -596,7 +594,7 @@ fn check_or_bless(name: &str, trace: &[String], bless: bool) -> std::result::Res
 mod tests {
     use super::*;
 
-    /// Permanent regression guard: runs all 43 scenarios, checks determinism,
+    /// Permanent regression guard: runs every scenario, checks determinism,
     /// then compares each trace against its saved golden file.
     ///
     /// To regenerate the golden files (e.g. after an intentional engine change):

@@ -407,9 +407,9 @@ impl TournamentManager {
     ///
     /// # Panics
     /// Call this only in `SuddenDeath`. `pause_for_confirm`'s `clock_at_pause` match declares
-    /// every period other than `SecondHalf`, `OvertimeSecondHalf` and `SuddenDeath` unreachable,
-    /// so calling this elsewhere panics. The `debug_assert` names the requirement; it does not
-    /// make it safe.
+    /// every period other than `SuddenDeath` and the last scheduled ones (see
+    /// [`Self::in_last_scheduled_period`]) unreachable, so calling this in any of those panics.
+    /// The `debug_assert` names the requirement; it does not make it safe.
     pub fn add_deciding_goal(&mut self, color: Color, player_num: u8, now: Instant) -> Result<()> {
         debug_assert_eq!(
             self.current_period,
@@ -1390,6 +1390,30 @@ impl TournamentManager {
         Ok(false)
     }
 
+    /// Whether ending the timeout now leads to the score-confirmation window. Unlike
+    /// `timeout_end_would_end_game`, the score does not matter: a period that ends level opens
+    /// the window too, as it does when it runs out on its own.
+    pub fn timeout_end_opens_confirm(&self, now: Instant) -> Result<bool> {
+        if self.could_end_game(now)? {
+            return Ok(true);
+        }
+        if let Some(TimeoutState::RugbyPenaltyShot(ClockState::CountingDown { .. })) =
+            self.timeout_state
+        {
+            match self.clock_state {
+                ClockState::Stopped { clock_time } => Ok(clock_time.is_zero()
+                    && (self.in_last_scheduled_period() || self.in_timed_sudden_death())),
+                ClockState::CountingDown {
+                    start_time,
+                    time_remaining_at_start,
+                } => self.check_time_remaining(now, start_time, time_remaining_at_start),
+                ClockState::CountingUp { .. } => Ok(false),
+            }
+        } else {
+            Ok(false)
+        }
+    }
+
     pub fn end_timeout(&mut self, now: Instant) -> Result<()> {
         // A court revived under this timeout is owed its break now (PO ruling
         // 2026-11-02; see `revive_court`). This replaces the ordinary restart of the
@@ -1488,7 +1512,28 @@ impl TournamentManager {
                     ClockState::CountingDown {
                         start_time,
                         time_remaining_at_start,
-                    } => self.handle_rugby_pen_shot_end(now, *start_time, *time_remaining_at_start),
+                    } => {
+                        let (start_time, time_remaining_at_start) =
+                            (*start_time, *time_remaining_at_start);
+                        let waiting_at_zero = self.clock_state
+                            == ClockState::Stopped {
+                                clock_time: Duration::ZERO,
+                            };
+                        if waiting_at_zero
+                            && (self.in_last_scheduled_period() || self.in_timed_sudden_death())
+                        {
+                            // The app gets here with CONFIRM SCORE off, when ending the shot
+                            // opens no window. The handler would leave the shot running until
+                            // a tick, so end it now; the caller's `update` ends the period.
+                            self.end_rugby_shot_at_period_zero(
+                                now,
+                                start_time,
+                                time_remaining_at_start,
+                            );
+                            return Ok(());
+                        }
+                        self.handle_rugby_pen_shot_end(now, start_time, time_remaining_at_start)
+                    }
                     ClockState::Stopped { .. } => {
                         self.timeout_state = None;
                         Ok(())
@@ -2543,9 +2588,7 @@ impl TournamentManager {
         // A sudden death with a maximum ends at 0:00 like the second half does. One without a
         // maximum counts up and never runs out, so it is never accepted here.
         Ok(time >= time_remaining_at_start
-            && (self.current_period == GamePeriod::SecondHalf
-                || (self.current_period == GamePeriod::OvertimeSecondHalf)
-                || self.in_timed_sudden_death()))
+            && (self.in_last_scheduled_period() || self.in_timed_sudden_death()))
     }
 
     pub fn pause_has_ended(&self, now: Instant) -> bool {
@@ -2928,75 +2971,32 @@ impl TournamentManager {
             }
             if clock_time == Duration::ZERO {
                 match self.current_period {
+                    // The score-confirmation window comes next, and only the clock updater's
+                    // tick opens it: `could_end_game` sees this state, and the tick tells the
+                    // app, which then follows the CONFIRM SCORE setting. Leave the shot and the
+                    // stopped clock as they are for it. A shot the operator ends by hand does
+                    // not come here (see `end_timeout`).
+                    _ if self.in_last_scheduled_period() || self.in_timed_sudden_death() => {
+                        return Ok(());
+                    }
                     GamePeriod::FirstHalf => {
                         self.end_first_half(now);
-                        if self.current_period == GamePeriod::BetweenGames {
-                            // The shot ended a single-half game: `end_game` has set the
-                            // between-games clock, and there is no period left to count down.
-                            self.timeout_state = None;
-                            return Ok(());
-                        }
-                    }
-                    GamePeriod::SecondHalf => {
-                        // Same test as `timeout_end_would_end_game`: a half that would end
-                        // the game opens the confirm window from the shot's end instead.
-                        if self.scores.are_not_equal()
-                            || (!self.config.overtime_allowed && !self.config.sudden_death_allowed)
-                        {
-                            self.end_rugby_shot_at_period_zero(
-                                now,
-                                start_time,
-                                time_remaining_at_start,
-                            );
-                            return self.pause_for_confirm(now);
-                        }
-                        self.end_second_half(now);
                     }
                     GamePeriod::OvertimeFirstHalf => {
                         self.end_overtime_first_half(now);
                     }
-                    GamePeriod::OvertimeSecondHalf => {
-                        // Same test as `timeout_end_would_end_game`, for the overtime half.
-                        if self.scores.are_not_equal() || !self.config.sudden_death_allowed {
-                            self.end_rugby_shot_at_period_zero(
-                                now,
-                                start_time,
-                                time_remaining_at_start,
-                            );
-                            return self.pause_for_confirm(now);
-                        }
-                        self.end_overtime_second_half(now);
-                    }
                     GamePeriod::SuddenDeath => {
-                        if !self.sd_counts_down() {
-                            error!(
-                                "{} Penalty shot ended during sudden death with clock stopped",
-                                self.status_string(now)
-                            );
-                            return Err(TournamentManagerError::InvalidState);
-                        }
-                        // A sudden death with a maximum reached 0:00 while the shot ran, so it
-                        // has run out: open the score-confirmation window now, from the
-                        // instant the shot ended. The clock updater never gets here (its
-                        // `could_end_game` sees this state first and arms the same window), but
-                        // the app also calls `update` directly. Leaving the clock as an expired
-                        // countdown instead would make every later snapshot fail and let
-                        // `update`'s `(SuddenDeath, false)` backstop end the game level with no
-                        // window. Ending the shot by hand (END TIMEOUT) does not come here:
-                        // `timeout_end_would_end_game` reports this state as game-ending, so
-                        // the app arms the window with `end_game_ending_timeout`. Return before
-                        // the tail below: it would restart the clock at the full sudden death
-                        // length.
-                        self.end_rugby_shot_at_period_zero(
-                            now,
-                            start_time,
-                            time_remaining_at_start,
+                        error!(
+                            "{} Penalty shot ended during sudden death with clock stopped",
+                            self.status_string(now)
                         );
-                        // In sudden death this clears the shot and cannot fail on the clock
-                        // state; the window begins at the countdown's 0:00, the shot's end.
-                        return self.pause_for_confirm(now);
+                        return Err(TournamentManagerError::InvalidState);
                     }
-                    GamePeriod::BetweenGames
+                    // The second halves are listed only to complete the match: the first arm
+                    // takes them.
+                    GamePeriod::SecondHalf
+                    | GamePeriod::OvertimeSecondHalf
+                    | GamePeriod::BetweenGames
                     | GamePeriod::HalfTime
                     | GamePeriod::PreOvertime
                     | GamePeriod::OvertimeHalfTime
@@ -3012,9 +3012,8 @@ impl TournamentManager {
                 // part-way through: that clock is left exactly as it is.
                 self.clock_state = ClockState::CountingDown {
                     start_time: min(now, start_time + time_remaining_at_start),
-                    // Cannot be `BetweenGames` (no duration): every arm above that can end the
-                    // game returns before reaching here (second halves and sudden death through
-                    // `pause_for_confirm`, a single-half first half directly).
+                    // Always has a duration: only the first half of a two-half game and the
+                    // overtime first half get here, and each leads to its half time.
                     time_remaining_at_start: self.current_period.duration(&self.config).unwrap(),
                 }
             }
@@ -3029,13 +3028,13 @@ impl TournamentManager {
         Ok(())
     }
 
-    /// A rugby penalty shot that kept a period open at 0:00 has run out on its own: leave the
-    /// game clock as a countdown that reached 0:00 at the shot's end, and clear the shot, so
-    /// that `pause_for_confirm` opens the score-confirmation window from that instant.
-    /// Callers: `pause_for_confirm` (a second half waiting at 0:00, reached from the clock
-    /// updater; the window opens whatever the score, as at the end of any second half without
-    /// a shot) and `handle_rugby_pen_shot_end` (only second halves that would end the game,
-    /// and a timed sudden death).
+    /// A rugby penalty shot that kept a period open at 0:00 is over: leave the game clock as a
+    /// countdown that reached 0:00 at the shot's end (or at `now`, if the operator ended it
+    /// early), and clear the shot, so that the period ends from that instant.
+    /// Callers: `pause_for_confirm` (a last scheduled period waiting at 0:00, reached from the
+    /// clock updater; the score-confirmation window opens whatever the score, as at the end of
+    /// any such period without a shot) and `end_timeout` (a shot ended by hand with no window,
+    /// where the `update` that follows ends the period).
     fn end_rugby_shot_at_period_zero(
         &mut self,
         now: Instant,
@@ -3297,17 +3296,20 @@ impl TournamentManager {
         }
     }
 
-    /// End a timeout that finishes the game (a game-ending penalty shot), arming the end-of-game
-    /// confirm pause so the confirm screen finishes the game cleanly (R6). Mirrors the pause the
+    /// End a timeout that kept the last period open (a rugby penalty shot at 0:00), arming the
+    /// confirm pause so the confirm screen finishes the period cleanly (R6). Mirrors the pause the
     /// clock updater arms via `pause_for_confirm` at a normal end of regulation; without it the
     /// confirm handler's `end_confirm_pause` would return `NotPaused` and the app would panic.
     ///
-    /// Precondition: only call when the timeout actually ends the game (i.e.
-    /// `timeout_end_would_end_game` returned true), which guarantees the period is Second Half,
-    /// Overtime Second Half or Sudden Death; in any other period `end_confirm_pause` would only
-    /// clear the window, without ending the game.
+    /// Precondition: only call when `timeout_end_opens_confirm` or `timeout_end_would_end_game`
+    /// returned true, which guarantees the period is a last scheduled one (see
+    /// [`Self::in_last_scheduled_period`]) or Sudden Death; in any other period
+    /// `end_confirm_pause` would only clear the window, without ending the period.
     pub fn end_game_ending_timeout(&mut self, now: Instant) -> Result<()> {
         self.halt_clock(now, true)?;
+        // `halt_clock` reported a stopped clock, but nobody stopped this one by hand: the window
+        // counts down, and the clock updater only wakes for it while told that a clock runs.
+        self.send_clock_running(true);
         // The clock reading the window resumes from if the score is put back level. In a
         // sudden death with a maximum, a game-ending timeout means the maximum ran out at 0:00,
         // so record 0:00: then a level score ends the game (`sudden_death_resumes_after_confirm`)
@@ -3571,8 +3573,8 @@ impl TournamentManager {
         // and no timeout, so the strict guards remain there as backstops.
         let in_sudden_death = self.current_period == GamePeriod::SuddenDeath;
         if !in_sudden_death {
-            // A rugby shot that kept a second half open at 0:00 has run out: end it at its
-            // own end instant, so the guards below pass as for any half ending and the window
+            // A rugby shot that kept the last period open at 0:00 has run out: end it at its
+            // own end instant, so the guards below pass as for any period ending and the window
             // begins at the shot's end, whatever the score.
             if let Some(TimeoutState::RugbyPenaltyShot(ClockState::CountingDown {
                 start_time,
@@ -3582,10 +3584,7 @@ impl TournamentManager {
                 if let ClockState::Stopped { clock_time } = self.clock_state {
                     if now >= start_time + time_remaining_at_start
                         && clock_time.is_zero()
-                        && matches!(
-                            self.current_period,
-                            GamePeriod::SecondHalf | GamePeriod::OvertimeSecondHalf
-                        )
+                        && self.in_last_scheduled_period()
                     {
                         self.end_rugby_shot_at_period_zero(
                             now,
@@ -3625,8 +3624,11 @@ impl TournamentManager {
             // A sudden death counting down to its maximum reads `None` once `now` is past its
             // 0:00, and that is exactly when expiry pauses it: read that as 0:00.
             GamePeriod::SuddenDeath => self.clock_state.clock_time(now).unwrap_or(Duration::ZERO),
-            GamePeriod::SecondHalf | GamePeriod::OvertimeSecondHalf => Duration::from_millis(10),
-            GamePeriod::BetweenGames
+            _ if self.in_last_scheduled_period() => Duration::from_millis(10),
+            // The second halves are listed only to complete the match: the arm above takes them.
+            GamePeriod::SecondHalf
+            | GamePeriod::OvertimeSecondHalf
+            | GamePeriod::BetweenGames
             | GamePeriod::FirstHalf
             | GamePeriod::HalfTime
             | GamePeriod::OvertimeFirstHalf
@@ -4067,8 +4069,7 @@ impl TournamentManager {
         let team_timeout = match &self.timeout_state {
             Some(TimeoutState::Team(_, cs)) => Some(TeamTimeout {
                 running: cs.is_running(),
-                // A countdown past zero has no clock time: 0 left, never the snapshot's
-                // `u16::MAX` stand-in.
+                // A countdown past zero has no clock time: 0 left, as in the snapshot.
                 seconds_left: cs
                     .clock_time(now)
                     .map_or(0, |t| t.as_secs().try_into().unwrap_or(u16::MAX)),
@@ -4205,7 +4206,14 @@ impl ClockState {
         }
     }
 
+    /// A countdown that has run out reads 0 until something ends it. `u16::MAX` stands in for
+    /// any other clock with no reading.
     fn as_secs_u16(&self, now: Instant) -> u16 {
+        if let ClockState::CountingDown { start_time, .. } = self {
+            if now >= *start_time && self.clock_time(now).is_none() {
+                return 0;
+            }
+        }
         self.clock_time(now)
             .unwrap_or_else(|| Duration::from_secs(u16::MAX.into()))
             .as_secs()
@@ -4768,19 +4776,6 @@ mod test {
         assert_eq!(tm.current_period(), GamePeriod::PreSuddenDeath);
     }
 
-    #[test]
-    fn rugby_shot_end_handler_opens_the_window_after_a_decided_overtime_second_half() {
-        let (mut tm, g) = rugby_shot_outlasts_half(GamePeriod::OvertimeSecondHalf, true);
-        let s = Duration::from_secs;
-
-        assert_eq!(tm.update(g + s(51)), Ok(()));
-        assert!(tm.in_score_confirm_pause());
-        assert_eq!(
-            tm.time_pause_confirmation.as_ref().unwrap().pause_began,
-            g + s(50)
-        );
-    }
-
     /// END TIMEOUT by hand while a decided second half waits for the shot: the app checks
     /// `timeout_end_would_end_game` and opens the confirm window instead of `end_timeout`.
     #[test]
@@ -4794,8 +4789,8 @@ mod test {
     }
 
     /// END TIMEOUT by hand on a LEVEL second half waiting for the shot does not end the game:
-    /// the app calls `end_timeout`, which goes straight to overtime with no window. Unchanged
-    /// by this fix; the shot running out on its own opens the window instead.
+    /// with CONFIRM SCORE off the app calls `end_timeout`, which goes straight to overtime with
+    /// no window. With it on, the app asks `timeout_end_opens_confirm` instead.
     #[test]
     fn rugby_shot_end_timeout_by_hand_on_a_level_second_half_would_not_end_the_game() {
         let (tm, g) = rugby_shot_outlasts_half(GamePeriod::SecondHalf, false);
@@ -4804,19 +4799,6 @@ mod test {
             tm.timeout_end_would_end_game(g + Duration::from_secs(20)),
             Ok(false)
         );
-    }
-
-    /// The direct `update` route on a LEVEL second half still goes straight to overtime with
-    /// no window. Unchanged by this fix; only the clock updater's tick opens it for a level
-    /// score.
-    #[test]
-    fn rugby_shot_end_handler_on_a_level_second_half_goes_to_overtime_without_a_window() {
-        let (mut tm, g) = rugby_shot_outlasts_half(GamePeriod::SecondHalf, false);
-
-        assert_eq!(tm.update(g + Duration::from_secs(51)), Ok(()));
-        assert!(!tm.in_score_confirm_pause());
-        assert_eq!(tm.current_period(), GamePeriod::PreOvertime);
-        assert_eq!(tm.timeout_state, None);
     }
 
     #[test]
@@ -4829,50 +4811,290 @@ mod test {
         assert!(matches!(kind, TickKind::ConfirmScores));
     }
 
-    /// The app also calls `update` directly. Before the fix this route ended the game and
-    /// then panicked on the `BetweenGames` duration in `handle_rugby_pen_shot_end`.
+    /// A one-period game ends like any other: its only period waits for the shot, then the
+    /// window opens from the shot's end.
     #[test]
-    fn rugby_shot_end_handler_does_not_panic_after_a_decided_second_half() {
+    fn rugby_shot_ending_a_one_period_game_opens_the_confirm_window() {
+        let s = Duration::from_secs;
+        for (decided, next) in [
+            (true, GamePeriod::BetweenGames),
+            (false, GamePeriod::PreOvertime),
+        ] {
+            let (mut tm, g) = rugby_shot_outlasts_last_period(GamePeriod::FirstHalf, decided);
+
+            let (kind, _) = tm.updater_tick(g + s(51)).unwrap();
+            assert_eq!(kind, TickKind::ConfirmScores, "decided {decided}");
+            assert_eq!(tm.current_period(), GamePeriod::FirstHalf);
+            assert_eq!(tm.timeout_state, None);
+            assert_eq!(
+                tm.time_pause_confirmation.as_ref().unwrap().pause_began,
+                g + s(50)
+            );
+
+            assert_eq!(
+                tick_after_confirm_window(&mut tm),
+                TickKind::AutoConfirmScores
+            );
+            assert_eq!(tm.current_period(), next);
+        }
+    }
+
+    /// As `rugby_shot_outlasts_half`; the first half is that of a one-period game.
+    fn rugby_shot_outlasts_last_period(
+        period: GamePeriod,
+        decided: bool,
+    ) -> (TournamentManager, Instant) {
+        let config = GameConfig {
+            single_half: period == GamePeriod::FirstHalf,
+            ..Default::default()
+        };
+        rugby_shot_outlasts_half_with(config, period, decided)
+    }
+
+    /// Where a last scheduled period leads with the default config, and how long that break
+    /// still has at `played` after the game's start.
+    fn break_after(
+        period: GamePeriod,
+        decided: bool,
+        break_began: Duration,
+        played: Duration,
+    ) -> (GamePeriod, Duration) {
+        let config = GameConfig::default();
+        let gone = played - break_began;
+        if decided {
+            (GamePeriod::BetweenGames, config.game_block - played)
+        } else if period == GamePeriod::OvertimeSecondHalf {
+            (
+                GamePeriod::PreSuddenDeath,
+                config.pre_sudden_death_duration - gone,
+            )
+        } else {
+            (GamePeriod::PreOvertime, config.pre_overtime_break - gone)
+        }
+    }
+
+    /// END TIMEOUT with CONFIRM SCORE off, on a shot still running at 0:00 that the app does not
+    /// open the page for: the same two calls as the app's handler. The period ends at once.
+    #[test]
+    fn ending_a_shot_by_hand_with_confirm_score_off_ends_the_period_at_once() {
+        let s = Duration::from_secs;
+        for (period, decided) in [
+            (GamePeriod::SecondHalf, false),
+            (GamePeriod::OvertimeSecondHalf, false),
+            (GamePeriod::FirstHalf, false),
+            (GamePeriod::FirstHalf, true),
+        ] {
+            let label = format!("{period}, decided {decided}");
+            let (mut tm, g) = rugby_shot_outlasts_last_period(period, decided);
+            let pressed = g + s(20);
+            assert_eq!(tm.timeout_end_would_end_game(pressed), Ok(false), "{label}");
+
+            tm.end_timeout(pressed).unwrap();
+            tm.update(pressed).unwrap();
+
+            let (next, left) = break_after(period, decided, s(20), s(20));
+            assert_eq!(tm.current_period(), next, "{label}");
+            assert_eq!(tm.game_clock_time(pressed), Some(left), "{label}");
+            assert!(tm.game_clock_running(), "{label}");
+            assert!(!tm.in_score_confirm_pause(), "{label}");
+            assert_eq!(tm.timeout_state, None, "{label}");
+            assert!(*tm.get_start_stop_rx().borrow(), "{label}");
+        }
+    }
+
+    /// Ticks at `now`, and if that opens the score-confirmation window, closes it at once with
+    /// the calls the app's `Message::ConfirmScores` handler makes when CONFIRM SCORE is off.
+    fn tick_with_confirm_score_off(tm: &mut TournamentManager, now: Instant) {
+        let (kind, _) = tm.updater_tick(now).unwrap();
+        if kind == TickKind::ConfirmScores {
+            tm.end_confirm_pause(now).unwrap();
+            tm.start_clock(now);
+            tm.update(now + Duration::from_millis(2)).unwrap();
+        }
+    }
+
+    /// With CONFIRM SCORE off, a last period that runs out leads to the same break, with the
+    /// same time left in it, whether or not the engine opened a window on the way.
+    #[test]
+    fn a_last_period_running_out_with_confirm_score_off_goes_straight_to_the_break() {
+        let s = Duration::from_secs;
+        for period in [GamePeriod::FirstHalf, GamePeriod::SecondHalf] {
+            for decided in [false, true] {
+                // The shot runs out at 50 s and the tick comes a second later.
+                let label = format!("{period}, decided {decided}, after a shot");
+                let (mut tm, g) = rugby_shot_outlasts_last_period(period, decided);
+                tick_with_confirm_score_off(&mut tm, g + s(51));
+                let (next, left) = break_after(period, decided, s(50), s(55));
+                assert_eq!(tm.current_period(), next, "{label}");
+                assert_eq!(tm.game_clock_time(g + s(55)), Some(left), "{label}");
+                assert!(!tm.in_score_confirm_pause(), "{label}");
+                assert_eq!(tm.timeout_state, None, "{label}");
+
+                // No shot: the clock itself reaches 0:00, at 12 s.
+                let label = format!("{period}, decided {decided}, no shot");
+                let config = GameConfig {
+                    single_half: period == GamePeriod::FirstHalf,
+                    ..Default::default()
+                };
+                let mut tm = TournamentManager::new(config);
+                let g = Instant::now();
+                tm.start_play_now(g).unwrap();
+                tm.stop_clock(g + s(1)).unwrap();
+                tm.set_period_and_game_clock_time(period, s(10));
+                tm.start_clock(g + s(2));
+                if decided {
+                    tm.add_score(Color::Black, 1, g + s(3));
+                }
+                tick_with_confirm_score_off(&mut tm, g + s(12));
+                let (next, left) = break_after(period, decided, s(12), s(17));
+                assert_eq!(tm.current_period(), next, "{label}");
+                assert_eq!(tm.game_clock_time(g + s(17)), Some(left), "{label}");
+                assert!(!tm.in_score_confirm_pause(), "{label}");
+            }
+        }
+    }
+
+    /// A shot that outlasts a last scheduled period is left to the clock updater's tick by a
+    /// direct `update`, so that one place opens the window and the app hears about it.
+    #[test]
+    fn update_leaves_an_expired_shot_to_the_tick() {
+        let s = Duration::from_secs;
+        for period in [
+            GamePeriod::FirstHalf,
+            GamePeriod::SecondHalf,
+            GamePeriod::OvertimeSecondHalf,
+        ] {
+            for decided in [false, true] {
+                let label = format!("{period}, decided {decided}");
+                let (mut tm, g) = rugby_shot_outlasts_last_period(period, decided);
+
+                // The shot ran out at 50 s.
+                assert_eq!(tm.update(g + s(58)), Ok(()), "{label}");
+                assert_eq!(tm.current_period(), period, "{label}");
+                assert!(!tm.in_score_confirm_pause(), "{label}");
+                let snapshot = tm.generate_snapshot(g + s(58)).unwrap();
+                assert_eq!(snapshot.secs_in_period, 0, "{label}");
+                assert_eq!(
+                    snapshot.timeout,
+                    Some(TimeoutSnapshot::PenaltyShot(0)),
+                    "{label}"
+                );
+
+                let (kind, _) = tm.updater_tick(g + s(59)).unwrap();
+                assert_eq!(kind, TickKind::ConfirmScores, "{label}");
+                assert_eq!(tm.timeout_state, None, "{label}");
+                assert_eq!(
+                    tm.time_pause_confirmation.as_ref().unwrap().pause_began,
+                    g + s(50),
+                    "{label}"
+                );
+
+                assert_eq!(
+                    tick_after_confirm_window(&mut tm),
+                    TickKind::AutoConfirmScores,
+                    "{label}"
+                );
+                let next = break_after(period, decided, s(0), s(0)).0;
+                assert_eq!(tm.current_period(), next, "{label}");
+            }
+        }
+    }
+
+    /// END TIMEOUT on a level shot at 0:00 opens the window, as the same shot running out does.
+    #[test]
+    fn ending_a_level_rugby_shot_by_hand_opens_the_window() {
+        let s = Duration::from_secs;
+        for period in [
+            GamePeriod::FirstHalf,
+            GamePeriod::SecondHalf,
+            GamePeriod::OvertimeSecondHalf,
+        ] {
+            let (mut tm, g) = rugby_shot_outlasts_last_period(period, false);
+            let pressed = g + s(20);
+            assert_eq!(tm.timeout_end_opens_confirm(pressed), Ok(true), "{period}");
+            assert_eq!(
+                tm.timeout_end_would_end_game(pressed),
+                Ok(false),
+                "{period}"
+            );
+
+            tm.end_game_ending_timeout(pressed).unwrap();
+            assert!(tm.in_score_confirm_pause(), "{period}");
+            assert_eq!(tm.timeout_state, None, "{period}");
+            assert_eq!(
+                tick_after_confirm_window(&mut tm),
+                TickKind::AutoConfirmScores,
+                "{period}"
+            );
+            let next = break_after(period, false, s(0), s(0)).0;
+            assert_eq!(tm.current_period(), next, "{period}");
+        }
+    }
+
+    #[test]
+    fn ending_a_shot_by_hand_opens_no_window_before_the_last_period_is_over() {
+        let s = Duration::from_secs;
+        for period in [GamePeriod::FirstHalf, GamePeriod::OvertimeFirstHalf] {
+            for decided in [false, true] {
+                let (tm, g) = rugby_shot_outlasts_half(period, decided);
+                assert_eq!(
+                    tm.timeout_end_opens_confirm(g + s(20)),
+                    Ok(false),
+                    "{period}, decided {decided}"
+                );
+            }
+        }
+
+        // A one-period game with time left on its clock: the shot ends and play goes on.
+        let mut tm = TournamentManager::new(GameConfig {
+            single_half: true,
+            ..Default::default()
+        });
+        let g = Instant::now();
+        tm.start_play_now(g).unwrap();
+        tm.start_rugby_penalty_shot(g + s(1)).unwrap();
+        assert_eq!(tm.timeout_end_opens_confirm(g + s(2)), Ok(false));
+    }
+
+    /// Nobody stopped the clock by hand, so the window must count down: the clock updater only
+    /// wakes while it is told that a clock runs.
+    #[test]
+    fn ending_a_shot_by_hand_starts_the_countdown() {
         let (mut tm, g) = rugby_shot_outlasts_half(GamePeriod::SecondHalf, true);
-
-        assert_eq!(tm.update(g + Duration::from_secs(51)), Ok(()));
-        assert!(tm.in_score_confirm_pause());
-        assert_eq!(
-            tm.time_pause_confirmation.as_ref().unwrap().pause_began,
-            g + Duration::from_secs(50)
-        );
+        tm.end_game_ending_timeout(g + Duration::from_secs(20))
+            .unwrap();
+        assert!(*tm.get_start_stop_rx().borrow());
     }
 
-    /// A single-half game has no score-confirmation window: a shot that outlasts its only
-    /// half ends the game when the shot runs out. This used to panic on the `BetweenGames`
-    /// duration in `handle_rugby_pen_shot_end`.
+    /// A timeout clock past 0:00 that no tick has ended yet reads 0: the screen cannot draw the
+    /// large stand-in an unreadable clock gets.
     #[test]
-    fn rugby_shot_ending_a_decided_single_half_game_ends_it_without_panicking() {
-        let config = GameConfig {
-            single_half: true,
-            ..Default::default()
+    fn an_expired_timeout_countdown_reads_zero_in_the_snapshot() {
+        let start = Instant::now();
+        let countdown = ClockState::CountingDown {
+            start_time: start,
+            time_remaining_at_start: Duration::from_secs(10),
         };
-        let (mut tm, g) = rugby_shot_outlasts_half_with(config, GamePeriod::FirstHalf, true);
-
-        assert!(tm.updater_tick(g + Duration::from_secs(51)).is_ok());
-        assert_eq!(tm.current_period(), GamePeriod::BetweenGames);
-        assert_eq!(tm.timeout_state, None);
-    }
-
-    /// A level single-half game still gets no window: the shot running out moves straight on
-    /// (default config allows overtime).
-    #[test]
-    fn rugby_shot_ending_a_level_single_half_game_moves_on_without_a_window() {
-        let config = GameConfig {
-            single_half: true,
-            ..Default::default()
-        };
-        let (mut tm, g) = rugby_shot_outlasts_half_with(config, GamePeriod::FirstHalf, false);
-
-        assert!(tm.updater_tick(g + Duration::from_secs(51)).is_ok());
-        assert_eq!(tm.current_period(), GamePeriod::PreOvertime);
-        assert_eq!(tm.timeout_state, None);
-        assert!(!tm.in_score_confirm_pause());
+        for (after, expected) in [(4, 6), (10, 0), (11, 0), (500, 0)] {
+            let now = start + Duration::from_secs(after);
+            let timeouts = [
+                (
+                    TimeoutState::Team(Color::Black, countdown.clone()),
+                    TimeoutSnapshot::Black(expected),
+                ),
+                (
+                    TimeoutState::Team(Color::White, countdown.clone()),
+                    TimeoutSnapshot::White(expected),
+                ),
+                (
+                    TimeoutState::RugbyPenaltyShot(countdown.clone()),
+                    TimeoutSnapshot::PenaltyShot(expected),
+                ),
+            ];
+            for (timeout, snapshot) in timeouts {
+                assert_eq!(timeout.as_snapshot(now), snapshot, "after {after} s");
+            }
+        }
     }
 
     /// A FirstHalf game with a 900 s half, started at the returned instant.
@@ -9872,7 +10094,8 @@ mod test {
         assert_eq!(tm.current_period, start_period);
         assert_eq!(tm.game_clock_time(first_time), Some(Duration::ZERO));
 
-        tm.update(second_time).unwrap();
+        // The tick, not a bare `update`, is what ends a last period.
+        tick_with_confirm_score_off(&mut tm, second_time);
 
         assert!(tm.clock_is_running());
         assert_eq!(tm.current_period, end_period);
@@ -14906,7 +15129,7 @@ mod test {
     #[test]
     fn live_details_team_timeout_past_zero_reports_zero() {
         // A countdown past zero has no clock time, and the timeout ends only at the next
-        // update. The snapshot stands in `u16::MAX` for that; the live read must say 0.
+        // update. The snapshot and the live read must both say 0.
         initialize();
         let mut tm = TournamentManager::new(GameConfig::default());
         let start = Instant::now();
@@ -14922,10 +15145,10 @@ mod test {
                 seconds_left: 0,
             })
         );
-        // The case is real: no update has ended the timeout, and the snapshot holds the stand-in.
+        // The case is real: no update has ended the timeout, and the snapshot still shows it.
         assert_eq!(
             tm.generate_snapshot(past).unwrap().timeout,
-            Some(TimeoutSnapshot::White(u16::MAX))
+            Some(TimeoutSnapshot::White(0))
         );
     }
 
@@ -16881,6 +17104,106 @@ mod test {
         assert!(!tm.in_score_confirm_pause());
     }
 
+    /// A one-period game (or a two-half one, if `single_half` is off) with 5 s left of its first
+    /// half, running from the returned instant, and a 1:00 break before overtime.
+    fn first_half_about_to_end(
+        single_half: bool,
+        scores: BlackWhiteBundle<u8>,
+    ) -> (TournamentManager, Instant) {
+        initialize();
+        let s = Duration::from_secs;
+        let config = GameConfig {
+            single_half,
+            ..confirm_config(GamePeriod::FirstHalf, s(60), s(600))
+        };
+        let mut tm = TournamentManager::new(config);
+        let start = Instant::now();
+        tm.set_period_and_game_clock_time(GamePeriod::FirstHalf, s(5));
+        tm.set_game_start(start);
+        tm.start_game_clock(start);
+        tm.set_scores(scores, start);
+        (tm, start)
+    }
+
+    #[test]
+    fn one_period_game_opens_the_window_at_zero() {
+        for (scores, next) in [
+            (BLACK_AHEAD, GamePeriod::BetweenGames),
+            (LEVEL, GamePeriod::PreOvertime),
+        ] {
+            let (mut tm, start) = first_half_about_to_end(true, scores);
+            let zero = start + Duration::from_secs(5);
+
+            let (kind, snap) = tm.updater_tick(zero).unwrap();
+            assert_eq!(kind, TickKind::ConfirmScores, "{scores}");
+            assert_eq!(snap.current_period, GamePeriod::FirstHalf, "{scores}");
+            assert_eq!(snap.secs_in_period, 0, "{scores}");
+            assert_eq!(window_closes_at(&tm), zero + Duration::from_secs(25));
+
+            let (kind, _) = tm.updater_tick(window_closes_at(&tm)).unwrap();
+            assert_eq!(kind, TickKind::AutoConfirmScores, "{scores}");
+            assert_eq!(tm.current_period, next, "{scores}");
+        }
+    }
+
+    #[test]
+    fn first_half_of_a_two_half_game_opens_no_window() {
+        for scores in [BLACK_AHEAD, LEVEL] {
+            let (mut tm, start) = first_half_about_to_end(false, scores);
+            let (kind, snap) = tm.updater_tick(start + Duration::from_secs(5)).unwrap();
+            assert_eq!(kind, TickKind::NewSnapshot, "{scores}");
+            assert_eq!(snap.current_period, GamePeriod::HalfTime, "{scores}");
+            assert!(!tm.in_score_confirm_pause(), "{scores}");
+        }
+    }
+
+    /// The app sounds the end-of-period buzzer on the change of `secs_in_period` to 0 in a
+    /// playing period, so that change must come exactly once.
+    #[test]
+    fn one_period_game_reaches_zero_once() {
+        for scores in [BLACK_AHEAD, LEVEL] {
+            let (mut tm, start) = first_half_about_to_end(true, scores);
+            let mut now = start + Duration::from_secs(2);
+            let mut shown = tm.updater_tick(now).unwrap().1.secs_in_period;
+            let mut zeros = 0;
+            let mut break_began = None;
+            while break_began.is_none_or(|at| now < at + Duration::from_secs(2)) {
+                now += Duration::from_millis(100);
+                assert!(
+                    now < start + Duration::from_secs(60),
+                    "the break never came"
+                );
+                let (_, snap) = tm.updater_tick(now).unwrap();
+                if snap.current_period == GamePeriod::FirstHalf {
+                    if snap.secs_in_period == 0 && shown != 0 {
+                        zeros += 1;
+                    }
+                } else if break_began.is_none() {
+                    break_began = Some(now);
+                }
+                shown = snap.secs_in_period;
+            }
+            assert_eq!(zeros, 1, "{scores}");
+        }
+    }
+
+    #[test]
+    fn a_goal_in_a_one_period_window_then_confirm_ends_the_game() {
+        let (mut tm, start) = first_half_about_to_end(true, LEVEL);
+        let zero = start + Duration::from_secs(5);
+        assert_eq!(tm.updater_tick(zero).unwrap().0, TickKind::ConfirmScores);
+
+        let goal_at = zero + Duration::from_secs(3);
+        tm.add_score(Color::Black, 7, goal_at);
+        assert_eq!(tm.current_period, GamePeriod::FirstHalf);
+        assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::GameEnds));
+
+        tm.end_confirm_pause(goal_at + Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(tm.current_period, GamePeriod::BetweenGames);
+        assert_eq!(tm.last_game_info().unwrap().scores, BLACK_AHEAD);
+    }
+
     /// The operator ends a rugby penalty shot by hand (END TIMEOUT) after a sudden death with
     /// a maximum has reached 0:00 under it. Mirrors the app's `Message::EndTimeout`: the shot
     /// must be seen to end the game, and the window it opens must end it rather than restart
@@ -16975,10 +17298,10 @@ mod test {
     /// The rugby penalty shot runs out after a sudden death with a maximum reached 0:00
     /// under it, and `update` reaches the shot's end before the updater's `could_end_game`
     /// does (the app calls `update` directly, for example on closing TIME EDIT). The game
-    /// must stay in sudden death with the confirmation window open, and a snapshot must
-    /// still be available.
+    /// must stay in sudden death for the next tick to open the confirmation window, and a
+    /// snapshot must still be available.
     #[test]
-    fn rugby_shot_ending_in_update_at_sd_expiry_opens_window() {
+    fn rugby_shot_ending_in_update_at_sd_expiry_is_left_to_the_tick() {
         initialize();
         let config = GameConfig {
             penalty_shot_duration: Duration::from_secs(10),
@@ -16999,15 +17322,19 @@ mod test {
         let shot_over = start + Duration::from_secs(13);
         tm.update(shot_over).unwrap();
         assert_eq!(tm.current_period, GamePeriod::SuddenDeath);
-        assert!(
-            tm.in_score_confirm_pause(),
-            "0:00 goes through the confirmation window"
-        );
-        assert!(tm.timeout_state.is_none(), "the shot is over");
+        assert!(!tm.in_score_confirm_pause(), "only the tick opens it");
         let later = shot_over + Duration::from_secs(1);
         let snap = tm.generate_snapshot(later);
         assert!(snap.is_some(), "a snapshot must still be available");
         assert_eq!(snap.unwrap().secs_in_period, 0);
+
+        let (kind, _) = tm.updater_tick(later).unwrap();
+        assert_eq!(
+            kind,
+            TickKind::ConfirmScores,
+            "0:00 goes through the confirmation window"
+        );
+        assert!(tm.timeout_state.is_none(), "the shot is over");
 
         let after = window_closes_at(&tm) + Duration::from_secs(1);
         let (kind, _) = tm.updater_tick(after).unwrap();

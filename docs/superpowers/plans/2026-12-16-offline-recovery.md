@@ -261,4 +261,6 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 
 ## Deviations
 
-None yet.
+- Task 1: the tests were first run against finished code, because the shared build slot was taken while the code was written.
+- Task 2: `handle_message` also records the last message, so the replay saves and restores it, as closing TIME EDIT does. The plan's reason for using it was wrong.
+- Task 2: `adopt_custom_event` now forgets the remembered game when the event changes. Custom sites reuse game numbers, so closing Settings could have applied the old site's game to the new one.

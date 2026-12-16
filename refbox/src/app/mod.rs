@@ -1688,13 +1688,27 @@ fn page_snapshot(page: ConfigPage, edited: &EditableSettings) -> Option<PageEntr
 /// The snapshot a page is re-baselined to on coming back to it: its fields as the
 /// settings in use (`live`) hold them, so an edit not yet applied stays pending.
 ///
-/// The live game number comes from the last tick's game snapshot, so right after a
-/// source switch or a change of custom site it still names the previous site's game.
-/// A remote source with no schedule loaded has no game in use, so it is blanked:
-/// CANCEL must not put the old site's game back.
-fn snapshot_in_use(page: ConfigPage, mut live: EditableSettings) -> Option<PageEntrySnapshot> {
-    if live.uses_remote() && live.schedule.is_none() {
-        live.game_number = GameNumber::new();
+/// Two fields can differ from `edited` on a remote source with nothing edited:
+/// - The game lengths. Applying a game gives the engine that game's lengths and
+///   leaves the editor's own alone, for a later switch to MANUAL. The page does not
+///   show them on a remote source, so the editor's are kept.
+/// - The game number. The live one comes from the last tick's game snapshot, so with
+///   no schedule or no court it can still name the previous site's game. No game is
+///   in use then, so it is blanked: CANCEL must not put the old site's game back. It
+///   is kept when the editor opened on that same number, which is not an edit.
+fn snapshot_in_use(
+    page: ConfigPage,
+    mut live: EditableSettings,
+    edited: &EditableSettings,
+) -> Option<PageEntrySnapshot> {
+    if live.uses_remote() {
+        if edited.uses_remote() {
+            live.config = edited.config.clone();
+        }
+        let no_game_in_use = live.schedule.is_none() || live.current_court.is_none();
+        if no_game_in_use && edited.game_number != live.game_number {
+            live.game_number = GameNumber::new();
+        }
     }
     page_snapshot(page, &live)
 }
@@ -4630,11 +4644,11 @@ impl RefBoxApp {
     /// Like `capture_snapshot_for`, but taken from the settings in use instead of the
     /// edits. Locks `self.tm`, so never call it while a `tm` guard is held.
     fn capture_live_snapshot_for(&mut self, page: ConfigPage) {
-        if self.edited_settings.is_none() {
-            return;
-        }
         let live = self.live_editable_settings(None);
-        if let Some(snapshot) = snapshot_in_use(page, live) {
+        let Some(edited) = self.edited_settings.as_ref() else {
+            return;
+        };
+        if let Some(snapshot) = snapshot_in_use(page, live, edited) {
             self.page_entry_snapshot = Some(snapshot);
         }
     }
@@ -16133,7 +16147,7 @@ mod done_gate_tests {
         let live = live();
         let mut edited = live.clone();
         edited.sound.whistle_enabled = !live.sound.whistle_enabled;
-        let entry = snapshot_in_use(ConfigPage::Sound, live.clone());
+        let entry = snapshot_in_use(ConfigPage::Sound, live.clone(), &edited);
         assert!(page_has_changes(ConfigPage::Sound, &edited, entry.as_ref()));
         entry.unwrap().revert_into(&mut edited);
         assert_eq!(edited.sound.whistle_enabled, live.sound.whistle_enabled);
@@ -16144,7 +16158,7 @@ mod done_gate_tests {
         let live = live();
         let mut edited = live.clone();
         edited.current_court = Some(String::from("Court 2"));
-        let entry = snapshot_in_use(ConfigPage::Game, live.clone());
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
         assert!(page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
         entry.unwrap().revert_into(&mut edited);
         assert_eq!(edited.current_court, live.current_court);
@@ -16156,7 +16170,7 @@ mod done_gate_tests {
         live2.sound.buzzer_sound = BuzzerSound::Whoop;
         assert_ne!(live2.sound.buzzer_sound, live().sound.buzzer_sound);
         let edited = live2.clone();
-        let entry = snapshot_in_use(ConfigPage::Sound, live2.clone());
+        let entry = snapshot_in_use(ConfigPage::Sound, live2.clone(), &edited);
         assert!(!page_has_changes(
             ConfigPage::Sound,
             &edited,
@@ -16166,7 +16180,7 @@ mod done_gate_tests {
         let mut live3 = live();
         live3.source = GameSource::Custom;
         let edited = live3.clone();
-        let entry = snapshot_in_use(ConfigPage::Game, live3.clone());
+        let entry = snapshot_in_use(ConfigPage::Game, live3.clone(), &edited);
         assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
     }
 
@@ -16180,7 +16194,7 @@ mod done_gate_tests {
         let mut edited = live.clone();
         edited.current_court = Some(String::from("Court 2"));
         edited.game_number = String::new();
-        let entry = snapshot_in_use(ConfigPage::Game, live.clone());
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
         entry.unwrap().revert_into(&mut edited);
         assert_eq!(edited.source, GameSource::Custom);
         assert_eq!(edited.current_court, live.current_court);
@@ -16196,7 +16210,7 @@ mod done_gate_tests {
         live.game_number = String::from("27");
         let mut edited = live.clone();
         edited.game_number = String::new();
-        let entry = snapshot_in_use(ConfigPage::Game, live.clone());
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
         assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
         entry.unwrap().revert_into(&mut edited);
         assert_eq!(edited.game_number, String::new());
@@ -16209,10 +16223,100 @@ mod done_gate_tests {
         live.game_number = String::from("4");
         let mut edited = live.clone();
         edited.game_number = String::from("9");
-        let entry = snapshot_in_use(ConfigPage::Game, live.clone());
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
         assert!(page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
         entry.unwrap().revert_into(&mut edited);
         assert_eq!(edited.game_number, "4");
+    }
+
+    fn schedule() -> Schedule {
+        Schedule {
+            event_id: EventId::from_full("events/22-B").unwrap(),
+            games: Default::default(),
+            non_game_entries: Vec::new(),
+            groups: Vec::new(),
+            timing_rules: Vec::new(),
+            standings_order: None,
+            final_results_order: None,
+            referees_by_game_number: None,
+        }
+    }
+
+    #[test]
+    fn an_applied_games_lengths_are_not_an_edit() {
+        let mut live = live();
+        live.source = GameSource::Custom;
+        live.schedule = Some(schedule());
+        live.current_court = Some(String::from("Court 1"));
+        live.game_number = String::from("12");
+        let mut edited = live.clone();
+        live.config.half_play_duration += Duration::from_secs(60);
+        assert_ne!(edited.config, live.config);
+        let kept = edited.config.clone();
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
+        assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
+        entry.unwrap().revert_into(&mut edited);
+        assert_eq!(edited.config, kept);
+        assert_ne!(edited.config, live.config);
+    }
+
+    #[test]
+    fn a_manual_length_edit_stays_pending() {
+        let mut live = live();
+        live.source = GameSource::Manual;
+        let mut edited = live.clone();
+        edited.config.half_play_duration += Duration::from_secs(60);
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
+        assert!(page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
+        entry.unwrap().revert_into(&mut edited);
+        assert_eq!(edited.config, live.config);
+    }
+
+    #[test]
+    fn a_site_change_with_its_schedule_loaded_does_not_restore_the_old_game() {
+        let mut live = live();
+        live.source = GameSource::Custom;
+        live.current_event_id = Some(EventId::from_full("events/new-site-event").unwrap());
+        live.schedule = Some(schedule());
+        live.current_court = None;
+        live.game_number = String::from("27");
+        let mut edited = live.clone();
+        edited.game_number = String::new();
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
+        assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
+        entry.unwrap().revert_into(&mut edited);
+        assert_eq!(edited.game_number, String::new());
+    }
+
+    #[test]
+    fn a_left_over_number_settings_opened_on_is_not_an_edit() {
+        for schedule in [None, Some(schedule())] {
+            let mut live = live();
+            live.source = GameSource::Custom;
+            live.schedule = schedule;
+            live.current_court = None;
+            live.game_number = String::from("27");
+            let edited = live.clone();
+            let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
+            assert!(!page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
+        }
+    }
+
+    #[test]
+    fn cancel_drops_a_picked_game_when_none_was_in_use() {
+        let mut live = live();
+        live.source = GameSource::Custom;
+        live.schedule = Some(schedule());
+        live.current_court = None;
+        live.game_number = String::from("27");
+        let mut edited = live.clone();
+        edited.current_court = Some(String::from("Court 2"));
+        edited.game_number = String::from("12");
+        let entry = snapshot_in_use(ConfigPage::Game, live.clone(), &edited);
+        assert!(page_has_changes(ConfigPage::Game, &edited, entry.as_ref()));
+        entry.unwrap().revert_into(&mut edited);
+        assert_eq!(edited.current_court, None);
+        assert_eq!(edited.game_number, String::new());
     }
 
     #[test]

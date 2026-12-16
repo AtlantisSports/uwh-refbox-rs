@@ -12,7 +12,7 @@ use iced::{
         button::Button,
         column, container, row,
         svg::{self, Svg},
-        text, vertical_space,
+        text,
     },
 };
 use uwh_common::bundles::BlackWhiteBundle;
@@ -165,10 +165,9 @@ pub(in super::super) fn build_keypad_page<'a>(
             // buttons cannot shift sideways when a page shows a grid for one
             // team and the pad for the other.
             .width(Length::Fixed(PANEL_ROW_WIDTH + 2.0 * PADDING))
-            // The player pages get a full-height panel so grid and pad can both
-            // bottom-justify against it (and, in Rugby, so the grid's rows can
-            // share it). The pad-only pages stay content-sized, exactly as they
-            // are today.
+            // The player pages get a full-height panel so the box is the same
+            // height whether it holds the grid or the pad (and, in Rugby, so the
+            // grid's rows can share it). The pad-only pages stay content-sized.
             .height(if role.is_player_page() {
                 Length::Fill
             } else {
@@ -243,7 +242,7 @@ pub(in super::super) fn build_keypad_page<'a>(
 /// What the left-hand panel is being asked for on a page.
 ///
 /// Everything the panel needs to decide — whether it is enabled, whose roster
-/// it shows, and whether it is full height with its buttons at the bottom —
+/// it shows, and whether it is full height with its buttons under the title —
 /// derives from this one value. Keeping them separate let them drift: three
 /// places each re-deriving "is this a player page" from the page variants is
 /// three places to update when a variant is added.
@@ -262,8 +261,8 @@ enum PanelRole {
 
 impl PanelRole {
     /// A page that asks which player, whether or not one is currently named.
-    /// These panels are full height with their buttons pinned to the bottom, so
-    /// the grid and the pad cannot disagree about where the buttons sit.
+    /// These panels are full height with their buttons directly under the title,
+    /// so the grid and the pad cannot disagree about where the buttons sit.
     fn is_player_page(self) -> bool {
         matches!(self, Self::Player(_) | Self::TeamEntry)
     }
@@ -514,24 +513,10 @@ fn make_number_pad<'a>(
     ]
     .spacing(SPACING);
 
-    if role.is_player_page() {
-        // On the four player pages the panel swaps between this pad and the
-        // number grid as the operator toggles teams, so both are pinned to the
-        // bottom of a full-height panel. The button block then lands in exactly
-        // the same place either way and nothing moves under their finger.
-        //
-        // No `.spacing()` here: the fill spacer already supplies all the
-        // separation there is slack for, so an outer spacing would only add
-        // two dead gaps this column never uses (see `GRID_BUTTON_SIZE` in
-        // `player_grid.rs` for the height budget that makes those gaps costly).
-        column![label, vertical_space(), digits]
-            .height(Length::Fill)
-            .into()
-    } else {
-        // The pages that only ever show the pad — game number, timeouts per
-        // half, portal login — keep their content-sized panel unchanged.
-        column![label, digits].spacing(SPACING).into()
-    }
+    // Directly under the title, as in `make_player_grid`. The player pages swap
+    // between this pad and the grid as the operator toggles teams, so both start
+    // at the same height and nothing moves under their finger.
+    column![label, digits].spacing(SPACING).into()
 }
 
 #[cfg(test)]

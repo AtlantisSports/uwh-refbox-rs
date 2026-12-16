@@ -545,9 +545,10 @@ banner and the timeout ribbon.
   NUMBER:" `player-number` (Add Score, Penalty, Add Foul, Add Warning), "GAME / NUMBER:" `game-number`
   (Game Number), "CODE" `portal-login-code` (Portal login) · Shows what is being entered and the
   number so far. It shows "-" (a fixed symbol) on the player pages when no player is chosen, and on the
-  Game Number page when there is no number · Always · — ·
-  `refbox/src/app/view_builders/keypad_pages/mod.rs:296`, labels `refbox/src/app/message.rs:1359`,
-  value `keypad_pages/mod.rs:235`, Portal login label `refbox/src/app/message.rs:1368`
+  Game Number page when there is no number. The buttons below it (number pad or player grid) start
+  directly under this row; spare height is below them · Always · — ·
+  `refbox/src/app/view_builders/keypad_pages/mod.rs:369`, labels `refbox/src/app/message.rs:1439`,
+  value `keypad_pages/mod.rs:301`, Portal login label `refbox/src/app/message.rs:1443`
 - **SCR-KEYPAD-02** · Number pad: "7" "8" "9" / "4" "5" "6" / "1" "2" "3" / "0" and a backspace icon
   (digits are fixed symbols, not translated) · Each digit adds to the end of the number; backspace
   removes the last digit. A digit that would go past the page's maximum is ignored (player 99, game

@@ -5,7 +5,7 @@ use iced::{
     Length, Theme,
     widget::{
         button::{Status, Style},
-        column, row, vertical_space,
+        column, row,
     },
 };
 use uwh_common::color::Color as GameColor;
@@ -47,10 +47,10 @@ pub(super) const GRID_BUTTON_SIZE: f32 = MIN_BUTTON_SIZE;
 /// over. So its rows share whatever height is left below the title instead, and
 /// the buttons come out visibly shorter than they are wide rather than the grid
 /// overflowing. The hockey modes are at most four rows
-/// (`4 * 89 + 3 * SPACING = 380`), which fits below the title with about 10px
-/// to spare, so they keep square buttons and sit at the bottom of the panel —
-/// see `fixed_height_modes_fit_four_rows_at_most` below, which guards that
-/// margin.
+/// (`4 * 89 + 3 * SPACING = 380`), which fits below the title and its one gap
+/// with about 2px to spare, so they keep square buttons, directly under the
+/// title with the spare height below them — see
+/// `fixed_height_modes_fit_four_rows_at_most` below, which guards that margin.
 /// Exhaustive rather than a `matches!`, to match `grid_cells` below: a new mode
 /// should not silently inherit a layout nobody chose for it.
 fn grid_fills_height(mode: Mode) -> bool {
@@ -65,11 +65,11 @@ fn grid_fills_height(mode: Mode) -> bool {
 /// Cells the grid shows for a mode: the largest roster that mode carries.
 /// A hockey roster never exceeds 12 players in either 6v6 or 3v3 (PO,
 /// 2026-12-11), so both share the 12-cell grid and look identical: four rows
-/// of fixed square buttons taking all but about 10px of the panel below its
-/// title (see `grid_fills_height`), numbers packed from the top-left cell.
-/// 3v3 once had 6 cells, two rows at the bottom of the panel, and a 7-player
-/// 3v3 roster at a live event lost its highest number. `BeepTest` has no
-/// player attribution at all, so it has no grid.
+/// of fixed square buttons taking all but about 2px of the panel below its
+/// title, after the gap (see `grid_fills_height`), numbers packed from the
+/// top-left cell. 3v3 once had 6 cells, two rows at the bottom of the panel, and
+/// a 7-player 3v3 roster at a live event lost its highest number. `BeepTest` has
+/// no player attribution at all, so it has no grid.
 pub(super) fn grid_cells(mode: Mode) -> usize {
     match mode {
         Mode::Hockey3V3 => 12,
@@ -346,11 +346,11 @@ mod tests {
     }
 
     /// The modes that do not stretch keep fixed `GRID_BUTTON_SIZE` rows, and
-    /// four of those plus the title leave only about 10px spare in the panel. A
-    /// fifth fixed row would overflow it while every other test stayed green, so
-    /// the row count is pinned: a mode that grows past four rows has to move to
-    /// `Length::Fill` the way Rugby did, or have the height budget re-checked on
-    /// the display.
+    /// four of those plus the title and its gap leave only about 2px spare in the
+    /// panel. A fifth fixed row would overflow it while every other test stayed
+    /// green, so the row count is pinned: a mode that grows past four rows has to
+    /// move to `Length::Fill` the way Rugby did, or have the height budget
+    /// re-checked on the display.
     #[test]
     fn fixed_height_modes_fit_four_rows_at_most() {
         for mode in [Mode::Hockey6V6, Mode::Hockey3V3] {
@@ -494,25 +494,12 @@ pub(super) fn make_player_grid<'a>(
         grid = grid.push(line);
     }
 
-    if fills_height {
-        // Rugby's rows already claim every pixel below the title, so there is
-        // no spacer to separate the two — one `SPACING` gap is spent here
-        // instead, and the rows divide what is left. A two-element column takes
-        // exactly one gap, which the height budget can afford.
-        return column![label, grid]
-            .spacing(SPACING)
-            .height(Length::Fill)
-            .into();
-    }
-
-    // The hockey modes have vertical slack, so the title sits at the top of the
-    // panel and the square buttons are pushed to the bottom of it.
-    //
-    // No `.spacing()` here: the fill spacer already supplies all the
-    // separation there is slack for, so an outer spacing would only add two
-    // dead gaps this column never uses (see `GRID_BUTTON_SIZE`'s doc comment
-    // for the height budget that makes those gaps costly).
-    column![label, vertical_space(), grid]
+    // The buttons start one gap below the title in every mode. Rugby's rows then
+    // share all the height that is left; the hockey rows are fixed, so any spare
+    // height falls below them. One gap only: at the default window size the
+    // hockey panel has 2px left after it (see `GRID_BUTTON_SIZE`).
+    column![label, grid]
+        .spacing(SPACING)
         .height(Length::Fill)
         .into()
 }

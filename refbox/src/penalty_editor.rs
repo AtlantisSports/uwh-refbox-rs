@@ -240,6 +240,20 @@ where
         })
     }
 
+    /// Whether the item is marked for deletion, and so is restored by an edit.
+    pub fn is_deleted(&self, color: C, index: usize) -> Result<bool> {
+        if !self.session_started {
+            return Err(PenaltyEditorError::NotInSession);
+        }
+        let item = self.items[color]
+            .get(index)
+            .ok_or(PenaltyEditorError::InvalidIndex(
+                format!("{color:?}"),
+                index,
+            ))?;
+        Ok(matches!(item, EditableItem::Deleted(_, _)))
+    }
+
     pub fn delete_item(&mut self, color: C, index: usize) -> Result<()> {
         if !self.session_started {
             return Err(PenaltyEditorError::NotInSession);
@@ -2983,6 +2997,55 @@ mod test {
 
     fn players(pens: &[Penalty]) -> Vec<u8> {
         pens.iter().map(|pen| pen.player_number).collect()
+    }
+
+    #[test]
+    fn is_deleted_follows_delete_and_edit() {
+        let (mut pen_edit, now) = editor_on_game_in_play();
+        pen_edit
+            .tm
+            .lock()
+            .start_penalty(
+                Color::Black,
+                7,
+                PenaltyKind::OneMinute,
+                now,
+                Infraction::Unknown,
+            )
+            .unwrap();
+
+        assert_eq!(
+            pen_edit.is_deleted(Color::Black, 0),
+            Err(PenaltyEditorError::NotInSession)
+        );
+
+        pen_edit.start_session().unwrap();
+        assert_eq!(pen_edit.is_deleted(Color::Black, 0), Ok(false));
+        assert_eq!(
+            pen_edit.is_deleted(Color::Black, 1),
+            Err(PenaltyEditorError::InvalidIndex("Black".to_string(), 1))
+        );
+
+        pen_edit.delete_item(Color::Black, 0).unwrap();
+        assert_eq!(pen_edit.is_deleted(Color::Black, 0), Ok(true));
+
+        pen_edit
+            .edit_item(
+                Color::Black,
+                0,
+                Color::Black,
+                7,
+                PenaltyKind::OneMinute,
+                Infraction::Unknown,
+            )
+            .unwrap();
+        assert_eq!(pen_edit.is_deleted(Color::Black, 0), Ok(false));
+
+        // An entry added in this visit and not yet saved is not a deleted one.
+        pen_edit
+            .add_item(Color::White, 4, PenaltyKind::OneMinute, Infraction::Unknown)
+            .unwrap();
+        assert_eq!(pen_edit.is_deleted(Color::White, 0), Ok(false));
     }
 
     #[test]

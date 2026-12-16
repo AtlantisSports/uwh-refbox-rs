@@ -22,7 +22,7 @@ pub(super) const GRID_COLUMNS: usize = 3;
 /// use, so three of them plus two `SPACING` gaps fill the panel's content width
 /// exactly (`3 * 89 + 2 * 8 = 283`). Grid and pad are therefore the same width,
 /// and toggling between a team with a roster and one without cannot shift the
-/// CANCEL and DONE buttons beside them.
+/// footer buttons beside them.
 ///
 /// This is not a side length in every mode, though: in Rugby
 /// `GRID_BUTTON_SIZE` is a button *width* only. The height there comes from

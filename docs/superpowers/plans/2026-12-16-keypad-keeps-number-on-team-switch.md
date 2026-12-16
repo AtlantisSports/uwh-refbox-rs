@@ -126,4 +126,7 @@ Needs two teams with lists sharing a #7, one number only White has, and one page
 
 ## Deviations
 
-None yet.
+- Task 1 also corrected inventory rows SCR-ADDWARNING-01 and SCR-ADDFOUL-01, which stated the old rule.
+- The failing-test runs were skipped: they would only have shown that the new function did not exist yet.
+- Task 2 groups arguments to stay inside clippy's limit of seven: `build_keypad_page` takes `KeypadOriginals`, and the penalty and warning pages take `EntryFooter` instead of `origin`.
+- A team warning switched off, given a number and switched on again reads CANCEL / APPLY, though it would save the same warning.

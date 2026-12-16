@@ -11,7 +11,7 @@ use uwh_common::color::Color as GameColor;
 type StyleFn = fn(&Theme, Status) -> Style;
 
 pub(super) fn make_penalty_edit_page<'a>(
-    origin: Option<(GameColor, usize)>,
+    footer: EntryFooter,
     color: GameColor,
     kind: PenaltyKind,
     mode: Mode,
@@ -59,18 +59,29 @@ pub(super) fn make_penalty_edit_page<'a>(
             (green_button, yellow_button, orange_button, red_button)
         };
 
+    let can_commit =
+        penalty_edit_can_commit(color, infraction, track_fouls_and_warnings, player_num);
+    let cancel = Message::PenaltyEditComplete {
+        canceled: true,
+        deleted: false,
+    };
+    let apply = can_commit.then_some(Message::PenaltyEditComplete {
+        canceled: false,
+        deleted: false,
+    });
+    // With nothing changed DONE only closes the page, as BACK does: sending the
+    // edit would mark the entry as edited.
+    let confirm = confirm_button(!footer.unchanged, apply, Some(cancel.clone()));
+
     let mut exit_row = row![
-        make_smaller_button(fl!("cancel"))
+        make_smaller_button(cancel_or_back_label(!footer.unchanged))
             .style(red_button)
             .width(Length::Fill)
-            .on_press(Message::PenaltyEditComplete {
-                canceled: true,
-                deleted: false,
-            })
+            .on_press(cancel)
     ]
     .spacing(SPACING);
 
-    if origin.is_some() {
+    if footer.existing {
         exit_row = exit_row.push(
             make_smaller_button(fl!("delete"))
                 .style(orange_button)
@@ -83,16 +94,10 @@ pub(super) fn make_penalty_edit_page<'a>(
     }
 
     exit_row = exit_row.push(
-        make_smaller_button(fl!("done"))
+        make_smaller_button(confirm.label())
             .style(green_button)
             .width(Length::Fill)
-            .on_press_maybe(
-                penalty_edit_can_commit(color, infraction, track_fouls_and_warnings, player_num)
-                    .then_some(Message::PenaltyEditComplete {
-                        canceled: false,
-                        deleted: false,
-                    }),
-            ),
+            .on_press_maybe(confirm.message()),
     );
 
     let green_label = fl!("penalty-kind", kind = green.fluent());

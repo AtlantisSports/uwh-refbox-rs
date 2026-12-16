@@ -18,6 +18,7 @@ pub(super) fn make_foul_add_page<'a>(
     foul: Infraction,
     ret_to_overview: bool,
     player_num: u32,
+    unchanged: bool,
 ) -> Element<'a, Message> {
     let (black_style, white_style, equal_style): (StyleFn, StyleFn, StyleFn) = match color {
         Some(GameColor::Black) => (black_selected_button, white_button, blue_button),
@@ -25,15 +26,26 @@ pub(super) fn make_foul_add_page<'a>(
         None => (black_button, white_button, blue_selected_button),
     };
 
+    let can_commit = foul_add_can_commit(foul, color, player_num);
+    let cancel = Message::FoulEditComplete {
+        canceled: true,
+        deleted: false,
+        ret_to_overview,
+    };
+    let apply = can_commit.then_some(Message::FoulEditComplete {
+        canceled: false,
+        deleted: false,
+        ret_to_overview,
+    });
+    // With nothing changed DONE only closes the page, as BACK does: sending the
+    // edit would mark the entry as edited.
+    let confirm = confirm_button(!unchanged, apply, Some(cancel.clone()));
+
     let mut exit_row = row![
-        make_chrome_button(fl!("cancel"))
+        make_chrome_button(cancel_or_back_label(!unchanged))
             .style(red_button)
             .width(Length::Fill)
-            .on_press(Message::FoulEditComplete {
-                canceled: true,
-                deleted: false,
-                ret_to_overview
-            })
+            .on_press(cancel)
     ]
     .spacing(SPACING);
 
@@ -51,16 +63,10 @@ pub(super) fn make_foul_add_page<'a>(
     }
 
     exit_row = exit_row.push(
-        make_chrome_button(fl!("done"))
+        make_chrome_button(confirm.label())
             .style(green_button)
             .width(Length::Fill)
-            .on_press_maybe(foul_add_can_commit(foul, color, player_num).then_some(
-                Message::FoulEditComplete {
-                    canceled: false,
-                    deleted: false,
-                    ret_to_overview,
-                },
-            )),
+            .on_press_maybe(confirm.message()),
     );
     column![
         row![

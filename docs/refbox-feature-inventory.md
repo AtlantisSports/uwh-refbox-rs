@@ -566,7 +566,7 @@ banner and the timeout ribbon.
   game site (between games the roster for the next game is read live; during a game the copy taken at
   kick-off is used); and the number already entered, if any, is on that roster. Otherwise the number
   pad is shown · — · `refbox/src/app/view_builders/keypad_pages/player_grid.rs:115`,
-  `player_grid.rs:394`, size limit `player_grid.rs:89`, roster choice `refbox/src/app/mod.rs:9481`
+  `player_grid.rs:394`, size limit `player_grid.rs:89`, roster choice `refbox/src/app/mod.rs:3450`
 - **SCR-KEYPAD-04** · Tapping a team button keeps the number, with one exception · The number is
   cleared only when the player grid (SCR-KEYPAD-03) was showing for the old team and the new team has a
   grid without that number. It is kept when the number pad was showing, when the number is on the new
@@ -574,7 +574,7 @@ banner and the timeout ribbon.
   team tapped is already chosen. A cleared number is not remembered: going back to the first team does
   not bring it back. A team warning still holds its number (SCR-ADDWARNING-02), and the same rule applies
   to it. Choosing "=" on the Add Foul page always clears the number · Player pages · — ·
-  `refbox/src/app/mod.rs:6158`, rule
+  `refbox/src/app/mod.rs:6182`, rule
   `refbox/src/app/view_builders/keypad_pages/player_grid.rs:143`
 
 ### Add Score page (scorer entry)
@@ -593,11 +593,11 @@ How you reach it: "SCORE / BLACK" or "SCORE / WHITE" on the Main screen when TRA
   Always · — · `refbox/src/app/view_builders/keypad_pages/score_add.rs:36`, handler
   `refbox/src/app/mod.rs:7279`
 - **SCR-ADDSCORE-03** · "CANCEL" `cancel` (red) · Closes without adding a goal · Always · Main screen ·
-  `refbox/src/app/view_builders/keypad_pages/score_add.rs:46`
-- **SCR-ADDSCORE-04** · "DONE" `done` (green) · Adds the goal for the chosen team and scorer. In sudden
+  `refbox/src/app/view_builders/keypad_pages/score_add.rs:54`
+- **SCR-ADDSCORE-04** · "APPLY" `apply` (green) · Adds the goal for the chosen team and scorer. In sudden
   death the goal ends the game and opens the score confirmation · Greyed until a player number is
   chosen or TEAM SCORE is on · Main screen, or Score Confirmation in sudden death ·
-  `refbox/src/app/view_builders/keypad_pages/score_add.rs:50`, rule `score_add.rs:71`
+  `refbox/src/app/view_builders/keypad_pages/score_add.rs:58`, rule `score_add.rs:76`
 
 ### Penalty edit page
 
@@ -621,14 +621,21 @@ the Penalties screen until its APPLY.
   penalty length, or total dismissal; the chosen one is highlighted · Always · — ·
   `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:27`, `penalty_edit.rs:118`,
   `penalty_edit.rs:153`
-- **SCR-PENALTYEDIT-04** · "CANCEL" `cancel` (red) · Closes without changing the list · Always ·
-  Penalties screen · `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:83`
+- **SCR-PENALTYEDIT-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without changing the list ·
+  Always pressable. On an existing penalty it reads BACK while the team, player number, length and
+  infraction are all as they were when the page opened, CANCEL once any differs. It always reads CANCEL
+  on a new penalty and on one marked deleted · Penalties screen ·
+  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:77`, what it opened with
+  `refbox/src/app/mod.rs:6092`
 - **SCR-PENALTYEDIT-05** · "DELETE" `delete` (orange) · Marks the penalty for deletion · Only when
   editing an existing penalty (not for a new one) · Penalties screen ·
-  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:93`
-- **SCR-PENALTYEDIT-06** · "DONE" `done` (green) · Adds the new penalty, or saves the edit, to the list
-  · Greyed until a player number is chosen. Nothing else is required · Penalties screen ·
-  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:106`, rule `penalty_edit.rs:185`
+  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:86`
+- **SCR-PENALTYEDIT-06** · "DONE" `done` or "APPLY" `apply` (green) · APPLY adds the new penalty, or saves
+  the edit, to the list; on a penalty marked deleted it brings the penalty back as an edit. DONE only
+  closes the page, as BACK does: the row keeps its colour and any earlier unsaved edit · Reads DONE while
+  SCR-PENALTYEDIT-04 reads BACK, APPLY otherwise. APPLY is greyed until a player number is chosen; nothing
+  else is required. DONE is always pressable · Penalties screen ·
+  `refbox/src/app/view_builders/keypad_pages/penalty_edit.rs:97`, rule `penalty_edit.rs:195`
 
 ### Team Timeouts page
 
@@ -1556,8 +1563,8 @@ restarted (SCR-GAMEINFO-06) (`refbox/src/tournament_manager/mod.rs:993`, callers
 `tournament_manager/mod.rs:971`).
 
 **When changes are kept.** There are two ways to record, and they save differently:
-- From the Main screen (ADD WARNING, ADD FOUL), DONE records the entry in the game at once, stamped
-  with the game clock at that moment. There is no APPLY step (`refbox/src/app/mod.rs:5707`,
+- From the Main screen (ADD WARNING, ADD FOUL), the entry page's APPLY records the entry in the game at
+  once, stamped with the game clock at that moment. There is no second APPLY (`refbox/src/app/mod.rs:5707`,
   `refbox/src/app/mod.rs:5761`).
 - From the Warnings and Fouls list screens (EDIT WARNINGS, EDIT FOULS), every add, edit and delete is
   held as an unsaved change until APPLY on that list screen. New entries are stamped with the game
@@ -1636,11 +1643,11 @@ here are held until APPLY. No title. Built by `refbox/src/app/view_builders/warn
   visible, newest first. Each row reads "#7 - Stick Foul" for a player, or "T - Stick Foul" for a team
   warning (`warning`; "T" is `team-warning-abreviation`, the name is one of those under SCR-MAIN-09).
   Tapping a row opens that warning for editing. Unsaved changes are coloured: new green, edited orange,
-  deleted red. Opening a row and pressing DONE counts as an edit even when nothing was changed: the
-  row turns orange, BACK becomes CANCEL and DONE becomes APPLY. A row marked deleted can still be opened; DONE on it brings the warning back as an edit
-  · Always · Add Warning page (SCR-ADDWARNING) ·
-  `refbox/src/app/view_builders/warnings.rs:69`, title `warnings.rs:76`, row text `warnings.rs:94`,
-  colours `warnings.rs:108`, restore rule `refbox/src/penalty_editor.rs:294`
+  deleted red. Opening a row and pressing DONE with nothing changed is not an edit: the row keeps its
+  colour. A row marked deleted can still be opened; APPLY on it brings the warning back as an edit, even
+  with nothing changed · Always · Add Warning page (SCR-ADDWARNING) ·
+  `refbox/src/app/view_builders/warnings.rs:73`, title `warnings.rs:80`, row text `warnings.rs:98`,
+  colours `warnings.rs:112`, restore rule `refbox/src/penalty_editor.rs:304`
 - **SCR-WARNINGS-02** · Empty row(s) after the oldest warning · Opens a new warning for that team
   (player warning, no infraction chosen) · The list always ends with one empty row, after the oldest
   warning. With fewer than three warnings it is visible at once (and any spare rows below it are empty
@@ -1676,11 +1683,10 @@ are held until APPLY. No title. Built by `refbox/src/app/view_builders/fouls.rs:
   column, three rows visible, newest first. A team row reads "#7 - Stick Foul"; an equal row shows the
   infraction's name only (`foul`; names as under SCR-MAIN-09). Tapping a row opens that foul for
   editing. Unsaved changes are coloured: new green, edited orange, deleted red. Opening a row and
-  pressing DONE counts as an edit even when nothing was changed: the row turns orange, BACK becomes
-  CANCEL and DONE becomes APPLY. A row marked deleted
-  can still be opened; DONE on it brings the foul back as an edit · Always · Add Foul page
-  (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:91`, titles `fouls.rs:98`, row text
-  `fouls.rs:117`, colours `fouls.rs:131`, restore rule `refbox/src/penalty_editor.rs:294`
+  pressing DONE with nothing changed is not an edit: the row keeps its colour. A row marked deleted
+  can still be opened; APPLY on it brings the foul back as an edit, even with nothing changed · Always ·
+  Add Foul page (SCR-ADDFOUL) · `refbox/src/app/view_builders/fouls.rs:95`, titles `fouls.rs:102`, row
+  text `fouls.rs:121`, colours `fouls.rs:135`, restore rule `refbox/src/penalty_editor.rs:304`
 - **SCR-FOULS-02** · Empty row(s) after the oldest foul in a column · Opens a new foul for that column
   (Black, White or equal), no infraction chosen · Each column's list always ends with one empty row,
   after its oldest foul. With fewer than three fouls in the column it is visible at once (and any spare
@@ -1719,8 +1725,8 @@ NUMBER is NO.
 - **SCR-ADDWARNING-01** · "BLACK" `dark-team-name-caps` and "WHITE" `light-team-name-caps` · Choose the
   team; the chosen one is highlighted. The player number is kept or cleared as SCR-KEYPAD-04 sets out ·
   Always
-  · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:78`, `warning_add.rs:89`, handler
-  `refbox/src/app/mod.rs:6158`
+  · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:81`, `warning_add.rs:92`, handler
+  `refbox/src/app/mod.rs:6182`
 - **SCR-ADDWARNING-02** · "TEAM / WARNING" `team-warning-line-1` + `team-warning-line-2` (blue, between
   the two team buttons) · Makes it a team warning, with no player. Turning it on greys the keypad panel;
   tap again to turn it off. Highlighted while on. Note: unlike TEAM SCORE (SCR-ADDSCORE-02), turning
@@ -1730,10 +1736,10 @@ NUMBER is NO.
   new warning opens with it already on; a warning being edited keeps what it was saved as, its number
   included. Tapping a team button never turns TEAM WARNING on or off; what it does to the number is
   SCR-KEYPAD-04, so with TRACK CAP NUMBER at NO a warning saved with a number keeps it when its team is
-  changed · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:83`, style
-  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7600`, no toggling without cap numbers
-  `refbox/src/app/mod.rs:7611`, opens as a team warning `refbox/src/app/mod.rs:6080`, team tap
-  `refbox/src/app/mod.rs:6158`, saved without a number `refbox/src/app/mod.rs:5920`
+  changed · — · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:86`, style
+  `warning_add.rs:31`, handler `refbox/src/app/mod.rs:7624`, no toggling without cap numbers
+  `refbox/src/app/mod.rs:7635`, opens as a team warning `refbox/src/app/mod.rs:6086`, team tap
+  `refbox/src/app/mod.rs:6182`, saved without a number `refbox/src/app/mod.rs:5925`
 - **SCR-ADDWARNING-03** · Infraction picker with its name bar: "Infraction: { name }" `infraction`,
   reading "Infraction: Make selection" `select-infraction` until one is chosen; then two rows of six
   picture buttons, one per infraction, in the order Unknown ("?"), Stick Foul, Illegal Advance, Sub
@@ -1744,21 +1750,26 @@ NUMBER is NO.
   `refbox/src/app/view_builders/keypad_pages/warning_add.rs:88`, picker
   `refbox/src/app/view_builders/shared_elements.rs:1885`, bar `shared_elements.rs:2024`, order
   `uwh-common/src/game_snapshot.rs:423`
-- **SCR-ADDWARNING-04** · "CANCEL" `cancel` (red) · Closes without recording or changing anything ·
-  Always · Main screen when opened from the Main screen; otherwise the Warnings screen, scrolled back to
-  the top · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:34`, handler
-  `refbox/src/app/mod.rs:5725`
+- **SCR-ADDWARNING-04** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without recording or changing
+  anything · Always pressable. On an existing warning it reads BACK while the team, player number, TEAM
+  WARNING and infraction are all as they were when the page opened, CANCEL once any differs. It always
+  reads CANCEL on a new warning and on one marked deleted · Main screen when opened from the Main screen;
+  otherwise the Warnings screen, scrolled back to the top ·
+  `refbox/src/app/view_builders/keypad_pages/warning_add.rs:53`, what it opened with
+  `refbox/src/app/mod.rs:6092`, handler `refbox/src/app/mod.rs:5955`
 - **SCR-ADDWARNING-05** · "DELETE" `delete` (orange) · Marks the warning for deletion (a new, unsaved
   warning is simply removed from the list) · Only when editing an existing row from the Warnings screen
-  · Warnings screen (SCR-WARNINGS), scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:45`,
-  rule `refbox/src/penalty_editor.rs:247`
-- **SCR-ADDWARNING-06** · "DONE" `done` (green) · Opened from the Main screen: records the warning in
-  the game at once. Opened from the Warnings screen: adds it to the list, or saves the edit, as an
-  unsaved change until APPLY · Greyed until an infraction other than "?" is chosen and, unless TEAM
-  WARNING is on, a player number is entered · Main screen, or the Warnings screen (SCR-WARNINGS)
-  scrolled back to the top ·
-  `refbox/src/app/view_builders/keypad_pages/warning_add.rs:58`, rule `warning_add.rs:98`, handler
-  `refbox/src/app/mod.rs:5701`
+  · Warnings screen (SCR-WARNINGS), scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/warning_add.rs:62`,
+  rule `refbox/src/penalty_editor.rs:257`
+- **SCR-ADDWARNING-06** · "DONE" `done` or "APPLY" `apply` (green) · Opened from the Main screen: APPLY
+  records the warning in the game at once. Opened from the Warnings screen: APPLY adds it to the list, or
+  saves the edit, as an unsaved change until APPLY on that screen; on a warning marked deleted it brings
+  the warning back as an edit. DONE only closes the page, as BACK does: the row keeps its colour and any
+  earlier unsaved edit · Reads DONE while SCR-ADDWARNING-04 reads BACK, APPLY otherwise. APPLY is greyed
+  until an infraction other than "?" is chosen and, unless TEAM WARNING is on, a player number is entered.
+  DONE is always pressable · Main screen, or the Warnings screen (SCR-WARNINGS) scrolled back to the top ·
+  `refbox/src/app/view_builders/keypad_pages/warning_add.rs:74`, rule `warning_add.rs:108`, handler
+  `refbox/src/app/mod.rs:5937`
 
 ### Add Foul page
 
@@ -1776,26 +1787,32 @@ foul being edited keeps its number).
   "WHITE" `light-team-name-caps` · Choose who the foul is against: a team, or "=" for an equal foul
   with no player. The chosen one is highlighted. "=" clears the player number; a team button keeps or
   clears it as SCR-KEYPAD-04 sets out ·
-  Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:67`, `foul_add.rs:70`,
-  `foul_add.rs:76`, handler `refbox/src/app/mod.rs:6158`
+  Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:73`, `foul_add.rs:76`,
+  `foul_add.rs:82`, handler `refbox/src/app/mod.rs:6182`
 - **SCR-ADDFOUL-02** · Infraction picker with its name bar, exactly as SCR-ADDWARNING-03 ("Infraction:
   { name }" `infraction`, "Make selection" `select-infraction` until one is chosen) · Choose the
   infraction · Always · — · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:82`
-- **SCR-ADDFOUL-03** · "CANCEL" `cancel` (red) · Closes without recording or changing anything ·
-  Always · Main screen when opened from the Main screen; otherwise the Fouls screen, scrolled back to
-  the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:29`, handler
-  `refbox/src/app/mod.rs:5779`
+- **SCR-ADDFOUL-03** · "BACK" `back` or "CANCEL" `cancel` (red) · Closes without recording or changing
+  anything · Always pressable. On an existing foul it reads BACK while the team (or "="), player number
+  and infraction are all as they were when the page opened, CANCEL once any differs. It always reads
+  CANCEL on a new foul and on one marked deleted · Main screen when opened from the Main screen; otherwise
+  the Fouls screen, scrolled back to the top ·
+  `refbox/src/app/view_builders/keypad_pages/foul_add.rs:45`, what it opened with
+  `refbox/src/app/mod.rs:6092`, handler `refbox/src/app/mod.rs:6005`
 - **SCR-ADDFOUL-04** · "DELETE" `delete` (orange) · Marks the foul for deletion (a new, unsaved foul is
   simply removed from the list) · Only when editing an existing row from the Fouls screen · Fouls
-  screen (SCR-FOULS), scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:40`, rule
-  `refbox/src/penalty_editor.rs:247`
-- **SCR-ADDFOUL-05** · "DONE" `done` (green) · Opened from the Main screen: records the foul in the game
-  at once. Opened from the Fouls screen: adds it to the list, or saves the edit, as an unsaved change
-  until APPLY · Greyed until an infraction other than "?" is chosen. No player number is needed: on a
+  screen (SCR-FOULS), scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:54`, rule
+  `refbox/src/penalty_editor.rs:257`
+- **SCR-ADDFOUL-05** · "DONE" `done` or "APPLY" `apply` (green) · Opened from the Main screen: APPLY records
+  the foul in the game at once. Opened from the Fouls screen: APPLY adds it to the list, or saves the edit,
+  as an unsaved change until APPLY on that screen; on a foul marked deleted it brings the foul back as an
+  edit. DONE only closes the page, as BACK does: the row keeps its colour and any earlier unsaved edit ·
+  Reads DONE while SCR-ADDFOUL-03 reads BACK, APPLY otherwise. APPLY is greyed until an infraction other
+  than "?" is chosen. DONE is always pressable. No player number is needed: on a
   Black or White foul it is optional (and greyed when TRACK CAP NUMBER is NO), and an equal foul has
   none · Main screen, or the Fouls screen
-  (SCR-FOULS) scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:53`, rule `foul_add.rs:93`,
-  handler `refbox/src/app/mod.rs:5755`
+  (SCR-FOULS) scrolled back to the top · `refbox/src/app/view_builders/keypad_pages/foul_add.rs:66`, rule `foul_add.rs:103`,
+  handler `refbox/src/app/mod.rs:5987`
 
 ## Group (d): Portal
 
@@ -2979,7 +2996,7 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
 - **BEH-SCORE-01** · Recording a goal. SCORE BLACK or SCORE WHITE adds one goal to that team. It can be
   pressed in every period except between games, breaks and running timeouts included. With TRACK CAP
   NUMBER `track-cap-number` on (default YES) the scorer page opens first and the goal is added only on
-  its DONE, which needs a player number from 1 to 99 or TEAM SCORE; CANCEL adds nothing. With it off
+  its APPLY, which needs a player number from 1 to 99 or TEAM SCORE; CANCEL adds nothing. With it off
   the goal is added at once with no scorer, and a double tap counts once: a tap for a team less than 1
   second after that team's previous tap is ignored, with a log line only; a tap 1 second or more after
   it counts as far as this 1-second window goes (`GOAL_REPEAT_WINDOW`, `refbox/src/app/mod.rs:11699`);
@@ -3104,8 +3121,8 @@ Scope: warnings and fouls: recording, editing and when they are tracked.
   `refbox/src/app/view_builders/keypad_pages/foul_add.rs:93`
 
 - **BEH-WARN-FOUL-03** · Recording. Each warning or foul is stamped with the period, the game clock
-  reading and the time of day: from the Main screen when DONE is pressed, from the Warnings or Fouls
-  screen when APPLY is pressed (the screens' rules are under Part 1, group (c)). Neither has any
+  reading and the time of day: from the Main screen when the entry page's APPLY is pressed, from the
+  Warnings or Fouls screen when that screen's APPLY is pressed (the screens' rules are under Part 1, group (c)). Neither has any
   effect on the clocks, the score or the timeouts · 6v6 / 3v3 / Rugby · SCR-ADDWARNING-06,
   SCR-ADDFOUL-05, SCR-WARNINGS-06, SCR-FOULS-06 · `refbox/src/tournament_manager/mod.rs:1612`,
   `refbox/src/tournament_manager/mod.rs:1640`, `refbox/src/app/mod.rs:5707`,

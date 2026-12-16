@@ -4243,8 +4243,9 @@ impl RefBoxApp {
                 // Options APPLY button compares against a missing snapshot,
                 // reads "nothing changed", and stays greyed for every later
                 // edit until the operator leaves and re-enters the page
-                // (finding H1). Mirrors navigate_to_parent's re-capture; a
-                // no-op for the Main landing, where capture_snapshot_for
+                // (finding H1). Taken from the edits, as a first entry to the
+                // page is; navigate_to_parent takes it from the settings in use.
+                // A no-op for the Main landing, where capture_snapshot_for
                 // early-returns for navigation-only pages.
                 self.capture_snapshot_for(landing);
                 AppState::EditGameConfig(landing)

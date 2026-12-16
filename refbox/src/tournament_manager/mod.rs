@@ -5120,6 +5120,27 @@ mod test {
     }
 
     #[test]
+    fn fouls_added_at_one_instant_go_black_equal_white() {
+        initialize();
+        let mut tm = TournamentManager::new(GameConfig::default());
+        let g = Instant::now();
+        tm.start_play_now(g).unwrap();
+        tm.add_foul(Some(Color::White), Some(7), Infraction::Obstruction, g)
+            .unwrap();
+        tm.add_foul(None, None, Infraction::OutOfBounds, g).unwrap();
+        tm.add_foul(Some(Color::Black), Some(4), Infraction::DelayOfGame, g)
+            .unwrap();
+        assert_eq!(
+            order_of(&tm),
+            vec![
+                (Some(Color::Black), Some(4)),
+                (None, None),
+                (Some(Color::White), Some(7)),
+            ]
+        );
+    }
+
+    #[test]
     fn edited_colour_keeps_entry_position() {
         let mut tm = four_fouls_in_entry_order();
         // The first Black foul (#4) becomes White: it must stay first.

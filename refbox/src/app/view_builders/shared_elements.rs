@@ -2174,8 +2174,8 @@ const FOUL_NUMBER_GAP: f32 = 4.0;
 /// no number, gives the same room as margin split either side, so its name
 /// stays centred. Names shrink only to `BANNER_MIN_TEXT`; a name still too long
 /// at that size is cut at the edge of its box, never drawn under the number or
-/// past the cell (PO 2026-12-14: accepted, it needs a three-column game, and
-/// the colour and player number stay visible).
+/// past the cell. A name is cut only in the two-column layout (accepted by the
+/// PO 2026-12-16); the colour and player number stay visible.
 pub fn make_foul_summary_cell<'a>(
     foul: &InfractionSnapshot,
     color: Option<GameColor>,

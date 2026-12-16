@@ -1,7 +1,7 @@
 //! Decides how the fouls on the FOULS AND WARNINGS summary page are arranged.
-//! They read across, oldest first: one column while they fit in one, then two,
-//! then three. Once three columns are full the page goes back to two wider
-//! columns and shows part of the list, moved with the up and down arrows.
+//! They read across, oldest first: one column while they fit in one, then two.
+//! The up and down arrows are always there, and work once two columns are full
+//! and the box shows only part of the list.
 //!
 //! How many lines fit depends on the height of the box on screen, which only
 //! iced's `Widget::layout` knows, and the arrows and the fouls must agree on it.
@@ -19,11 +19,10 @@ use std::{cell::RefCell, ops::Range, slice};
 
 /// Height of one foul cell.
 pub(super) const CELL_HEIGHT: f32 = 23.0;
-/// Widest a foul cell is ever drawn.
-pub(super) const MAX_CELL_WIDTH: f32 = 220.0;
 
 /// How many cells fit, one above the other, in a box `height` tall. Always at
-/// least one, so a tiny or unmeasured box can still page through every foul.
+/// least one, so a page is never empty while there are fouls. A box too short
+/// for the arrows shows only the first fouls.
 pub(super) fn rows_that_fit(height: f32) -> usize {
     if !height.is_finite() {
         return 1;
@@ -40,14 +39,16 @@ pub(super) struct FoulPage {
     /// Which fouls are on screen, counting from the oldest. Always lies within
     /// `0..count`.
     pub(super) shown: Range<usize>,
-    /// `None` when every foul is on screen, and then there are no arrows.
-    pub(super) scroll: Option<FoulScroll>,
+    /// For the arrows and the bar between them. Both presses are `None` when
+    /// every foul is on screen, which draws the arrows grey.
+    pub(super) scroll: FoulScroll,
 }
 
-/// Where a list too long for the box stands, in lines.
+/// Where the list stands in the box, in lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct FoulScroll {
     pub(super) above: usize,
+    /// How many lines the box holds, filled or not.
     pub(super) visible: usize,
     pub(super) below: usize,
     /// The top line after a press of the up arrow; `None` at the start.
@@ -63,46 +64,33 @@ pub(super) struct FoulScroll {
 /// open), so it is pulled back to the last position that still fills the box.
 pub(super) fn foul_page(count: usize, lines_fit: usize, top_line: usize) -> FoulPage {
     let lines_fit = lines_fit.max(1);
+    let columns = if count <= lines_fit { 1 } else { 2 };
 
-    for columns in 1..=3 {
-        if count <= columns * lines_fit {
-            return FoulPage {
-                columns,
-                shown: 0..count,
-                scroll: None,
-            };
-        }
-    }
-
-    let columns = 2;
-    // More than three columns' worth of fouls, so `lines > lines_fit` and this
-    // cannot underflow.
     let lines = count.div_ceil(columns);
-    let last = lines - lines_fit;
+    // Zero when every foul fits, which leaves both arrows with nowhere to go.
+    let last = lines.saturating_sub(lines_fit);
     let top = top_line.min(last);
     let step = (lines_fit / 2).max(1);
 
     FoulPage {
         columns,
         shown: columns * top..(columns * (top + lines_fit)).min(count),
-        scroll: Some(FoulScroll {
+        scroll: FoulScroll {
             above: top,
             visible: lines_fit,
             below: last - top,
             up_to: (top > 0).then(|| top.saturating_sub(step)),
             down_to: (top < last).then(|| (top + step).min(last)),
-        }),
+        },
     }
 }
 
 /// Width of each of `columns` cells sharing a line `box_width` wide: an equal
-/// share of what the gaps leave, up to `MAX_CELL_WIDTH`.
+/// share of what the gaps leave, so together they fill the line.
 pub(super) fn cell_width(columns: usize, box_width: f32) -> f32 {
     let columns = columns.max(1);
     let gaps = (columns - 1) as f32 * SPACING;
-    // Both bounds are constants with 0.0 < MAX_CELL_WIDTH, so `clamp`
-    // cannot panic.
-    ((box_width - gaps) / columns as f32).clamp(0.0, MAX_CELL_WIDTH)
+    ((box_width - gaps) / columns as f32).max(0.0)
 }
 
 /// Fills the space it is given with whatever `build` returns for that size.
@@ -256,54 +244,63 @@ mod tests {
 
     #[test]
     fn columns_follow_the_count() {
-        for (count, columns) in [(0, 1), (1, 1), (10, 1), (11, 2), (20, 2), (21, 3), (30, 3)] {
+        for (count, columns) in [(0, 1), (1, 1), (10, 1), (11, 2), (20, 2)] {
             assert_eq!(
                 foul_page(count, 10, 0),
                 FoulPage {
                     columns,
                     shown: 0..count,
-                    scroll: None,
+                    scroll: FoulScroll {
+                        above: 0,
+                        visible: 10,
+                        below: 0,
+                        up_to: None,
+                        down_to: None,
+                    },
                 },
                 "count {count}"
             );
         }
-        assert_eq!(
-            foul_page(31, 10, 0),
-            FoulPage {
-                columns: 2,
-                shown: 0..20,
-                scroll: Some(FoulScroll {
-                    above: 0,
-                    visible: 10,
-                    below: 6,
-                    up_to: None,
-                    down_to: Some(5),
-                }),
-            }
-        );
+        for (count, below, down_to) in [(21, 1, 1), (31, 6, 5)] {
+            assert_eq!(
+                foul_page(count, 10, 0),
+                FoulPage {
+                    columns: 2,
+                    shown: 0..20,
+                    scroll: FoulScroll {
+                        above: 0,
+                        visible: 10,
+                        below,
+                        up_to: None,
+                        down_to: Some(down_to),
+                    },
+                },
+                "count {count}"
+            );
+        }
     }
 
     #[test]
     fn a_press_moves_ten_fouls_and_stops_at_the_end() {
         let page = foul_page(31, 10, 5);
         assert_eq!(page.shown, 10..30);
-        let scroll = page.scroll.unwrap();
-        assert_eq!(scroll.up_to, Some(0));
-        assert_eq!(scroll.down_to, Some(6));
+        assert_eq!(page.scroll.up_to, Some(0));
+        assert_eq!(page.scroll.down_to, Some(6));
 
         let page = foul_page(31, 10, 6);
         assert_eq!(page.shown, 12..31);
-        let scroll = page.scroll.unwrap();
-        assert_eq!(scroll.up_to, Some(1));
-        assert_eq!(scroll.down_to, None);
+        assert_eq!(page.scroll.up_to, Some(1));
+        assert_eq!(page.scroll.down_to, None);
     }
 
     #[test]
     fn a_stale_position_is_pulled_back() {
         assert_eq!(foul_page(31, 10, 99), foul_page(31, 10, 6));
         let empty = foul_page(0, 10, 6);
+        assert_eq!(empty, foul_page(0, 10, 0));
         assert_eq!(empty.shown, 0..0);
-        assert_eq!(empty.scroll, None);
+        assert_eq!(empty.scroll.up_to, None);
+        assert_eq!(empty.scroll.down_to, None);
     }
 
     #[test]
@@ -318,7 +315,7 @@ mod tests {
                     for i in page.shown {
                         seen[i] = true;
                     }
-                    line = page.scroll.and_then(|scroll| scroll.down_to);
+                    line = page.scroll.down_to;
                     steps += 1;
                     assert!(steps < 100, "count {count}, lines {lines_fit}: never ends");
                 }
@@ -334,22 +331,22 @@ mod tests {
     fn tiny_box_still_pages() {
         assert_eq!(foul_page(4, 0, 0), foul_page(4, 1, 0));
         let page = foul_page(4, 0, 0);
-        assert!(page.scroll.is_some());
+        assert_eq!(page.scroll.down_to, Some(1));
         assert_eq!(page.shown, 0..2);
     }
 
     #[test]
-    fn cells_never_overflow_box() {
-        for columns in 1..=3 {
+    fn cells_fill_the_box() {
+        for columns in 1..=2 {
             for box_width in [150.0, 300.0, 347.0, 444.0, 900.0] {
                 let width = cell_width(columns, box_width);
                 let used = columns as f32 * width + (columns - 1) as f32 * S;
-                assert!(width <= 220.0, "{columns} columns in {box_width}: {width}");
                 assert!(
-                    used <= box_width + 0.01,
+                    (used - box_width).abs() <= 0.01,
                     "{columns} columns in {box_width}: {used}"
                 );
             }
         }
+        assert_eq!(cell_width(2, 4.0), 0.0);
     }
 }

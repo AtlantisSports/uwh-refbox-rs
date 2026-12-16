@@ -17,15 +17,28 @@
 //! unit-testable, which matters because the `update()` loop that uses it is not.
 
 use crate::config::GameSource;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use uwh_common::uwhportal::schedule::{Event, EventId};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum PortalLink {
+    #[default]
+    Asked,
+    Answered,
+    Unreachable,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct EventStore {
     /// Events fetched from the UWH Portal. `None` until a list has arrived,
-    /// which the UI shows as "loading"; `Some` but empty is a portal that has
-    /// no events to offer, which is a different thing and reads differently.
+    /// which the UI shows as "loading" or "no connection"; `Some` but empty is a portal
+    /// that has no events to offer, which is a different thing and reads differently.
     portal: Option<BTreeMap<EventId, Event>>,
+    /// How the last attempt to reach the portal went. Apart from `portal`, because a list
+    /// already held outlives the connection it came over.
+    portal_link: PortalLink,
+    /// Events whose schedule could not be fetched because the site in use did not answer.
+    unreachable_schedules: BTreeSet<EventId>,
     /// The event named in the custom site's URL, once adopted. One, not a map:
     /// a custom site names exactly one.
     custom: Option<Event>,
@@ -86,8 +99,71 @@ impl EventStore {
     /// Install a freshly-fetched portal list, replacing any previous one so an
     /// event deleted on the portal does not linger. The custom site's event is
     /// untouched: no portal fetch knows anything about it.
-    pub(crate) fn set_portal_list(&mut self, events: BTreeMap<EventId, Event>) {
+    ///
+    /// The list names events and nothing more, so what was fetched separately for an event
+    /// that is still listed is kept. Dropping it would empty COURT at every reconnection.
+    pub(crate) fn set_portal_list(&mut self, mut events: BTreeMap<EventId, Event>) {
+        for (id, old) in self.portal.take().unwrap_or_default() {
+            if let Some(new) = events.get_mut(&id) {
+                new.teams = new.teams.take().or(old.teams);
+                new.schedule = new.schedule.take().or(old.schedule);
+                new.courts = new.courts.take().or(old.courts);
+            }
+        }
         self.portal = Some(events);
+        self.portal_link = PortalLink::Answered;
+    }
+
+    /// The portal has been asked for its list.
+    pub(crate) fn portal_asked(&mut self) {
+        self.portal_link = PortalLink::Asked;
+    }
+
+    /// The portal could not be reached, for its list or for a token check.
+    pub(crate) fn portal_unreachable(&mut self) {
+        self.portal_link = PortalLink::Unreachable;
+    }
+
+    /// The portal answered a request for its list with an error. It can be reached, so a list
+    /// already held stays in use.
+    pub(crate) fn portal_refused(&mut self) {
+        if self.portal.is_some() {
+            self.portal_link = PortalLink::Answered;
+        }
+    }
+
+    /// Whether `source` picks its event from a list that is missing, or that came from a
+    /// portal the refbox can no longer reach. Until the portal answers, EVENT shows no name
+    /// and nothing is checked for the event held.
+    pub(crate) fn awaiting_list(&self, source: GameSource) -> bool {
+        let ready = self.portal.is_some() && self.portal_link == PortalLink::Answered;
+        source == GameSource::Portal && !ready
+    }
+
+    /// Record how the last attempt to fetch the schedule of `id` ended.
+    pub(crate) fn schedule_unreachable(&mut self, id: &EventId, unreachable: bool) {
+        if unreachable {
+            self.unreachable_schedules.insert(id.clone());
+        } else {
+            self.unreachable_schedules.remove(id);
+        }
+    }
+
+    /// The refbox has moved to another site, which may use the same event ids.
+    pub(crate) fn forget_unreachable_schedules(&mut self) {
+        self.unreachable_schedules.clear();
+    }
+
+    /// Whether COURT and GAME have nothing to show for `id` because `source` cannot be
+    /// reached. Only for a piece that is missing: one already held is still shown.
+    pub(crate) fn no_connection_for(&self, source: GameSource, id: &EventId) -> bool {
+        (source == GameSource::Portal && self.no_connection())
+            || self.unreachable_schedules.contains(id)
+    }
+
+    /// Whether the last attempt to reach the portal failed.
+    pub(crate) fn no_connection(&self) -> bool {
+        self.portal_link == PortalLink::Unreachable
     }
 
     /// Adopt the event named in the custom site's URL.
@@ -143,6 +219,84 @@ mod test {
                 })
                 .collect(),
         );
+    }
+
+    #[test]
+    fn the_portal_list_is_awaited_until_it_arrives() {
+        let mut store = EventStore::default();
+        assert!(store.awaiting_list(GameSource::Portal) && !store.no_connection());
+        store.portal_unreachable();
+        assert!(store.awaiting_list(GameSource::Portal) && store.no_connection());
+        store.portal_asked();
+        assert!(store.awaiting_list(GameSource::Portal) && !store.no_connection());
+        store.portal_refused();
+        assert!(store.awaiting_list(GameSource::Portal) && !store.no_connection());
+        portal_list(&mut store, &[]);
+        assert!(!store.awaiting_list(GameSource::Portal));
+    }
+
+    /// PO, 2026-12-16: until the connection is back it does not matter that the event had loaded.
+    #[test]
+    fn losing_the_connection_puts_a_loaded_list_on_hold() {
+        let mut store = EventStore::default();
+        portal_list(&mut store, &["evt-A"]);
+        store.portal_unreachable();
+        assert!(store.awaiting_list(GameSource::Portal) && store.no_connection());
+        // COURT and GAME read the event itself, which is still held.
+        assert!(store.owns(GameSource::Portal, Some(&EventId::from_partial("evt-A"))));
+        portal_list(&mut store, &["evt-A"]);
+        assert!(!store.awaiting_list(GameSource::Portal) && !store.no_connection());
+    }
+
+    #[test]
+    fn a_portal_that_answers_with_an_error_leaves_the_loaded_list_in_use() {
+        let mut store = EventStore::default();
+        portal_list(&mut store, &["evt-A"]);
+        store.portal_asked();
+        store.portal_refused();
+        assert!(!store.awaiting_list(GameSource::Portal));
+    }
+
+    #[test]
+    fn only_the_portal_waits_for_a_list() {
+        let mut store = EventStore::default();
+        store.portal_unreachable();
+        assert!(!store.awaiting_list(GameSource::Custom));
+        assert!(!store.awaiting_list(GameSource::Manual));
+    }
+
+    #[test]
+    fn a_missing_schedule_says_no_connection_until_the_site_answers() {
+        let mut store = EventStore::default();
+        let id = EventId::from_partial("evt-A");
+        assert!(!store.no_connection_for(GameSource::Custom, &id));
+        store.schedule_unreachable(&id, true);
+        assert!(store.no_connection_for(GameSource::Custom, &id));
+        assert!(!store.no_connection_for(GameSource::Custom, &EventId::from_partial("evt-B")));
+        store.schedule_unreachable(&id, false);
+        assert!(!store.no_connection_for(GameSource::Custom, &id));
+        store.schedule_unreachable(&id, true);
+        store.forget_unreachable_schedules();
+        assert!(!store.no_connection_for(GameSource::Custom, &id));
+        // A lost portal says nothing about a custom site.
+        store.portal_unreachable();
+        assert!(store.no_connection_for(GameSource::Portal, &id));
+        assert!(!store.no_connection_for(GameSource::Custom, &id));
+    }
+
+    #[test]
+    fn a_reloaded_list_keeps_what_was_fetched_for_an_event() {
+        let mut store = EventStore::default();
+        portal_list(&mut store, &["evt-A", "evt-B"]);
+        let id = EventId::from_partial("evt-A");
+        let held = store.get_mut(GameSource::Portal, &id).unwrap();
+        held.courts = Some(vec!["1".to_string()]);
+        held.teams = Some(Default::default());
+        portal_list(&mut store, &["evt-A"]);
+        let held = store.get(GameSource::Portal, &id).unwrap();
+        assert_eq!(held.courts, Some(vec!["1".to_string()]));
+        assert!(held.teams.is_some());
+        assert!(!store.owns(GameSource::Portal, Some(&EventId::from_partial("evt-B"))));
     }
 
     /// The whole point of the type: a custom site's event is not one of the

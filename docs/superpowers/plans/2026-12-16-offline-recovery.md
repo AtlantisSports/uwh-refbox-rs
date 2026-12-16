@@ -252,9 +252,10 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 - [ ] Rebase on `origin/master`; `cargo audit`; `just check` (with a GO).
 - [ ] `code-review` on the finished diff; answer every finding.
 - [ ] The human's walk, sound off, refbox booked with the coordinator. Rig: `coordination/evidence/offline-recovery-walk-rig` (login code 1111 is refused, any other is accepted). Each step can fail:
-  1. Portal off, launch with a linked event: EVENT reads "Loading...". Game info, REFRESH: the button returns to REFRESH within about 10 s.
-  2. Settings, Game Options: the token row turns grey "No Connection". Enter a login code, then CANCEL: it does not stay on "Checking...".
-     Portal on, enter code 1111: after the refusal the row settles, not "Checking...". Portal off again.
+  1. Portal off, launch with a linked event. Game info, REFRESH: the button returns to REFRESH within about 10 s.
+  2. Settings, Game Options: EVENT reads "No Connection" and the token row turns grey "No Connection". Tapping EVENT tries again at once. Tapping the token row does nothing.
+     Portal on, EVENT fills first, then the token row turns green. Enter code 1111: after the refusal the row settles, not "Checking...".
+     Portal off, enter a code: both rows end on "No Connection" and cannot be used for a login; Portal on: EVENT returns, then the token, with COURT and GAME unchanged.
   3. Portal on, page left open: within about 25 s EVENT fills, the row turns green, COURT and GAME can be used. The bottom button still reads BACK, not CANCEL.
   4. BACK to the main page: the break counts down to the remembered game's scheduled start. Then repeat steps 1 and 3 leaving Settings by the Portal tile and its BACK instead: same result.
   5. Portal off at launch again, start a game, Portal on: game number and clock do not change.
@@ -272,3 +273,7 @@ Update `remote_switch_leaves_token_indicator_rejected_not_unknown` to the new ty
 - Task 3, from review: a wrong code, or any error answer to a login, also left the row on "Checking..." (older than this branch), and CANCEL back to another event kept the other event's status. Both now check the key afresh. `Message::PortalLoginFailed` replaces `token_status_after_failed_login`.
 - Final code-review (built-in, high, 65b09fe9...5de45066): 6 findings. Fixed: CANCEL dropped a schedule that arrived with the page open; an APPLY elsewhere in Settings skipped the replay, so `schedule_waits_on_settings` now tests "arrived while Settings was open" in place of `restore_waits_on_settings`; a late token answer could overwrite a login; a redirecting site counted as no connection. Left: "Refreshing..." can clear early when an automatic retry fails first (cosmetic). Older than this branch, for its own branch: reloading the event list drops the linked event's team names and courts (MANUAL GAMES to YES, to NO, then CANCEL).
 - Re-review of the fix commit (5de45066..5e4ab3ab): nothing serious. Fixed: moving to another site also forgets a schedule that arrived with Settings open; the redirect test gets 5 s instead of 0.5 s.
+- During the walk the PO asked for EVENT to read "No Connection" in place of "Loading...", and for opening Game Options or tapping EVENT to try again at once. Built as `look_for_event_list`; the label key is now `no-connection`, shared by both rows.
+- Also from the walk: the event list and the token were retried on separate timers, so the token row could read "Connected" under an EVENT row still reading "No Connection", and the login page opened for an event not on show. The token check now waits for the list, and the row cannot be tapped until then.
+- Also from the walk: EVENT says "No Connection" after a lost connection even when the list had loaded. One rule (`EventStore::awaiting_list`) now covers both cases. It reloads the list after each dropout, which would have dropped the linked event's team names and courts, so `set_portal_list` keeps them. That also fixes the older fault recorded above (MANUAL GAMES to YES, to NO, then CANCEL).
+- Also from the walk: COURT and GAME say "No Connection" where they would say "Loading..." or be blank for want of a connection. `EventFetchUnreachable` became `EventFetchFailed`, which also reports a refusal, so the label can end. `site_answered` makes every waiting retry due once the site has answered anything.

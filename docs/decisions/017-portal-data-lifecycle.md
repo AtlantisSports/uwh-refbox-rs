@@ -294,6 +294,15 @@ so REFRESH did nothing until a restart. Three rules now apply.
 - **A schedule that arrives while Settings is open** is acted on when Settings
   closes, so the next game gets its start time and timing.
 
+The EVENT row reads "No Connection" while the list is missing because the Portal
+could not be reached. Opening Game Options or tapping that row asks again at once.
+The access token is checked only after the list has arrived, so the token row never
+speaks for an event the operator cannot see. A token check that cannot reach the Portal
+puts a loaded list on hold in the same way until it loads again. COURT and GAME read
+"No Connection" only where they have nothing to show. Once the site answers one request,
+everything still missing is asked for at once. The reload keeps the
+teams, schedule and courts held for an event that is still listed.
+
 The ACCESS TOKEN row gains a fourth state, grey "No Connection", for a site that
 could not be reached. It leaves COURT and GAME usable; only a rejected or missing
 token locks them.

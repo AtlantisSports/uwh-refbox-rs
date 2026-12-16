@@ -986,9 +986,14 @@ Remote layout (a row of source buttons, then three full-width rows):
   `refbox/src/app/mod.rs:7447`, order of checks `refbox/src/app/mod.rs:1275`, switch
   `refbox/src/app/mod.rs:3033`, CANCEL baseline `refbox/src/app/mod.rs:3167`
 - **SCR-GAMEOPTS-14** · "EVENT:" `event` with the event's name, "None Selected" `none-selected`, or
-  "Loading..." `loading` · Opens the event list · Remote layout, Portal held (a custom site shows SITE
-  here instead). Reads "Loading..." and is greyed until the Portal event list has arrived, which is
-  asked for again by itself until it does (BEH-PORTAL-05) · Select
+  "Loading..." `loading`, or "No Connection" `no-connection` · Opens the event list · Remote layout,
+  Portal held (a custom site shows SITE here instead). Until the Portal event list has arrived it reads
+  "Loading...", or "No Connection" once an attempt could not reach the Portal. The list is asked for
+  again by itself until it arrives (BEH-PORTAL-05), with the label left as it is meanwhile; opening this
+  page, or tapping the row while it reads "No Connection", asks at once and reads "Loading..." until
+  that attempt ends. Greyed while it reads "Loading...". A list already loaded does not change this: when
+  a key check cannot reach the Portal, EVENT reads "No Connection" until the list has loaded again; the
+  held event, court and game stay selected, and COURT and GAME stay usable · Select
   list, events (SCR-PICKLIST) · `refbox/src/app/view_builders/configuration.rs:1023`, label
   `configuration.rs:836`, press `configuration.rs:848`
 - **SCR-GAMEOPTS-15** · "SITE:" `custom-site` with the custom site address as last applied, shown in
@@ -998,20 +1003,23 @@ Remote layout (a row of source buttons, then three full-width rows):
   `refbox/src/app/view_builders/configuration.rs:1012`
 - **SCR-GAMEOPTS-16** · "ACCESS TOKEN:" `access-token` with a status box: "Connected"
   `access-token-connected` (green), "Tap to Connect" `access-token-tap-to-connect` (red),
-  "Checking..." `access-token-checking` (grey), or "No Connection" `access-token-no-connection` (grey)
+  "Checking..." `access-token-checking` (grey), or "No Connection" `no-connection` (grey)
   · Shows whether the refbox holds a working access key for the held event; tapping opens the login
   page to enter a code. Red means the site rejected the key (any error answer counts, a server error
   included) or no key is held, and also greys COURT and GAME. "No Connection" means the site could not
   be reached, so nothing is known about the key: COURT and GAME stay usable, and the key is checked
   again 15 seconds after each failed check ended while this page is open, with the label left as it is
   meanwhile. After a login that brings no key, and after CANCEL brings back another event, the box is
-  checked afresh for the event shown ·
+  checked afresh for the event shown. On the Portal the key is checked only once the event list has
+  arrived, at first and after every lost connection: until then the box reads "Checking...", or "No Connection" when EVENT does, and cannot be
+  pressed ·
   Remote layout. Pressable, and showing a status, only when an event is held;
   otherwise the box is blank and greyed. Tapping during a game opens SCR-CONFIRM-11 instead ·
   Portal login page (SCR-PORTALLOGIN), or SCR-CONFIRM-11 · `refbox/src/app/view_builders/configuration.rs:894`,
   `configuration.rs:908`, `configuration.rs:933`, game check `refbox/src/app/mod.rs:5840`
 - **SCR-GAMEOPTS-17** · "COURT:" `court` with the court name, "None Selected", "Loading..." (the
-  event's courts have not arrived), or blank (no event held, or the event is not from the held source)
+  event's courts have not arrived), "No Connection" `no-connection` (they have not, because the site
+  could not be reached), or blank (no event held, or the event is not from the held source)
   · Opens the court list · Remote layout. Pressable only when the event has more than one court and
   the access key is not rejected. An event with a single court has it chosen automatically and the
   tile is greyed while showing it · Select list, courts (SCR-PICKLIST) ·
@@ -1029,7 +1037,8 @@ Footer (both layouts):
   on the page (when opened: the next game's number between games, the current game's during a game)
   and opens the game number page. Remote layout: shows the held game's number; "None Selected" (in
   smaller text) when that number is not a game on the held court; "Loading..." while the schedule
-  has not arrived; blank when no event and court are held or the event is not from the held source;
+  has not arrived, or "No Connection" `no-connection` when that is because the site could not be
+  reached; blank when no event and court are held or the event is not from the held source;
   it opens the game list · Manual layout: always pressable. Remote layout: pressable only when the
   access key is not rejected, the held event belongs to the held source, and the event, court and
   schedule are all present · Game Number page (SCR-GAMENUMBER), or Select list, games (SCR-PICKLIST)

@@ -24,7 +24,9 @@ telling a server error apart from a rejection (it counts as a rejection, as in t
 - Unchanged: the single request at launch whatever the source (ADR 017, 2026-08-27), and the one on switching to the Portal.
 - When it arrives, the remembered event, court and game are restored as on a normal start. Mid-game, neither the game nor its
   clock changes. Between games with Settings closed, the break countdown moves to the remembered game's scheduled start.
-- Nothing new on screen: the EVENT row already says "Loading...".
+- The EVENT row says "No Connection" once an attempt could not reach the Portal, and keeps saying it during automatic retries.
+  Opening Game Options, or tapping EVENT while the list is missing, asks at once and shows "Loading..." until that attempt ends.
+  EVENT cannot be tapped while it says "Loading...". (PO, 2026-12-16, during the walk; the first design left the row on "Loading...".)
 
 ### Schedule and team names of the linked event (custom site and Portal)
 - A custom site has no event list: its event comes from its address, and `adopt_custom_event` asks for schedule and teams ONCE at launch.
@@ -43,6 +45,14 @@ telling a server error apart from a rejection (it counts as a rejection, as in t
 | NEW: site could not be reached | grey "No Connection" (PO 2026-12-16) | usable |
 - While the page is open in the new state, recheck every 15 s; keep showing "No Connection" during a recheck.
 - The row stays tappable, as today. Applies to the Portal and to custom sites.
+- The event comes first (PO, 2026-12-16, during the walk). On the Portal, while the event list is missing, the token is not checked
+  and the row cannot be tapped: it says "Checking...", or "No Connection" when EVENT does. The check starts when the list arrives.
+- The same rule holds after the list has loaded (PO, 2026-12-16): when a token check cannot reach the Portal, EVENT says "No Connection"
+  too, the list is asked for until it loads again, and then the token is checked. Event, court and game stay selected throughout.
+- COURT and GAME say "No Connection" too, but only where they have nothing to show (PO, 2026-12-16). A court or game already chosen stays
+  on screen and can be changed, because the refbox runs the next game from the schedule it holds.
+- As soon as the site answers one request, whatever is still missing is asked for at once, so the rows recover together.
+- Reloading the list keeps the court names, team names and schedule already held for an event that is still listed.
 
 ## Added at plan approval (PO, 2026-12-16)
 - If the list or schedule arrives while Settings is open, the remembered game's start time and timing are set when Settings closes,

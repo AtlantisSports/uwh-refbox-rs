@@ -36,8 +36,8 @@ use iced::{
 /// - Row 2: [SOUND SETTINGS]      [DISPLAY LAYOUT]
 /// - Rows 3-4: left column [LANGUAGE] over a blank cell; right column a
 ///   beep-test PREVIEW spanning both rows.
-/// - Bottom row: [BACK]   [horizontal_space]   [RESTART TO APPLY (when staged
-///   mode != live mode and no test has run)] — unchanged.
+/// - Bottom row: [BACK] [horizontal_space] [DONE], or [CANCEL] and [RESTART TO
+///   APPLY] when staged mode != live mode and no test has run.
 ///
 /// DISPLAY LAYOUT cycles the in-memory beep-test layout live (no Apply). It is
 /// grayed and forced to Default when a real LED panel is connected (the panel
@@ -134,25 +134,25 @@ pub(in super::super) fn build_beep_test_settings_landing<'a>(
         .spacing(SPACING)
         .height(Length::FillPortion(2));
 
-    let back_button = make_chrome_button(fl!("back"))
+    // APP MODE is the only value this page holds (DISPLAY LAYOUT applies live).
+    let mode_changed = staged_mode != config.mode && !has_run;
+
+    let back_button = make_chrome_button(cancel_or_back_label(mode_changed))
         .style(red_button)
         .on_press(Message::BeepTestCloseSettings);
 
-    // Bottom row unchanged: BACK on the left, and a blue RESTART TO APPLY at the
-    // right when the staged App Mode differs from the live mode and no test has
-    // run yet; otherwise a filler keeps BACK from shifting.
-    let bottom_row: Element<'a, Message> = if staged_mode != config.mode && !has_run {
-        let restart_button = make_chrome_button(fl!("restart-to-apply"))
+    // Bottom row: BACK and DONE, which both only close the page, until the staged
+    // App Mode differs from the live mode; then CANCEL and a blue RESTART TO APPLY.
+    let right_button = if mode_changed {
+        make_chrome_button(fl!("restart-to-apply"))
             .style(blue_button)
-            .on_press(Message::BeepTestRestartToApply);
-        row![back_button, horizontal_space(), restart_button]
-            .spacing(SPACING)
-            .into()
+            .on_press(Message::BeepTestRestartToApply)
     } else {
-        row![back_button, horizontal_space(), horizontal_space()]
-            .spacing(SPACING)
-            .into()
+        make_chrome_button(fl!("done"))
+            .style(green_button)
+            .on_press(Message::BeepTestCloseSettings)
     };
+    let bottom_row = row![back_button, horizontal_space(), right_button].spacing(SPACING);
 
     // 2 single tile rows (1 share each) + the preview band (2 shares) + 2 spacer
     // rows (1 share each) = 6 Fill shares. That keeps the tiles near button

@@ -908,7 +908,7 @@ fn file_login_key(
 /// open.
 ///
 /// Builds a fresh client per call, which is affordable because the callers are operator actions --
-/// picking an event, logging in, refreshing -- and not a polling loop.
+/// picking an event, logging in, refreshing -- and retries at least 15 s apart.
 fn client_for_event(
     target: &SiteTarget,
     config: &Config,
@@ -1299,6 +1299,17 @@ fn schedule_reply_action(
     } else {
         ScheduleReplyAction::Act
     }
+}
+
+/// Whether closing Settings must act on the schedule already loaded. One that arrives
+/// while Settings is open is stored but leaves the next game alone, so the game
+/// remembered from the last session is still waiting for its start time and timing.
+fn restore_waits_on_settings(
+    restore_pending: bool,
+    schedule_loaded: bool,
+    period: GamePeriod,
+) -> bool {
+    restore_pending && schedule_loaded && period == GamePeriod::BetweenGames
 }
 
 /// Which clock values a TIME EDIT that closes after a held schedule reply must still
@@ -3234,6 +3245,9 @@ impl RefBoxApp {
             self.current_court = None;
             self.schedule = None;
             self.refresh_court_schedule();
+            // Custom sites reuse game numbers, so the remembered one would name a
+            // different game here. Closing Settings would otherwise act on it.
+            self.pending_restore_game = None;
         }
         if let Some(ref mut edits) = self.edited_settings {
             if event_changed {
@@ -7284,6 +7298,33 @@ impl RefBoxApp {
                 self.edited_settings = None;
                 self.app_state = AppState::MainPage;
                 trace!("AppState changed to {:?}", self.app_state);
+
+                let period = self.tm.lock().current_period();
+                if restore_waits_on_settings(
+                    self.pending_restore_game.is_some(),
+                    self.schedule.is_some(),
+                    period,
+                ) {
+                    if let (Some(event_id), Some(schedule)) =
+                        (self.current_event_id.clone(), self.schedule.clone())
+                    {
+                        info!(
+                            "Settings closed; acting on the schedule for event {} that \
+                             arrived while it was open",
+                            event_id.full()
+                        );
+                        // The replay must not hide the tap that closed Settings from the
+                        // repeated-message guard.
+                        let closing_message = self.last_message.clone();
+                        let task = self.handle_message(Message::RecvSchedule(
+                            event_id,
+                            schedule,
+                            self.site_generation,
+                        ));
+                        self.last_message = closing_message;
+                        return task;
+                    }
+                }
                 Task::none()
             }
             Message::EditParameter(param) => {
@@ -14284,6 +14325,37 @@ mod schedule_reply_action_tests {
             schedule_reply_action(false, 1, 2),
             ScheduleReplyAction::Discard
         );
+    }
+}
+
+#[cfg(test)]
+mod restore_waits_on_settings_tests {
+    use super::{GamePeriod, restore_waits_on_settings};
+
+    #[test]
+    fn a_restore_held_by_settings_runs_only_between_games() {
+        assert!(restore_waits_on_settings(
+            true,
+            true,
+            GamePeriod::BetweenGames
+        ));
+        // Already used, or APPLY chose another game.
+        assert!(!restore_waits_on_settings(
+            false,
+            true,
+            GamePeriod::BetweenGames
+        ));
+        // Nothing to act on yet.
+        assert!(!restore_waits_on_settings(
+            true,
+            false,
+            GamePeriod::BetweenGames
+        ));
+        assert!(!restore_waits_on_settings(
+            true,
+            true,
+            GamePeriod::FirstHalf
+        ));
     }
 }
 

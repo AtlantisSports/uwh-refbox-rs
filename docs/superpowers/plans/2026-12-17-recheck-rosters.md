@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Status:** BUILT 2026-12-17. APPROVED by the PO the same day, including the third-party guide edit. Checked on screen by Claude against master the same day; PO walk not done yet.
+**Status:** BUILT 2026-12-17. APPROVED by the PO the same day, including the third-party guide edit. Checked on screen by Claude against master, and walked by the PO, the same day: all four steps passed.
 
 **Goal:** Between games, the player numbers on offer match the Portal: fetched again when a game ends and when REFRESH is tapped.
 
@@ -87,14 +87,16 @@ Practice site: copy `coordination/evidence/engine-keypad-walk-rig` to the scratc
 | Team names fail, schedule 5 s late | REFRESHING... lasts until the schedule arrives | not applicable |
 | Player lists fail | the old numbers stay | not applicable |
 
-- [ ] **PO walk** (Claude changes the site between steps; each step fails on the old build unless marked):
+- [x] **PO walk** (Claude changes the site between steps; each step fails on the old build unless marked):
   1. Between games, open the penalty page for BLACK and note the numbers. Claude adds number 14 to that team. GAME INFO, REFRESH, then the penalty page again: 14 is there.
   2. Claude renames the WHITE team. REFRESH: the new name shows.
   3. Claude removes number 14 from the site, THEN the PO starts the game. The kickoff fetches BLACK's list again, because BLACK also plays the next game, so the new list arrives during play (check the request log). Open the penalty page during play: 14 is still there. Fails if the kickoff lock is broken; the old build passes it too.
   4. During that game Claude adds number 21 to BLACK and fills the next game's "Winner of" slot. Let the game end and confirm the score. Without a REFRESH, BLACK offers 21 (the old build does not: it fetched BLACK's list at the kickoff only) and WHITE offers the new team's numbers (also true on the old build, which had never held that team).
-- [ ] **Pre-PR checks:** rebase, `just audit`, `just check`, code-review on the whole diff, disclosure, then the push question to the PO.
+- [x] **Pre-PR checks:** rebase, `just audit`, `just check`, code-review on the whole diff, disclosure, then the push question to the PO.
 
 ## Deviations
+- The walk joined steps 1 and 2 (one REFRESH brings in both number 14 and the new name) and opened with a look at the starting numbers.
+- Review finding, left as it is: player lists are kept in the order they arrive, so a slow older answer could replace a newer one. Requests give up after 10 seconds and another REFRESH repairs it.
 - Walk step 4 as first written passed on the old build too, so number 21 was added to it.
 - The comments name the kickoff's own fetch as the usual mid-game answer, not only a login or a RESTART.
 - The guide already said, wrongly since an earlier change, that the teams of every listed event are fetched. Left for a separate docs change.

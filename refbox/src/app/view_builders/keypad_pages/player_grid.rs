@@ -158,6 +158,146 @@ pub(crate) fn number_after_team_tap(
     }
 }
 
+/// One row of three cells per grid row. A cell with a number is tappable
+/// unless the panel is disabled; a leftover cell (`None`), or any cell while
+/// disabled, has no `on_press`, which iced renders in `Status::Disabled` and
+/// the cell's own style paints as window background with grayed text — the
+/// greyed-out look, with no extra style needed.
+///
+/// `label` is the panel's title row, built by `make_panel_label` and identical
+/// to the one the number pad carries. Every mode gets it, so no text appears or
+/// vanishes when the operator toggles to a team whose grid cannot be shown.
+pub(super) fn make_player_grid<'a>(
+    label: Element<'a, Message>,
+    role: PanelRole,
+    numbers: &[u8],
+    mode: Mode,
+    selected: u32,
+    enabled: bool,
+) -> Element<'a, Message> {
+    let fills_height = grid_fills_height(mode);
+
+    let mut grid = column![].spacing(SPACING);
+    if fills_height {
+        grid = grid.height(Length::Fill);
+    }
+
+    for cells in grid_rows(numbers, mode) {
+        let mut line = row![].spacing(SPACING);
+        if fills_height {
+            // Every row takes an equal share of the panel, so the buttons end
+            // up the same height as each other rather than each keeping the
+            // square height and leaving a gap at the bottom.
+            line = line.height(Length::Fill);
+        }
+        for cell in cells {
+            line = line.push(make_grid_cell(cell, role, selected, enabled, fills_height));
+        }
+        grid = grid.push(line);
+    }
+
+    // The buttons start one gap below the title in every mode. Rugby's rows then
+    // share all the height that is left; the hockey rows are fixed, so any spare
+    // height falls below them. One gap only: at the default window size the
+    // hockey panel has 2px left after it (see `GRID_BUTTON_SIZE`).
+    column![label, grid]
+        .spacing(SPACING)
+        .height(Length::Fill)
+        .into()
+}
+
+/// The style a grid cell wears: its team's colour, or the keypad's blue where the
+/// panel names no team. `selected` picks the bordered variant.
+///
+/// Colouring by team lets the operator see whose roster is on screen without
+/// checking the team buttons, and keeps a team that has a roster visibly distinct
+/// from one that falls back to the blue digit keypad.
+///
+/// Selection stays legible on every fill because it is drawn as a border, not a
+/// fill: each `*_selected_button` is its base style plus `BORDER_WIDTH`, and
+/// `BORDER_COLOR` is blue.
+///
+/// The `TeamEntry` / `NotPlayer` arm is currently unreachable — `build_keypad_page`
+/// maps those roles to an empty roster, so `show_grid` is false and no grid is
+/// built. It is kept and tested rather than made a panic: a page that names no
+/// team must never wear a team's colour.
+fn cell_style(role: PanelRole, selected: bool) -> StyleFn {
+    match role {
+        PanelRole::Player(GameColor::Black) => {
+            if selected {
+                black_selected_button
+            } else {
+                black_button
+            }
+        }
+        PanelRole::Player(GameColor::White) => {
+            if selected {
+                white_selected_button
+            } else {
+                white_button
+            }
+        }
+        PanelRole::TeamEntry | PanelRole::NotPlayer => {
+            if selected {
+                blue_selected_button
+            } else {
+                blue_button
+            }
+        }
+    }
+}
+
+/// Reuses `make_small_button` from `shared_elements.rs` (text centred inside
+/// a filled container inside a fixed-size button), overriding its size to
+/// `GRID_BUTTON_SIZE`.
+fn make_grid_cell<'a>(
+    cell: Option<u8>,
+    role: PanelRole,
+    selected: u32,
+    enabled: bool,
+    fills_height: bool,
+) -> Element<'a, Message> {
+    let label = match cell {
+        Some(number) => number.to_string(),
+        None => String::new(),
+    };
+
+    let cell_button = make_small_button(label, MEDIUM_TEXT)
+        .width(Length::Fixed(GRID_BUTTON_SIZE))
+        .height(if fills_height {
+            Length::Fill
+        } else {
+            Length::Fixed(GRID_BUTTON_SIZE)
+        });
+
+    match cell {
+        Some(number) => {
+            let is_selected = selected != 0 && selected == u32::from(number);
+            // Tapping the selected cell again clears the selection, which on
+            // the goal page returns to a team goal.
+            let target = if is_selected { 0 } else { u32::from(number) };
+            let cell_button = if enabled {
+                cell_button.on_press(Message::SelectPlayerNumber(target))
+            } else {
+                // A disabled panel (team warning, equal foul) must not offer a
+                // tappable cell. Those pages take `PanelRole::TeamEntry`, which
+                // `build_keypad_page` maps to an empty roster, so no grid is
+                // built for them at all and this is currently unreachable — it
+                // stays as a deliberate guard against a future disabling
+                // condition that greys the panel without emptying the roster.
+                cell_button
+            };
+            cell_button.style(cell_style(role, is_selected)).into()
+        }
+        // A leftover cell has no `on_press`, so iced renders it
+        // `Status::Disabled`, where no team colour shows through: Light and Dark
+        // paint all three of these styles as window background, and in High
+        // Contrast the light team's take `HC_WHITE_DISABLED` — a deliberately
+        // distinguishable dark grey (see its doc comment), not the team's white.
+        None => cell_button.style(cell_style(role, false)).into(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -453,145 +593,5 @@ mod tests {
         }
 
         set_display_mode(DisplayMode::Light);
-    }
-}
-
-/// One row of three cells per grid row. A cell with a number is tappable
-/// unless the panel is disabled; a leftover cell (`None`), or any cell while
-/// disabled, has no `on_press`, which iced renders in `Status::Disabled` and
-/// the cell's own style paints as window background with grayed text — the
-/// greyed-out look, with no extra style needed.
-///
-/// `label` is the panel's title row, built by `make_panel_label` and identical
-/// to the one the number pad carries. Every mode gets it, so no text appears or
-/// vanishes when the operator toggles to a team whose grid cannot be shown.
-pub(super) fn make_player_grid<'a>(
-    label: Element<'a, Message>,
-    role: PanelRole,
-    numbers: &[u8],
-    mode: Mode,
-    selected: u32,
-    enabled: bool,
-) -> Element<'a, Message> {
-    let fills_height = grid_fills_height(mode);
-
-    let mut grid = column![].spacing(SPACING);
-    if fills_height {
-        grid = grid.height(Length::Fill);
-    }
-
-    for cells in grid_rows(numbers, mode) {
-        let mut line = row![].spacing(SPACING);
-        if fills_height {
-            // Every row takes an equal share of the panel, so the buttons end
-            // up the same height as each other rather than each keeping the
-            // square height and leaving a gap at the bottom.
-            line = line.height(Length::Fill);
-        }
-        for cell in cells {
-            line = line.push(make_grid_cell(cell, role, selected, enabled, fills_height));
-        }
-        grid = grid.push(line);
-    }
-
-    // The buttons start one gap below the title in every mode. Rugby's rows then
-    // share all the height that is left; the hockey rows are fixed, so any spare
-    // height falls below them. One gap only: at the default window size the
-    // hockey panel has 2px left after it (see `GRID_BUTTON_SIZE`).
-    column![label, grid]
-        .spacing(SPACING)
-        .height(Length::Fill)
-        .into()
-}
-
-/// The style a grid cell wears: its team's colour, or the keypad's blue where the
-/// panel names no team. `selected` picks the bordered variant.
-///
-/// Colouring by team lets the operator see whose roster is on screen without
-/// checking the team buttons, and keeps a team that has a roster visibly distinct
-/// from one that falls back to the blue digit keypad.
-///
-/// Selection stays legible on every fill because it is drawn as a border, not a
-/// fill: each `*_selected_button` is its base style plus `BORDER_WIDTH`, and
-/// `BORDER_COLOR` is blue.
-///
-/// The `TeamEntry` / `NotPlayer` arm is currently unreachable — `build_keypad_page`
-/// maps those roles to an empty roster, so `show_grid` is false and no grid is
-/// built. It is kept and tested rather than made a panic: a page that names no
-/// team must never wear a team's colour.
-fn cell_style(role: PanelRole, selected: bool) -> StyleFn {
-    match role {
-        PanelRole::Player(GameColor::Black) => {
-            if selected {
-                black_selected_button
-            } else {
-                black_button
-            }
-        }
-        PanelRole::Player(GameColor::White) => {
-            if selected {
-                white_selected_button
-            } else {
-                white_button
-            }
-        }
-        PanelRole::TeamEntry | PanelRole::NotPlayer => {
-            if selected {
-                blue_selected_button
-            } else {
-                blue_button
-            }
-        }
-    }
-}
-
-/// Reuses `make_small_button` from `shared_elements.rs` (text centred inside
-/// a filled container inside a fixed-size button), overriding its size to
-/// `GRID_BUTTON_SIZE`.
-fn make_grid_cell<'a>(
-    cell: Option<u8>,
-    role: PanelRole,
-    selected: u32,
-    enabled: bool,
-    fills_height: bool,
-) -> Element<'a, Message> {
-    let label = match cell {
-        Some(number) => number.to_string(),
-        None => String::new(),
-    };
-
-    let cell_button = make_small_button(label, MEDIUM_TEXT)
-        .width(Length::Fixed(GRID_BUTTON_SIZE))
-        .height(if fills_height {
-            Length::Fill
-        } else {
-            Length::Fixed(GRID_BUTTON_SIZE)
-        });
-
-    match cell {
-        Some(number) => {
-            let is_selected = selected != 0 && selected == u32::from(number);
-            // Tapping the selected cell again clears the selection, which on
-            // the goal page returns to a team goal.
-            let target = if is_selected { 0 } else { u32::from(number) };
-            let cell_button = if enabled {
-                cell_button.on_press(Message::SelectPlayerNumber(target))
-            } else {
-                // A disabled panel (team warning, equal foul) must not offer a
-                // tappable cell. Those pages take `PanelRole::TeamEntry`, which
-                // `build_keypad_page` maps to an empty roster, so no grid is
-                // built for them at all and this is currently unreachable — it
-                // stays as a deliberate guard against a future disabling
-                // condition that greys the panel without emptying the roster.
-                cell_button
-            };
-            cell_button.style(cell_style(role, is_selected)).into()
-        }
-        // A leftover cell has no `on_press`, so iced renders it
-        // `Status::Disabled`, where no team colour shows through: Light and Dark
-        // paint all three of these styles as window background, and in High
-        // Contrast the light team's take `HC_WHITE_DISABLED` — a deliberately
-        // distinguishable dark grey (see its doc comment), not the team's white.
-        None => cell_button.style(cell_style(role, false)).into(),
     }
 }

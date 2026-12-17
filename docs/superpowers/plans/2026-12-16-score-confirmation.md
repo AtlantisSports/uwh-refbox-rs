@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Helpers leave changes uncommitted; the session reviews and commits.
 
-**Status:** APPROVED by the PO 2026-12-16 ("1", design chat), the three planning details included. Tasks 1-5 built on this branch; the "After the build" list remains. Code read at master `65b09fe9`; names are given, not line numbers.
+**Status:** APPROVED by the PO 2026-12-16 ("1", design chat), the three planning details included. BUILT: tasks 1-5, the walk, the rebase and the final review are done on this branch; not yet on a Raspberry Pi. Code read at master `65b09fe9`; names are given, not line numbers.
 
 **Goal:** One page at the end of the game where the operator corrects the score, adds a last-second goal with its scorer, and confirms a win or a tie on purpose.
 
@@ -217,3 +217,5 @@ assert!(score_add_can_commit(Some(GameColor::Black), true, 0));
 - PO walk, 2026-12-17: ADD NEW GOAL opens with nothing selected (`team_score: false`), not with TEAM SCORE on as Task 4 says.
 - Added 2026-12-17 (PO): in a sudden death without a maximum, the deciding scorer now stays on the stream until the score is confirmed. A goal more than 15 s in used to lose it at once, because its age was
   judged against the 10 ms placeholder clock. Reproduced in the app before the fix. Same commit: one stale comment in `uwh-common/src/uwhportal/live.rs`, against the plan's "refbox only" (PO "1").
+- Added 2026-12-17 (final review): a rugby penalty shot that ran out on the same tick as the last period left the game stuck at 0:00, because the window refused to open while the shot was set.
+  Already possible in two-half games; this branch had extended it to one-period games. Fixed in `pause_for_confirm`, with a test.

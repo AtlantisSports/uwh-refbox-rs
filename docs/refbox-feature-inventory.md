@@ -377,9 +377,10 @@ screen (SCR-MAIN-06/07/08). No title. Built by
   `refbox/src/app/view_builders/game_info.rs:101`
 - **SCR-GAMEINFO-03** · "BACK" `back` (red) · Returns to the Main screen · Always · Main screen ·
   `refbox/src/app/view_builders/game_info.rs:117`, handler `refbox/src/app/mod.rs:6897`
-- **SCR-GAMEINFO-04** · "REFRESH" `refresh` · Fetches the schedule from the game site again · Remote
-  source, between games, no refresh already running. Greyed when the saved login for the site has
-  expired · — · `refbox/src/app/view_builders/game_info.rs:75`, rule `game_info.rs:27`, handler
+- **SCR-GAMEINFO-04** · "REFRESH" `refresh` · Fetches the schedule, the team names and the next game's
+  two player lists from the game site again (BEH-PORTAL-06, -07) · Remote source, between games, no
+  refresh already running. Greyed when the saved login for the site has expired · — ·
+  `refbox/src/app/view_builders/game_info.rs:75`, rule `game_info.rs:27`, handler
   `refbox/src/app/mod.rs:6234`
 - **SCR-GAMEINFO-05** · "REFRESHING..." `refreshing` · Shows that a refresh is running; does nothing
   when tapped · Remote source while a refresh is running (any period) · — ·
@@ -3359,8 +3360,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   switch to the custom site, on the Site URL page's APPLY and at launch when it is the saved source.
   The schedule is fetched again: at the end of every game with a remote source and a linked event,
   when its result is recorded; by
-  REFRESH; after a successful login; after RESTART; when an APPLY moves the refbox onto the Portal with
-  an event already staged; and at launch for a restored Portal link, once the event list has arrived
+  REFRESH, which also fetches the team list; after a successful login; after RESTART; when an APPLY
+  moves the refbox onto the Portal with an event already staged; and at launch for a restored Portal link, once the event list has arrived
   and only if the event is in it. When the site could not be reached and the schedule or the team list
   is still missing, the missing one is asked for again 15 seconds after the last attempt ended, until
   it loads. This holds for the Portal and custom sites, and only for the event linked or picked in
@@ -3368,8 +3369,9 @@ being retried and expired; items that also run in Beep Test say so in their mode
   answers, even with an error, is not asked again. A schedule or team list already loaded is never
   fetched on a timer. Each schedule fetch also asks the site
   for referee names; if that fails the schedule still loads and referees show "-". A failed schedule
-  fetch changes nothing and shows nothing (REFRESH stops spinning). A schedule that arrives while TIME
-  EDIT is open is held and applied when the page closes. One that arrives while Settings is open is
+  fetch changes nothing and shows nothing (REFRESH stops spinning). A failed team list keeps the names
+  already held, and REFRESH spins until the schedule arrives or fails. A schedule that arrives while
+  TIME EDIT is open is held and applied when the page closes. One that arrives while Settings is open is
   stored, and the next game is left alone until Settings closes, by BACK or the status tile; then it
   is acted on as if it had just arrived. CANCEL does not take it away. What a new schedule does to the next game and
   the break clock is under GAME-FLOW (BEH-GAME-FLOW-14, -15, -19, -20) · 6v6 / 3v3 / Rugby ·
@@ -3383,13 +3385,14 @@ being retried and expired; items that also run in Beep Test say so in their mode
   Settings closing `schedule_waits_on_settings` in `refbox/src/app/mod.rs`
 
 - **BEH-PORTAL-07** · Rosters (cap numbers for the player grid). When a schedule arrives, the roster of
-  every team named in it that the refbox does not already hold is fetched, once per team per run of
-  the app. At each kickoff with a remote source, the two teams of the next game on the court are
-  fetched again whether held or not. A failed fetch keeps what was held. A roster that arrives empty
-  is held as empty, so REFRESH does not ask for it again; cap numbers added on the site later reach the
-  refbox only at the kickoff before that team's game, or after a restart. The grid a game uses is fixed
+  every team named in it that the refbox does not already hold is fetched. When the schedule is the
+  linked event's, the two teams of the next game are fetched again whether held or not, so at the end
+  of every game and on REFRESH (BEH-PORTAL-06); a slot with no team yet is skipped. At each kickoff
+  with a remote source, the two teams of the next game on the court are fetched again too. A failed
+  fetch keeps what was held. A roster that arrives empty is held as empty and gives the number pad.
+  Between games the grid shows the newest numbers held for the next game. The grid a game uses is fixed
   at its kickoff and does not change during the game. All rosters are dropped on a switch of source
-  · 6v6 / 3v3 / Rugby · SCR-KEYPAD-03 · schedule `refbox/src/app/mod.rs:8202`, kickoff
+  · 6v6 / 3v3 / Rugby · SCR-KEYPAD-03 · schedule `rosters_to_fetch` in `refbox/src/app/mod.rs`, kickoff
   `refbox/src/app/mod.rs:3324`, `refbox/src/app/mod.rs:3339`, failure `refbox/src/app/mod.rs:2475`,
   fixed `refbox/src/app/mod.rs:3268`, dropped `refbox/src/app/mod.rs:3076`
 

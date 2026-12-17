@@ -696,7 +696,8 @@ attempt.
 
 **When refbox calls it:** Automatically, once per event, immediately after call 3 returns —
 refbox fetches every listed event's teams right away, not just the event the operator ends up
-picking.
+picking. Also for the linked event alone, each time the operator taps REFRESH on the game-info
+screen, so a renamed team shows its new name (releases up to v0.5.7 do not do this).
 
 **Size this the same way you size call 9's roster burst.** Call 3's `limit` is fixed at `100` (see
 that call's query parameters), and every event in the returned list gets its own concurrent request
@@ -732,7 +733,8 @@ is read.
 
 **On failure:** Any non-`200` response or transport failure: refbox logs the error and that
 event's team list is simply never populated (stays empty) — no retry, no visible message to the
-operator unless they try to use that event's teams.
+operator unless they try to use that event's teams. A failure after a REFRESH leaves the names
+already loaded in place.
 
 #### 5. Schedule (privileged)
 
@@ -934,15 +936,18 @@ call's response, as above.
 
 `GET /api/admin/get-event-team`  ·  source: `uwh-common/src/uwhportal/mod.rs:656`
 
-**When refbox calls it:** Twice, both times on its own initiative — the operator never asks for
-this call and never sees it happen. First, whenever a schedule arrives: once for every distinct
-team assigned anywhere in that schedule, skipping any team whose roster is already cached. On a
+**When refbox calls it:** On three occasions, and the operator never sees it happen. First,
+whenever a schedule arrives: once for every distinct team assigned anywhere in that schedule, skipping any team whose roster is already cached. On a
 full tournament schedule that is a burst — a comment on the call warns against re-firing "~40
 concurrent GETs" (`refbox/src/app/mod.rs:5095`), so expect a few dozen near-simultaneous requests
 on first load and size your site accordingly. (Call 4's teams fetch, above, produces a comparable
 burst at startup, sized by the event list instead.) Second, a refresh for the two teams of the
 upcoming game, fired at the kickoff of the previous game so the fetch has the whole game plus the
 break to land rather than the instant of the next start (`refbox/src/app/mod.rs:1444-1447`).
+Third, the same two teams again each time a schedule for the linked event arrives, even though their
+rosters are already cached (`rosters_to_fetch` in `refbox/src/app/mod.rs`). In practice that is two
+more requests at the end of every game and on every REFRESH, so a cap number you correct between
+games reaches the operator before the next one starts. Releases up to v0.5.7 do not do this.
 
 **"Upcoming" is decided by schedule position, not by game number.** refbox takes the game that
 just started, restricts the search to games on that same court, and picks whichever of those has

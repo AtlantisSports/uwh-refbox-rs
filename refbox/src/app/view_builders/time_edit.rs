@@ -1,8 +1,7 @@
 use super::*;
 use iced::{
     Alignment, Length,
-    alignment::Horizontal,
-    widget::{column, horizontal_space, row, text, vertical_space},
+    widget::{column, container, horizontal_space, row, text, vertical_space},
 };
 use std::time::Duration;
 
@@ -53,10 +52,9 @@ pub(in super::super) fn build_time_edit_view<'a>(
     column![
         make_game_time_button(snapshot, false, true, mode, clock, portal_indicator, None),
         edit_row,
-        text(fl!("Note-Game-time-is-paused"))
-            .size(SMALL_TEXT)
-            .width(Length::Fill)
-            .align_x(Horizontal::Center),
+        // Centred by its parent, not by `align_x`: iced 0.13 cuts the ends off a long
+        // centre-anchored paragraph.
+        container(text(fl!("Note-Game-time-is-paused")).size(SMALL_TEXT)).center_x(Length::Fill),
         vertical_space(),
         row![
             make_chrome_button(cancel_or_back_label(has_changes))

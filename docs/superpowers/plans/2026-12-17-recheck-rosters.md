@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Status:** written 2026-12-17 by design; taken over and checked against master 74a5f99c by engine the same day. APPROVED by the PO 2026-12-17 ("1", engine chat), including the third-party guide edit.
+**Status:** BUILT 2026-12-17. APPROVED by the PO the same day, including the third-party guide edit. Checked on screen by Claude against master the same day; PO walk not done yet.
 
 **Goal:** Between games, the player numbers on offer match the Portal: fetched again when a game ends and when REFRESH is tapped.
 
@@ -42,7 +42,7 @@
 - `fn teams_in_game(schedule: &Schedule, game_num: &GameNumber) -> Vec<TeamId>`: the assigned teams, dark then light; empty for an unknown game.
 - `fn rosters_to_fetch(schedule: &Schedule, held: &BTreeMap<TeamId, Vec<u8>>, next_game: Option<&GameNumber>) -> Vec<TeamId>`: each team at most once.
 
-- [ ] **Step 1: write the failing tests.** Fixture: game "1" = teams `a` v `b`; game "2" = `c` v `d`; game "3" = `c` v a slot made with `ScheduledTeam::new_pending_assignment_name("Winner of 1")`. `held_all` holds a, b, c and d. Compare as `BTreeSet`, and assert the `Vec` length equals the set's so a repeat fails.
+- [x] **Step 1: write the failing tests.** Fixture: game "1" = teams `a` v `b`; game "2" = `c` v `d`; game "3" = `c` v a slot made with `ScheduledTeam::new_pending_assignment_name("Winner of 1")`. `held_all` holds a, b, c and d. Compare as `BTreeSet`, and assert the `Vec` length equals the set's so a repeat fails.
 
 | Test | Call | Expected |
 |---|---|---|
@@ -53,32 +53,32 @@
 | `no_next_game_asks_only_for_teams_not_held` | holds a, b, c; next `None` | d |
 | `a_next_game_missing_from_the_schedule_adds_nothing` | `held_all`, next "99" | empty |
 
-- [ ] **Step 2: see them fail.** `cargo test -p refbox rosters_to_fetch`. Expected: does not compile, functions missing.
-- [ ] **Step 3: write the two functions.** `roster_refresh_tasks` (the kickoff fetch) now uses `teams_in_game`; its behaviour does not change.
-- [ ] **Step 4: use the rule in `RecvSchedule`.**
+- [x] **Step 2: see them fail.** `cargo test -p refbox rosters_to_fetch`. Expected: does not compile, functions missing.
+- [x] **Step 3: write the two functions.** `roster_refresh_tasks` (the kickoff fetch) now uses `teams_in_game`; its behaviour does not change.
+- [x] **Step 4: use the rule in `RecvSchedule`.**
   - Take the roster requests out of the first loop over the games; that loop then only collects `courts`.
   - Store `self.schedule = Some(schedule.clone())`, so `schedule` is still there at the end of the handler.
   - Delete the inner `return Task::batch(roster_tasks);` after the snapshot, so the handler has one exit after the Discard and Hold checks. Nothing follows it in that branch.
   - At that exit, read the next game with `self.tm.lock().next_game_info()`, only when `self.current_event_id` is this reply's event; otherwise pass `None`. Release the lock before building requests. Then one `request_team_roster` per team from `rosters_to_fetch`.
   - Keep the existing comment about the 40-team burst, and add why the next game's two are the exception.
-- [ ] **Step 5: REFRESH.** In the `(Some(event_id), true)` arm, return a batch of `request_teams_list(event_id.clone())` and the existing mapped `request_schedule`. Only the schedule request goes through the `PortalRefreshFinished` mapping.
-- [ ] **Step 6: correct four comments** that say "a mid-game REFRESH" moves nothing: field `game_rosters` (241), `picker_roster_game` (2042), `handle_game_start` (3683), test `during_play_keeps_the_kickoff_copy` (14975). REFRESH is offered only between games; what can arrive mid-game is an answer from the site.
-- [ ] **Step 7: run.** `cargo test -p refbox`, then `cargo clippy -p refbox --all-targets --all-features -- -D warnings`. Expected: all pass, except the 3 `--all-targets` lints already on master (queue item 33+34); nothing new.
-- [ ] **Step 8: commit** (lead, after reading the diff): `fix(refbox): fetch the next game's player numbers again between games`.
+- [x] **Step 5: REFRESH.** In the `(Some(event_id), true)` arm, return a batch of `request_teams_list(event_id.clone())` and the existing mapped `request_schedule`. Only the schedule request goes through the `PortalRefreshFinished` mapping.
+- [x] **Step 6: correct four comments** that say "a mid-game REFRESH" moves nothing: field `game_rosters` (241), `picker_roster_game` (2042), `handle_game_start` (3683), test `during_play_keeps_the_kickoff_copy` (14975). REFRESH is offered only between games; what can arrive mid-game is an answer from the site.
+- [x] **Step 7: run.** `cargo test -p refbox`, then `cargo clippy -p refbox --all-targets --all-features -- -D warnings`. Expected: all pass, except the 3 `--all-targets` lints already on master (queue item 33+34); nothing new.
+- [x] **Step 8: commit** (lead, after reading the diff): `fix(refbox): fetch the next game's player numbers again between games`.
 
 ### Task 2: documents
 
 **Files:** `docs/refbox-feature-inventory.md`, `docs/third-party-integration.md`; create `docs/superpowers/specs/2026-12-16-recheck-rosters-design.md` and `docs/superpowers/plans/2026-12-17-recheck-rosters.md`.
 
-- [ ] **Inventory.** SCR-GAMEINFO-04: REFRESH fetches the schedule, the team names and the next game's two player lists. BEH-PORTAL-06: REFRESH also fetches the team list. BEH-PORTAL-07: every schedule for the linked event also fetches the next game's two teams again; remove "REFRESH does not ask for it again" and "only at the kickoff before that team's game". Refresh only the code references in these three rows.
-- [ ] **Third-party guide** (a custom site's author reads it to size their site). Call 4: also fetched on REFRESH. Call 9: the two teams of the upcoming game are also asked for each time a schedule arrives, so at each game end and each REFRESH.
-- [ ] **Commit:** `docs(refbox): describe the extra player number fetches`.
+- [x] **Inventory.** SCR-GAMEINFO-04: REFRESH fetches the schedule, the team names and the next game's two player lists. BEH-PORTAL-06: REFRESH also fetches the team list. BEH-PORTAL-07: every schedule for the linked event also fetches the next game's two teams again; remove "REFRESH does not ask for it again" and "only at the kickoff before that team's game". Refresh only the code references in these three rows.
+- [x] **Third-party guide** (a custom site's author reads it to size their site). Call 4: also fetched on REFRESH. Call 9: the two teams of the upcoming game are also asked for each time a schedule arrives, so at each game end and each REFRESH.
+- [x] **Commit:** `docs(refbox): describe the extra player number fetches`.
 
 ### Task 3: check on screen, then the PO's walk
 
 Practice site: copy `coordination/evidence/engine-keypad-walk-rig` to the scratchpad. The server is `mock/server.py` there. Change it so player lists and team names are read from a JSON file on every request, and so one call can be made slow or failing. The BLACK team of the first game must also play the court's next game (walk step 3 needs it). Sound off, private `XDG_CONFIG_HOME`.
 
-- [ ] **Claude, hidden display, master build and branch build.** Read the practice site's request log after each action.
+- [x] **Claude, hidden display, master build and branch build.** Read the practice site's request log after each action.
 
 | Action | Branch build | Master build |
 |---|---|---|
@@ -91,8 +91,10 @@ Practice site: copy `coordination/evidence/engine-keypad-walk-rig` to the scratc
   1. Between games, open the penalty page for BLACK and note the numbers. Claude adds number 14 to that team. GAME INFO, REFRESH, then the penalty page again: 14 is there.
   2. Claude renames the WHITE team. REFRESH: the new name shows.
   3. Claude removes number 14 from the site, THEN the PO starts the game. The kickoff fetches BLACK's list again, because BLACK also plays the next game, so the new list arrives during play (check the request log). Open the penalty page during play: 14 is still there. Fails if the kickoff lock is broken; the old build passes it too.
-  4. Claude fills the next game's "Winner of" slot and changes that team's numbers. Let the game end and confirm the score. The penalty page offers the new team's numbers without a REFRESH, and 14 is gone from BLACK.
+  4. During that game Claude adds number 21 to BLACK and fills the next game's "Winner of" slot. Let the game end and confirm the score. Without a REFRESH, BLACK offers 21 (the old build does not: it fetched BLACK's list at the kickoff only) and WHITE offers the new team's numbers (also true on the old build, which had never held that team).
 - [ ] **Pre-PR checks:** rebase, `just audit`, `just check`, code-review on the whole diff, disclosure, then the push question to the PO.
 
 ## Deviations
-None yet.
+- Walk step 4 as first written passed on the old build too, so number 21 was added to it.
+- The comments name the kickoff's own fetch as the usual mid-game answer, not only a login or a RESTART.
+- The guide already said, wrongly since an earlier change, that the teams of every listed event are fetched. Left for a separate docs change.

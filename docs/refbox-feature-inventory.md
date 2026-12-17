@@ -3361,7 +3361,8 @@ being retried and expired; items that also run in Beep Test say so in their mode
   The schedule is fetched again: at the end of every game with a remote source and a linked event,
   when its result is recorded; by
   REFRESH, which also fetches the team list; after a successful login; after RESTART; when an APPLY
-  moves the refbox onto the Portal with an event already staged; and at launch for a restored Portal link, once the event list has arrived
+  moves the refbox onto the Portal with an event already staged; and at launch for a restored Portal
+  link, once the event list has arrived
   and only if the event is in it. When the site could not be reached and the schedule or the team list
   is still missing, the missing one is asked for again 15 seconds after the last attempt ended, until
   it loads. This holds for the Portal and custom sites, and only for the event linked or picked in

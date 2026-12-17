@@ -2641,6 +2641,7 @@ fn make_custom_site_page<'a>(
     col = col.push(
         text_input(&fl!("custom-site-placeholder"), &settings.custom_site.url)
             .on_input(|typed| Message::CustomSiteUrlChanged(typed.into()))
+            .style(site_url_input)
             .padding(PADDING)
             .size(MEDIUM_TEXT)
             .width(Length::Fill),

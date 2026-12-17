@@ -12,15 +12,6 @@ pub fn black_text(_theme: &Theme) -> Style {
     Style { color: Some(color) }
 }
 
-/// Text drawn straight on the window background, which is light only in the Light mode.
-pub fn background_text(_theme: &Theme) -> Style {
-    let color = match display_mode() {
-        DisplayMode::Light => black(),
-        DisplayMode::Dark | DisplayMode::HighContrast => white(),
-    };
-    Style { color: Some(color) }
-}
-
 pub fn white_text(_theme: &Theme) -> Style {
     Style {
         color: Some(white()),
@@ -52,7 +43,9 @@ pub fn red_text(_theme: &Theme) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::theme::{DISPLAY_MODE_TEST_LOCK, DisplayMode, set_display_mode};
+    use crate::app::theme::{
+        DISPLAY_MODE_TEST_LOCK, DisplayMode, background_text_color, set_display_mode,
+    };
 
     #[test]
     fn black_text_inverts_to_white_in_high_contrast() {
@@ -66,15 +59,15 @@ mod tests {
     }
 
     #[test]
-    fn background_text_is_light_on_both_dark_backgrounds() {
+    fn background_text_color_is_light_on_both_dark_backgrounds() {
         let _guard = DISPLAY_MODE_TEST_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         for mode in [DisplayMode::Dark, DisplayMode::HighContrast] {
             set_display_mode(mode);
-            assert_eq!(background_text(&Theme::default()).color, Some(white()));
+            assert_eq!(background_text_color(), white());
         }
         set_display_mode(DisplayMode::Light);
-        assert_eq!(background_text(&Theme::default()).color, Some(black()));
+        assert_eq!(background_text_color(), black());
     }
 }

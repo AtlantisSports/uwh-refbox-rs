@@ -1868,8 +1868,9 @@ fn make_sound_config_page<'a>(
     .into()
 }
 
-/// How many remotes the Manage Remotes page shows at once.
-const REMOTES_LIST_LEN: usize = 4;
+/// How many remotes the Manage Remotes page shows at once. The page has a footer row, so a
+/// fourth row leaves no height for the title and is itself cut short.
+const REMOTES_LIST_LEN: usize = 3;
 
 /// The first remote row the Manage Remotes page shows. A stored scroll position can outlive
 /// the list when remotes are deleted while scrolled down, so the rows clamp it with the same

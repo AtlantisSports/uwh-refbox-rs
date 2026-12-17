@@ -13730,6 +13730,7 @@ mod zero_gap_gate_tests {
 
 /// Add a remote ID heard over the radio as a new remote, but only while Manage
 /// Remotes is open and showing WAITING after ADD, and clear WAITING once answered.
+/// The new remote goes to the end of the list, so the page scrolls there to show it.
 /// Returns whether the remote was added.
 ///
 /// An ADD wait outlives the page (CANCEL, APPLY or any other route off it) and is
@@ -13751,11 +13752,12 @@ fn take_remote_id(
         state
     };
     match page {
-        AppState::EditGameConfig(ConfigPage::Remotes(_, listening)) if *listening => {
+        AppState::EditGameConfig(ConfigPage::Remotes(position, listening)) if *listening => {
             *listening = false;
             match remotes {
                 Some(remotes) => {
                     remotes.push(RemoteInfo { id, sound: None });
+                    *position = remotes_window_start(remotes.len(), remotes.len());
                     true
                 }
                 None => {
@@ -13952,8 +13954,8 @@ mod scroll_tests {
     #[test]
     fn remotes_window_start_clamps_to_the_last_full_page() {
         assert_eq!(remotes_window_start(2, 6), 2);
-        assert_eq!(remotes_window_start(2, 5), 1);
-        assert_eq!(remotes_window_start(2, 4), 0);
+        assert_eq!(remotes_window_start(2, 5), 2);
+        assert_eq!(remotes_window_start(2, 4), 1);
         assert_eq!(remotes_window_start(3, 3), 0);
         assert_eq!(remotes_window_start(0, 0), 0);
     }
@@ -13987,6 +13989,15 @@ mod remote_id_tests {
         RemoteId::from(0x1234)
     }
 
+    fn remotes(count: u32) -> Vec<RemoteInfo> {
+        (0..count)
+            .map(|n| RemoteInfo {
+                id: RemoteId::from(n),
+                sound: None,
+            })
+            .collect()
+    }
+
     /// A press with TIME EDIT closed (the page under it is irrelevant then).
     fn take(state: &mut AppState, remotes: Option<&mut Vec<RemoteInfo>>) -> bool {
         take_remote_id(state, &mut AppState::MainPage, remotes, id())
@@ -14011,10 +14022,27 @@ mod remote_id_tests {
         assert!(
             matches!(
                 state,
-                AppState::EditGameConfig(ConfigPage::Remotes(3, false))
+                AppState::EditGameConfig(ConfigPage::Remotes(0, false))
             ),
             "{state:?}"
         );
+    }
+
+    #[test]
+    fn adding_a_remote_scrolls_it_into_view() {
+        for (before, position) in [(0, 0), (1, 0), (2, 0), (3, 1), (4, 2), (5, 3)] {
+            let mut list = remotes(before);
+            let mut state = remotes_page(0, true);
+            assert!(take(&mut state, Some(&mut list)));
+            assert_eq!(list.len(), before as usize + 1);
+            assert!(
+                matches!(
+                    state,
+                    AppState::EditGameConfig(ConfigPage::Remotes(p, false)) if p == position
+                ),
+                "{before} remotes before the add: {state:?}"
+            );
+        }
     }
 
     #[test]
@@ -14030,14 +14058,14 @@ mod remote_id_tests {
 
     #[test]
     fn ignored_on_the_remotes_page_when_add_is_not_waiting() {
-        let mut list = Vec::new();
-        let mut state = remotes_page(0, false);
+        let mut list = remotes(5);
+        let mut state = remotes_page(1, false);
         assert!(!take(&mut state, Some(&mut list)));
-        assert!(list.is_empty());
+        assert_eq!(list.len(), 5);
         assert!(
             matches!(
                 state,
-                AppState::EditGameConfig(ConfigPage::Remotes(0, false))
+                AppState::EditGameConfig(ConfigPage::Remotes(1, false))
             ),
             "{state:?}"
         );
@@ -14078,21 +14106,21 @@ mod remote_id_tests {
     fn added_while_time_edit_is_open_over_a_waiting_remotes_page() {
         // ADD, then the clock tap opens TIME EDIT, which keeps Manage Remotes
         // (still WAITING) underneath and puts it back on close.
-        let mut list = Vec::new();
+        let mut list = remotes(3);
         let mut state = time_edit();
-        let mut under = remotes_page(2, true);
+        let mut under = remotes_page(0, true);
         assert!(take_remote_id(
             &mut state,
             &mut under,
             Some(&mut list),
             id()
         ));
-        assert_eq!(list.len(), 1);
+        assert_eq!(list.len(), 4);
         assert!(matches!(state, AppState::TimeEdit(..)), "{state:?}");
         assert!(
             matches!(
                 under,
-                AppState::EditGameConfig(ConfigPage::Remotes(2, false))
+                AppState::EditGameConfig(ConfigPage::Remotes(1, false))
             ),
             "{under:?}"
         );

@@ -1,31 +1,28 @@
 # Third-Party Integration: Running Your Own Site Instead of the UWH Portal
 
-Accurate as of refbox v0.4.9, plus the custom-source work that follows it and is **not yet in a
-released build** — selecting a site inside the app, the per-site credential, and the narrowing of
-call 2. Those parts are marked "unreleased" where they appear, and describe a branch that has not
-shipped, so treat them as the intended shape rather than something you can test against a download
-today. **"Unreleased" here means exactly one thing: the behaviour exists only on an unmerged
-development branch.** There is no build flag, cargo feature, or setting that switches it on — a
-downloaded release does not contain it, and there is nothing to enable.
+First written against refbox v0.4.9 and corrected in places since; it is not re-checked line by line
+for every release. Where a difference between versions is known, the text says which. Anything that
+"releases up to v0.5.7" do not do is in the source code, but in no release up to and including that
+one.
 
 This is a best-effort description of what the software does; it carries no stability
 promise, and a future release may change any of it without notice.
 
 ## Pointing refbox at your site
 
-None of what follows matters until refbox is actually talking to your site. There are two routes,
-they behave differently, and which one is open to you depends on which build you have:
+None of what follows matters until refbox is actually talking to your site. There are two routes, and
+they behave differently:
 
-- **A downloaded release** — the only thing available today. Use [The environment
-  override](#the-environment-override-built-in-portal-only) below. The in-app route does not exist
-  in your build, so skip the next section until it ships.
-- **The unreleased custom-source branch** — use [The operator selects your site in the
-  app](#the-operator-selects-your-site-in-the-app-unreleased), next. This is the route to prefer
-  once it is released, which is why it is described first.
+- **The in-app route (v0.5.0 and later)** — the operator types your site's address into refbox. Use
+  [The operator selects your site in the app](#the-operator-selects-your-site-in-the-app), next.
+  This is the route to prefer.
+- **The environment override** — for v0.4.9 and earlier, which have no in-app route, and for
+  developers who want a site to stand in for the built-in Portal. See [The environment
+  override](#the-environment-override-built-in-portal-only) below.
 
 Everything after this section applies to both routes unless it says otherwise.
 
-### The operator selects your site in the app (UNRELEASED)
+### The operator selects your site in the app
 
 In refbox's settings: set **MANUAL GAMES** to **NO**, choose **CUSTOM** as the source, tap the
 **SITE:** row, type your address, and press **APPLY**. Nothing has to be set before launch, and
@@ -85,20 +82,19 @@ Your endpoints are the ones in this document — `/api/events/{id}/teams` and th
 from the scheme in the typed address, so a site on `http://` works by typing `http://`. This is the
 practical reason to prefer this route for a box on the pool LAN.
 
-Applying the address is not the end of the setup. refbox adopts the event named in it and
-immediately requests your teams and your schedule — and the schedule is one of the calls that
-needs a token, which it does not have yet. So expect the operator's first attempt to fail on your
-side, then expect them to link (call 1, below) via the **ACCESS TOKEN** row, at which point refbox
-re-requests the schedule by itself. **Refuse that first unauthenticated schedule request.** Serving
-it is what lets the operator get as far as picking a game without ever pairing.
+Applying the address is not the end of the setup. refbox adopts the event named in it and immediately
+requests your teams. The schedule needs a token, which refbox does not have yet, so it waits: expect
+the operator to link next (call 1, below) via the **ACCESS TOKEN** row, at which point refbox requests
+the schedule by itself. v0.5.0 does not wait and sends the schedule request without a token. **Refuse
+any schedule request that carries no token.** Serving it is what lets the operator get as far as
+picking a game without ever pairing.
 
 Two things refbox will refuse. Changing the address is rejected while a game is in progress, and
 while any result is still queued and unsent — each with a message saying which, and the edit is
-kept so it can be applied once the condition clears. And the credential is per-site: a token
-issued by your site is stored against your site and is never sent to the UWH Portal, nor the
-reverse.
+kept so it can be applied once the condition clears. And a token issued by your site is stored
+against your site and is never sent to the UWH Portal, nor the reverse.
 
-### Do not ask operators to put credentials in the address (UNRELEASED)
+### Do not ask operators to put credentials in the address
 
 refbox accepts `https://user:password@your-site/api/1234-A` and will send those credentials. Do not
 design your site around it, and do not tell operators to type one.
@@ -171,8 +167,9 @@ UWH_PORTAL_URL_OVERRIDE=http://localhost:8099 refbox --allow-http
 ### One condition that applies to both routes
 
 Easy to lose an afternoon to: refbox must be in one of its **game** modes — 6v6, 3v3 or Rugby — for
-any of this to happen at all. Beep Test mode still constructs the Portal client during startup, but
-nothing on that screen ever calls it, so no request arrives and there is nothing to link.
+any of this to be useful. In Beep Test mode the operator cannot link and there is no game to send.
+Your log will not show you which mode it is in: refbox still contacts a site or event it remembers
+from before the switch to Beep Test, so requests arriving do not prove it is in a game mode.
 
 The mode is changed on the **APP MODE** button in refbox's settings, which restarts the app; there
 is no command-line option for it. Moving between hockey and rugby moves refbox between the two
@@ -198,6 +195,11 @@ to at poolside — you only need to support nine of them:
 | 7 | Push scores | `POST /api/events/{eventId}/schedule/games/{gameNumber}/scores` | bearer | 5 |
 | 8 | Push stats | `POST /api/admin/events/stats` | bearer | 4 |
 | 9 | Team roster | `GET /api/admin/get-event-team` | none | 12 |
+
+**A site selected in the app can leave out call 3.** The address the operator types already names the
+event, so refbox never asks that site for an event list; it asks only the built-in Portal. You need
+call 3 only if refbox reaches you by the environment override, where your site takes the Portal's
+place and the operator picks the event from your list.
 
 **These nine numbers are the ones this document uses.** Every later reference to "call 5" and
 the like means this table. The Full inventory below numbers all eighteen calls in source order
@@ -322,11 +324,15 @@ it issues the key — as recommended below — the operator needs a fresh code t
 a character that is illegal there **crashed the application** — within seconds of the link, in
 front of the operator who had just linked. The check arrived in v0.5.0.
 
-**One credential per site, honoured for every event.** The event id in this path names the event the
-operator was on when they linked; it does not scope the key. refbox stores exactly one credential
-per site and presents it again for every other event on that site — switching event does not
-re-link. **A site that binds a key to the event it was issued under will start refusing everything
-the moment an operator changes event**, mid-tournament, with results possibly still queued.
+**One key per event, from v0.5.1.** refbox files each key under your site *and* the event the operator
+was on when they linked, and sends it only for that event. Picking an event it has no key for means
+linking again; going back to one it has already linked does not. An operator who upgrades from v0.5.0
+or earlier has to link once more.
+
+**Honour a key for every event on your site anyway.** v0.5.0 and earlier store a single key per site
+and present it for whichever event is selected, without linking again. If operators may run one of
+those, a site that binds a key to the event it was issued under will start refusing everything the
+moment they change event, mid-tournament, with results possibly still queued.
 
 **Fields refbox actually reads:** `accessKey` on success; `reason` on a `400`. Nothing else in
 the response is read.
@@ -416,8 +422,9 @@ else — a third `reason`, a missing `reason`, a `401`, a `500` — leaves them 
 screen with no message at all.
 
 **Step D — from here on**, refbox sends `Authorization: Bearer a1b2c3d4e5f6` on every call marked
-"bearer", **including for other events on your site**. It will not link again unless the operator
-asks it to.
+"bearer" for this event. It will not link again for this event unless the operator asks it to.
+Another event on your site needs its own link, so be ready to repeat steps A to C. v0.5.0 and earlier
+send this one key for every event on your site instead.
 
 **Implement the negotiation. Do not shortcut it.** refbox cannot make you: it only ever checks a
 token by sending it as a bearer header (call 2) and never re-derives it from the login response, so
@@ -476,26 +483,25 @@ That is about the shortest flow that meets every obligation in the list above, t
 It is not the only one, and none of it is a requirement.
 
 What you cannot do is bypass call 1 altogether by having the operator type a token in. **refbox has
-no way to enter a token.** The custom-site row (unreleased) takes a site *address*, not a
+no way to enter a token.** The custom-site row takes a site *address*, not a
 credential; the linking screen still offers a numeric keypad only, and the field it fills is the
-six-digit-style `code` — not the `accessKey`. A token can only be installed by editing refbox's
-configuration file on disk — `custom_site.token` for a site selected in the app, `uwhportal.token`
-for the built-in Portal — which is not something an operator does mid-tournament. Plan on answering
+six-digit-style `code` — not the `accessKey`. refbox keeps the keys it is given in its configuration
+file, under `access_keys`, and editing that by hand is not something an operator does mid-tournament.
+The older `custom_site.token` and `uwhportal.token` settings are ignored from v0.5.1. Plan on answering
 call 1.
 
 Two further things about this exchange that are invisible from the request and response alone, and
 that both showed up the first time a real refbox was pointed at a stand-in site:
 
-**Your site cannot change what the operator is told to do.** refbox's on-screen linking
-instructions are fixed text: they tell the operator to go to "Portal >> Event Management >> Referee
-Management, click on the + button to add a new Refbox", and to expect a confirmation code back
-(`refbox/translations/en-US/refbox.ftl:177-181`). Only the product word — "UWH" or "UWR" — varies,
-and it varies with refbox's game mode, not with the site it is talking to. An operator pointed at
-your site is therefore given a menu path that does not exist for them. You cannot override this
-text, so whatever admin flow you build for issuing codes, expect to document it yourself and expect
-operators to arrive confused. Note also that refbox only lets the operator reach this screen once an
-event has been selected, so a code has to be obtainable for an event the operator has already
-chosen.
+**Your site cannot change what the operator is told to do.** refbox's on-screen linking instructions
+are fixed text. For a site selected in the app they are general: "Please provide this Refbox ID to your
+site", then "enter the confirmation code that your site provides"
+(`refbox/translations/en-US/refbox.ftl:184-187`). They cannot say where on your site to do that, so
+document it yourself. By the environment override, refbox believes it is talking to the built-in Portal
+and tells the operator to go to "Portal >> Event Management >> Referee Management"
+(`refbox/translations/en-US/refbox.ftl:179-183`), a menu path your site does not have. Note also that
+refbox only lets the operator reach this screen once an event has been selected, so a code has to be
+obtainable for an event the operator has already chosen.
 
 **A successful call 1 is trusted without being verified.** On receiving an `accessKey`, refbox
 marks the token valid immediately (`refbox/src/app/mod.rs:5230-5232`) rather than confirming it with
@@ -508,18 +514,15 @@ health check notices — up to five minutes later.
 `GET /api/events/{eventId}/access-keys/verify`  ·  source: `uwh-common/src/uwhportal/mod.rs:313`
 
 **When refbox calls it:** Twice, for different reasons, and **only ever while it holds a token**
-(narrowed in the unreleased custom-source work — see below). First, whenever the operator opens
-Game Options with a token
+(since v0.5.0 — see below). First, whenever the operator opens Game Options with a token
 already saved, or picks/changes the event there — refbox checks the token before showing the portal
 settings as usable. Second, automatically in the background as a standing health check, for as long
 as an event is selected: every 5 minutes while everything is healthy, dropping to every 15 seconds
 once a problem is detected (so it notices a recovery quickly).
 
-Holding no token, refbox now reports the credential as failed without sending anything, on both
-paths (`refbox/src/app/mod.rs` for the settings row, `refbox/src/portal_manager/mod.rs` for the
-health check). This is the one endpoint of the four bearer calls that behaves this way; the other
-three still arrive unauthenticated, as described in the rule "refbox still makes three of the four
-authenticated calls when it holds no token" under
+Holding no token for the event, refbox reports the credential as failed without sending anything, on
+both paths (`refbox/src/app/mod.rs` for the settings row, `refbox/src/portal_manager/mod.rs` for the
+health check). From v0.5.1 the other three bearer calls wait for a token too; see
 [Rules that apply to every call](#rules-that-apply-to-every-call).
 
 **Authentication:** `Authorization: Bearer <token>`
@@ -549,11 +552,11 @@ you did not issue, with any non-`200`. Your site is the only thing in the system
 whether a given refbox is authorised for an event, and this call is the only place that
 enforcement is visible to refbox.
 
-**"A token you did not issue" means exactly that, and nothing more.** The event ID in this path is
-not a scope: a key you issued under one event must still be accepted here for every other event on
-your site. refbox holds one credential per site and re-presents it whenever the operator changes
-event — see call 1. Rejecting on the event rather than on the key is the single easiest way to build
-a site that passes every test and then fails mid-tournament.
+**"A token you did not issue" means exactly that, and nothing more.** Do not treat the event ID in this
+path as a scope: accept a key you issued under one event for every other event on your site. v0.5.0 and
+earlier re-present one key whenever the operator changes event — see call 1. Rejecting on the event
+rather than on the key is the easiest way to build a site that passes every test and then fails
+mid-tournament against one of those versions.
 
 The reason this is stated as an obligation rather than a suggestion was observed live on 2026-08-10
 against a deliberately permissive stand-in site. A site that answers `200` to everything tells
@@ -564,27 +567,27 @@ completely, and nothing anywhere reports a problem — not the screen, not the l
 failure mode reading refbox's source cannot reveal, because the source shows only what refbox
 *sends*, never what a site is obliged to *refuse*.
 
-**Unreleased: refbox has closed the worst version of that, and only the worst version.** It no
+**Since v0.5.0, refbox has closed the worst version of that, and only the worst version.** It no
 longer asks you to vouch for a credential it does not have, so the specific case above — a bypass
 achieved with no token at all — is no longer reachable through this call: refbox reports the
 credential as failed itself rather than believing your `200`. Verified against a permissive stand-in
 site on 2026-08-11, which received no verify request whatsoever.
 
-**In the build you can download today, none of that is true.** The narrowing above lives only in the
-unreleased custom-source work. refbox v0.4.9 — the current release — sends this call as soon as an
-event is selected, with or without a token. So against a released refbox, a site that answers `200`
-to an unauthenticated verify reproduces the bypass in full: the token row goes green, the privileged
+**On v0.4.9 and earlier, none of that is true.** Those versions send this call as soon as an event is
+selected, with or without a token. Against one of them, a site that answers `200` to an
+unauthenticated verify reproduces the bypass in full: the token row goes green, the privileged
 schedule loads, the court fills itself in, the link flow is never offered, and nothing anywhere
 reports a problem. **Of everything in this document, this is the rule whose consequence is worst if
-you get it wrong — and the protection described just above is not yet in the hands of anyone
-reading this.**
+you get it wrong — and you cannot count on every operator running a version with the protection
+described just above.**
 
-**You do not need a token, or anyone to have linked, to prove your site is reachable.** Turning
-Portal mode on fires call 3 (event list) and then call 4 (teams) for every event it returns, both
-unauthenticated, so requests land in your log before any pairing has happened — that, not this call,
-is the check to run while you are setting up in the morning. What *does* depend on this call is the
-operator-visible indicator, which is why a site can be up and answering correctly and still show red
-until a token exists.
+**You do not need a token, or anyone to have linked, to prove your site is reachable.** On the in-app
+route, pressing **APPLY** on your address sends call 4 (teams) straight away. By the environment
+override, call 3 (event list) arrives when refbox starts; on v0.5.0 and earlier it may not arrive
+until the operator turns the Portal on in Game Options. Neither waits for pairing, so requests land in
+your log before any has happened — that, not this call, is the check to run while you are setting up
+in the morning. What *does* depend on this call is the operator-visible indicator, which is why a site
+can be up and answering correctly and still show red until a token exists.
 
 What that does **not** cover is a token you never issued: a stale one from another site, an expired
 one you have since revoked, or a fabricated one. refbox holds such a token and will send it, and if
@@ -613,8 +616,14 @@ left to notice the red indicator on their own.
 
 `GET /api/events`  ·  source: `uwh-common/src/uwhportal/mod.rs:550`
 
-**When refbox calls it:** At startup, if UWH Portal mode is already turned on, and again
-whenever the operator turns "Use UWH Portal" on from off in Game Options.
+**When refbox calls it:** Only against the built-in Portal's address, which is your site only when the
+environment override points there. **A site selected in the app never receives this call.** It is sent
+once at every startup, whichever game source is in use, and again each time the operator switches the
+source to **UWH PORTAL** in Game Options. While the Portal is the source, opening Game Options or
+tapping **EVENT** also sends it if the last attempt failed (releases up to v0.5.7 do not do this).
+
+v0.5.0 and earlier send it at startup only when the Portal is already the source. v0.4.9 and earlier
+have no source buttons: there it is sent when the operator turns **USING UWH PORTAL** on.
 
 **Authentication:** none
 
@@ -680,31 +689,30 @@ tournament first — never displayed). **`dateRange` itself is required, with bo
 the three below it is not optional, and `null` or a missing key fails that entry, which costs you
 the whole event list rather than the one event. `teams`, `schedule`, and `courts` may be omitted
 entirely:
-refbox fills those in itself via calls 4 and 5, per event, right after this call returns. **There
-is no court list to serve anywhere** — refbox builds one by collecting the distinct `court` values
-across the games in call 5's schedule, sorted. A court with no games scheduled on it therefore
-cannot be offered to the operator, and an event whose games are all on one court auto-selects it.
+refbox fills those in itself via calls 4 and 5, once an event is in use. **There is no court list to
+serve anywhere** — refbox builds one by collecting the distinct `court` values across the games in
+call 5's schedule, sorted. A court with no games scheduled on it therefore cannot be offered to the
+operator, and an event whose games are all on one court auto-selects it.
 
 **On failure:** Any non-`200` response or transport failure: refbox logs the error and the
-event list stays whatever it was before (empty, on a first run). There's no retry — the
-operator has to turn "Use UWH Portal" off and on again, or restart refbox, to trigger another
-attempt.
+event list stays whatever it was before (empty, on a first run). While the Portal is the source,
+refbox asks again about every 15 seconds for as long as it has no list or cannot reach your site.
+Releases up to v0.5.7 do not retry: to trigger another attempt, the operator has to restart refbox or
+switch the source to **MANUAL GAMES** and back to **UWH PORTAL** (on v0.4.9 and earlier, turn
+**USING UWH PORTAL** off and on again).
 
 #### 4. Event teams
 
 `GET /api/events/{eventId}/teams`  ·  source: `uwh-common/src/uwhportal/mod.rs:514`
 
-**When refbox calls it:** Automatically, once per event, immediately after call 3 returns —
-refbox fetches every listed event's teams right away, not just the event the operator ends up
-picking. Also for the linked event alone, each time the operator taps REFRESH on the game-info
-screen, so a renamed team shows its new name (releases up to v0.5.7 do not do this).
+**When refbox calls it:** For the one event in use, whether or not refbox holds a token: when the
+operator picks an event, when the address of a site selected in the app is applied, and at startup
+when refbox remembers an event from last time. Also each time the operator taps REFRESH on the
+game-info screen, so a renamed team shows its new name (releases up to v0.5.7 do not do this).
 
-**Size this the same way you size call 9's roster burst.** Call 3's `limit` is fixed at `100` (see
-that call's query parameters), and every event in the returned list gets its own concurrent request
-here (`refbox/src/app/mod.rs:5014-5020`) — so an event list at its cap means up to 100 of these
-requests can be in flight at once, right after Portal mode turns on and before the operator has
-picked a tournament at all. Call 9's entry below covers the comparable burst its roster fetch
-produces; this one is sized by the event list instead of a single event's schedule.
+Events that are only listed by call 3 are not asked about. v0.5.0 and earlier did ask: they requested
+the teams of every event in the list as soon as it arrived, so a list at its cap of `100` meant up to
+100 of these requests at once. Keep your event list short if operators may still run one of those.
 
 **Authentication:** none
 
@@ -732,9 +740,10 @@ it, or the whole call is treated as a parse failure) and `team.name`. Nothing el
 is read.
 
 **On failure:** Any non-`200` response or transport failure: refbox logs the error and that
-event's team list is simply never populated (stays empty) — no retry, no visible message to the
-operator unless they try to use that event's teams. A failure after a REFRESH leaves the names
-already loaded in place.
+event's team list stays empty, with no visible message to the operator unless they try to use that
+event's teams. If no complete answer came back, refbox asks again about every 15 seconds while that
+event is in use; an error answer such as a `500` is not retried. Releases up to v0.5.7 do not retry
+either kind. A failure after a REFRESH leaves the names already loaded in place.
 
 #### 5. Schedule (privileged)
 
@@ -745,12 +754,12 @@ successful login (call 1), when refbox restarts with a previously-linked event r
 last time, and whenever the operator taps REFRESH on the game-info screen.
 
 **Authentication:** `Authorization: Bearer <token>` — **and refusing it when that header is
-absent or carries a token you did not issue is your obligation, not a formality.** refbox sends
-this call unauthenticated as a matter of course: the operator points it at your site, refbox
-adopts the event and asks for the schedule immediately, before any pairing has happened. Answer
-that with `200` and the operator can pick a court and run games on your data without ever
-linking, and nothing anywhere on their screen will say so. Return `401`; refbox recovers by
-itself once the operator links and re-requests the schedule. See
+absent or carries a token you did not issue is your obligation, not a formality.** From v0.5.1 refbox
+does not send this call until it holds a token for the event. v0.5.0 and earlier send it
+unauthenticated as a matter of course, as soon as an event is selected and before any pairing has
+happened. Answer that with `200` and the operator can pick a court and run games on your data without
+ever linking, and nothing anywhere on their screen will say so. Return `401`; refbox requests the
+schedule again by itself once the operator links. See
 [Rules that apply to every call](#rules-that-apply-to-every-call).
 
 **Query parameters:** none
@@ -941,8 +950,7 @@ whenever a schedule arrives: once for every distinct team assigned anywhere in t
 skipping any team whose roster is already cached. On a full tournament schedule that is a burst —
 a comment on the call warns against re-firing "~40
 concurrent GETs" (`refbox/src/app/mod.rs:5095`), so expect a few dozen near-simultaneous requests
-on first load and size your site accordingly. (Call 4's teams fetch, above, produces a comparable
-burst at startup, sized by the event list instead.) Second, a refresh for the two teams of the
+on first load and size your site accordingly. Second, a refresh for the two teams of the
 upcoming game, fired at the kickoff of the previous game so the fetch has the whole game plus the
 break to land rather than the instant of the next start (`refbox/src/app/mod.rs:1444-1447`).
 Third, the two teams of the game refbox has next, each time a schedule for the linked event arrives,
@@ -1107,10 +1115,9 @@ workspace, expect the opposite of what an operator's downloaded copy will do. An
 response, and a server that closes its TCP connection after every reply, both
 work; refbox simply opens a new connection for its next request. That combination is exactly what
 Python's `http.server` does by default — `BaseHTTPRequestHandler.protocol_version` defaults to
-`"HTTP/1.0"` — and against the bursts described above (up to ~40 concurrent roster GETs, plus up
-to 100 concurrent teams requests at startup — see calls 9 and 4) that turns into dozens of full TCP
-handshakes competing for the same 10-second-per-request budget, instead of a handful of
-connections reused. This is why the stub site in this repository sets
+`"HTTP/1.0"` — and against the burst described above (up to ~40 concurrent roster GETs — see call 9)
+that turns into dozens of full TCP handshakes competing for the same 10-second-per-request budget,
+instead of a handful of connections reused. This is why the stub site in this repository sets
 `protocol_version = "HTTP/1.1"` (`docs/third-party-stub/stub_site.py:365-366`) and serves on
 `ThreadingHTTPServer` (`docs/third-party-stub/stub_site.py:436`) rather than the library defaults.
 
@@ -1156,43 +1163,31 @@ read as text and then parsed as JSON regardless of how you labelled it. A hand-w
 reading the request body straight off the socket can rely on `Content-Length` being present and
 accurate.
 
-**refbox still makes three of the four authenticated calls when it holds no token.** Having no
-token does not stop refbox from calling 5, 7 and 8 — it makes them anyway, with the `Authorization`
-header **omitted entirely**, not sent as an empty `Bearer `. An empty token in its configuration is
-turned into "no token" (`refbox/src/app/mod.rs`), and the request builder attaches the header only
-when a token is actually present (`uwh-common/src/uwhportal/mod.rs:834`). Nothing checks in between
-on those three paths.
+**From v0.5.1, refbox sends none of the four authenticated calls (2, 5, 7 and 8) without a token.** It
+looks for the key filed for your site and the event in question, and if there is none it sends nothing
+(`client_for_event` in `refbox/src/app/mod.rs`, `request_for` in `refbox/src/portal_manager/mod.rs`).
 
-**Call 2 is the exception, in the unreleased custom-source work:** it is sent only while refbox
-holds a token. Both places
-that make it — the settings row and the background health check — now check first and report the
-credential as failed themselves rather than asking your site to rule on a credential refbox does
-not have. Do not read that as refbox having become careful on your behalf; it is the one call whose
-whole purpose is to ask "is my token good?", and asking that with no token was meaningless.
+**Earlier versions do send them, so your site must still refuse them.** With no token, v0.5.0 sends
+calls 5, 7 and 8, and v0.4.9 and earlier send all four. The `Authorization` header is then **omitted
+entirely**, not sent as an empty `Bearer `. Treat such a request as a failure rather than serve it.
+Serving an unauthenticated call 5 hands your privileged schedule to anyone who asks, which — as the
+walkthrough on 2026-08-11 showed — is enough for one of those versions to fill its court and game
+pickers from data it was never authorised to have.
 
 schedule-processor checks for a token first and stops (`schedule-processor/src/main.rs:554`), but
 that guard is not part of the refbox nine.
 
-So your site will see unauthenticated requests arriving on three of the four endpoints the inventory
-marks `bearer`, and it must treat them as failures rather than serve them. Serving an
-unauthenticated call 5 hands your privileged schedule to anyone who asks, which — as the walkthrough
-on 2026-08-11 showed — is enough for refbox to fill its court and game pickers from data it was
-never authorised to have.
-
-**A queued score or stats push re-reads the token at send time, not at the moment it was first
+**A queued score or stats push looks up the token at send time, not at the moment it was first
 attempted.** `QueuedItem` itself carries no credential of its own
-(`refbox/src/portal_manager/queue.rs:44-70`): every send — the first attempt and every later
-automatic retry alike — locks the same shared portal client the rest of the app uses and reads
-whatever token is set on it at that instant (`refbox/src/portal_manager/mod.rs:229-261`,
-`uwh-common/src/uwhportal/mod.rs:834`). That is what makes an unauthenticated first push
-recoverable rather than permanently lost: if the first game of a tournament ends before the
-operator links (so calls 7 and 8 go out with the `Authorization` header omitted, and your site
-correctly refuses them per the rule above), the failed push joins the local queue exactly like any
-other failure, and the very next retry — automatic, 15 seconds later, or an operator-triggered
-RETRY/RETRY ALL — carries whatever token has been set by then. Nothing needs to replay the game or
-re-key anything by hand; only the credential attached to the request changes between attempts. The
-30-minute stuck flag and the 120-hour archive window described under call 7 apply exactly as
-documented either way.
+(`refbox/src/portal_manager/queue.rs:44-70`). From v0.5.1 every send — the first attempt and every
+later retry alike — uses the key held at that instant for the event the result was recorded for, even
+if the operator has since moved to another event. v0.5.0 and earlier use whatever single token is set.
+That is what makes a first push without a token recoverable rather than permanently lost: if the first
+game of a tournament ends before the operator links, the result joins the local queue exactly like any
+other failure, and the next retry after they link — automatic, about 15 seconds later, or an
+operator-triggered RETRY/RETRY ALL — carries the new token. Nothing needs to replay the game or re-key
+anything by hand. The 30-minute stuck flag and the 120-hour archive window described under call 7 apply
+exactly as documented either way.
 
 **Nothing in any request says which sport is asking.** UWH (6v6, 3v3) and UWR (rugby) are told apart
 only by which base URL refbox is pointed at — a different environment variable and a different
@@ -1331,13 +1326,13 @@ ever want those features, their shapes are not described anywhere here and you w
 | `timingRule` | object | required | **Not a bare string** — it's `{"name": "<string>"}`, matched by name against the schedule's top-level `timingRules` array |
 | `refereeAssignments` | array of `RefereeAssignment` | optional — may be omitted | See below |
 | `description` | string | optional — may be omitted | Free-text note shown on the game-info screen |
-| `score` | `GameScore` object or `null` | optional — may be omitted | The game's recorded result. refbox reads only the `forfeit` marks in it — see [skipped games](#skipped-games-forfeited-or-not-played-unreleased) below (UNRELEASED) |
-| `notPlayed` | string or `null` | optional — may be omitted | A reason the game will not be played, e.g. `"BothTeamsWithdrew"` — see [skipped games](#skipped-games-forfeited-or-not-played-unreleased) below (UNRELEASED) |
+| `score` | `GameScore` object or `null` | optional — may be omitted | The game's recorded result. refbox reads only the `forfeit` marks in it — see [skipped games](#skipped-games-forfeited-or-not-played) below (v0.5.6 and later) |
+| `notPlayed` | string or `null` | optional — may be omitted | A reason the game will not be played, e.g. `"BothTeamsWithdrew"` — see [skipped games](#skipped-games-forfeited-or-not-played) below (v0.5.6 and later) |
 
-#### Skipped games: forfeited or not played (UNRELEASED)
+#### Skipped games: forfeited or not played
 
-Two optional fields on a `Game` tell refbox to pass over that game between games instead of
-running it. **Leave both out and nothing changes** — every game is played exactly as before.
+From v0.5.6, two optional fields on a `Game` tell refbox to pass over that game between games instead
+of running it. **Leave both out and nothing changes** — every game is played exactly as before.
 
 `score` has this shape; `score` itself, `dark` and `light` may each be `null` or left out:
 

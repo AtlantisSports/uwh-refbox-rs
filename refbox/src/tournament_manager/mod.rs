@@ -3615,24 +3615,31 @@ impl TournamentManager {
         // and no timeout, so the strict guards remain there as backstops.
         let in_sudden_death = self.current_period == GamePeriod::SuddenDeath;
         if !in_sudden_death {
-            // A rugby shot that kept the last period open at 0:00 has run out: end it at its
-            // own end instant, so the guards below pass as for any period ending and the window
-            // begins at the shot's end, whatever the score.
+            // A rugby shot that has run out with the last period is over, so the guards below
+            // pass as for any period ending, whatever the score.
             if let Some(TimeoutState::RugbyPenaltyShot(ClockState::CountingDown {
                 start_time,
                 time_remaining_at_start,
             })) = self.timeout_state
             {
-                if let ClockState::Stopped { clock_time } = self.clock_state {
-                    if now >= start_time + time_remaining_at_start
-                        && clock_time.is_zero()
-                        && self.in_last_scheduled_period()
-                    {
-                        self.end_rugby_shot_at_period_zero(
-                            now,
+                if now >= start_time + time_remaining_at_start && self.in_last_scheduled_period() {
+                    match self.clock_state {
+                        // It kept the period open at 0:00: end it at its own end instant, so
+                        // that the window begins there.
+                        ClockState::Stopped { clock_time } if clock_time.is_zero() => self
+                            .end_rugby_shot_at_period_zero(
+                                now,
+                                start_time,
+                                time_remaining_at_start,
+                            ),
+                        // Both ran out since the last tick, so the clock never waited for it.
+                        ClockState::CountingDown {
                             start_time,
                             time_remaining_at_start,
-                        );
+                        } if now >= start_time + time_remaining_at_start => {
+                            self.timeout_state = None;
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -5059,6 +5066,54 @@ mod test {
                     "{label}"
                 );
                 let next = break_after(period, decided, s(0), s(0)).0;
+                assert_eq!(tm.current_period(), next, "{label}");
+            }
+        }
+    }
+
+    /// A shot and the last period can run out on the same tick: a stopped clock set to the
+    /// shot's own length starts both together. The window must open, not fail on every tick.
+    #[test]
+    fn a_rugby_shot_ending_with_the_last_period_opens_the_window() {
+        let s = Duration::from_secs;
+        let ms = Duration::from_millis;
+        for period in [
+            GamePeriod::FirstHalf,
+            GamePeriod::SecondHalf,
+            GamePeriod::OvertimeSecondHalf,
+        ] {
+            // How long after the period's 0:00 the shot runs out, all within one tick.
+            for shot_after in [ms(0), ms(3)] {
+                let label = format!("{period}, shot {shot_after:?} after the clock");
+                let (mut tm, g) = rugby_shot_outlasts_last_period(period, false);
+                let began = g + s(60);
+                tm.clock_state = ClockState::CountingDown {
+                    start_time: began,
+                    time_remaining_at_start: s(45),
+                };
+                tm.timeout_state = Some(TimeoutState::RugbyPenaltyShot(ClockState::CountingDown {
+                    start_time: began,
+                    time_remaining_at_start: s(45) + shot_after,
+                }));
+
+                let tick = tm.updater_tick(began + s(45) + ms(5));
+                assert_eq!(
+                    tick.map(|(kind, _)| kind),
+                    Ok(TickKind::ConfirmScores),
+                    "{label}"
+                );
+                assert_eq!(tm.timeout_state, None, "{label}");
+                assert_eq!(
+                    tm.time_pause_confirmation.as_ref().unwrap().pause_began,
+                    began + s(45),
+                    "{label}"
+                );
+                assert_eq!(
+                    tick_after_confirm_window(&mut tm),
+                    TickKind::AutoConfirmScores,
+                    "{label}"
+                );
+                let next = break_after(period, false, s(0), s(0)).0;
                 assert_eq!(tm.current_period(), next, "{label}");
             }
         }

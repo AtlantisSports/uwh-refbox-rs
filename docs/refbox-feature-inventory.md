@@ -1531,7 +1531,7 @@ How you reach it: MANAGE REMOTES on Sound Options (SCR-SOUNDOPTS-03). Built by
 `refbox/src/app/view_builders/configuration.rs:1765`. Wireless remotes are paired with the refbox by
 their ID.
 
-- **SCR-REMOTES-01** · "REMOTES" `remotes` list, three rows visible. Each paired remote's row shows "ID: {
+- **SCR-REMOTES-01** · "MANAGE REMOTES" `manage-remotes` list, three rows visible. Each paired remote's row shows "ID: {
   code }" (fixed text), a yellow "SOUND: { sound }" `sound` button with a sound name (as
   SCR-SOUNDOPTS-02) or "DEFAULT" `default`, and a red "DELETE" `delete` button · SOUND: each tap moves
   to the next sound, DEFAULT → BUZZ → … → TRILL → DEFAULT. DELETE removes the remote from the list.

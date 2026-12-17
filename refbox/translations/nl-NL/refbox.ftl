@@ -152,7 +152,6 @@ test = TEST
 or-press-spacebar = Of Druk op Spatiebalk
 or-hold-spacebar = Of Houd Spatiebalk Ingedrukt
 game-info = INFORMATIE
-remotes = AFSTANDSBEDIENINGEN
 default = STANDAARD
 sound = GELUID: { $sound_text }
 brightness = { $brightness ->

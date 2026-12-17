@@ -151,7 +151,6 @@ test = TEST
 or-press-spacebar = Or Press Spacebar
 or-hold-spacebar = Or Hold Spacebar
 game-info = INFORMATION
-remotes = REMOTES
 default = DEFAULT
 sound = SOUND: { $sound_text }
 brightness = { $brightness ->

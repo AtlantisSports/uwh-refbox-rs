@@ -149,7 +149,6 @@ test = UJI
 or-press-spacebar = Atau Tekan Spacebar
 or-hold-spacebar = Atau Tahan Spacebar
 game-info = INFORMASI
-remotes = REMOTE
 default = BAWAAN
 sound = SUARA: { $sound_text }
 brightness = { $brightness ->

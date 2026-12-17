@@ -150,7 +150,6 @@ test = TEST ET
 or-press-spacebar = Veya Boşluk Tuşuna Basın
 or-hold-spacebar = Veya Boşluk Tuşunu Basılı Tutun
 game-info = BİLGİ
-remotes = UZAKTAN KUMANDALAR
 default = VARSAYILAN
 sound = SES: { $sound_text }
 brightness = { $brightness ->

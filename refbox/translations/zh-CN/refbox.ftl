@@ -150,7 +150,6 @@ test = 测试
 or-press-spacebar = 或按空格键
 or-hold-spacebar = 或长按空格键
 game-info = 信息
-remotes = 遥控器
 default = 默认
 sound = 声音：{ $sound_text }
 brightness = { $brightness ->

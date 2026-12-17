@@ -149,7 +149,6 @@ test = ทดสอบ
 or-press-spacebar = หรือกดสเปซบาร์
 or-hold-spacebar = หรือกดค้างสเปซบาร์
 game-info = ข้อมูล
-remotes = รีโมต
 default = ค่าเริ่มต้น
 sound = เสียง: { $sound_text }
 brightness = { $brightness ->

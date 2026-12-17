@@ -292,6 +292,8 @@ assertion in `test_deciding_goal_with_clock_stopped_is_recorded_and_waits`, obse
   fixed rather than accepted (2026-10-12): when the operator disallows the goal by restoring the
   tie, `end_confirm_pause` clears the flag. The staleness test only works on a clock counting down,
   so an early deciding goal's flag otherwise stayed on the stream for the rest of sudden death.
+  **Fixed 2026-12-17 (PO):** every deciding goal now keeps its flag until the window closes, whenever
+  it was scored. Its age is judged against the clock reading the window stopped at.
 - **With the clock stopped, the on-screen confirmation countdown freezes and never expires.** The
   ruling above says the window must wait for the operator, and the countdown is drawn from the
   snapshot — but no snapshots are produced while the clock-running latch is false, so the number

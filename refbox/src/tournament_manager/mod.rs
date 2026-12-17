@@ -4038,7 +4038,8 @@ impl TournamentManager {
         trace!("Got fouls");
 
         if let Some((_, _, goal_per, goal_time)) = self.recent_goal {
-            if !recent_goal_showing(goal_per, goal_time, self.current_period, cur_time) {
+            let goal_clock = self.recent_goal_clock(cur_time);
+            if !recent_goal_showing(goal_per, goal_time, self.current_period, goal_clock) {
                 self.recent_goal = None;
             }
         }
@@ -4079,6 +4080,15 @@ impl TournamentManager {
         })
     }
 
+    /// The clock a recent goal's age is judged against. While the score-confirmation window is
+    /// open this is the reading the clock stopped at: an unlimited sudden death shows a 10 ms
+    /// placeholder instead, which made any goal more than 15 s in look old at once.
+    fn recent_goal_clock(&self, cur_time: Duration) -> Duration {
+        self.time_pause_confirmation
+            .as_ref()
+            .map_or(cur_time, |pause| pause.clock_time)
+    }
+
     /// Read-only. The in-play list of goals and penalties (served or still running) and its
     /// change key. Only meaningful while a game is in play: see `GameStats::running_list`.
     pub fn running_stats(&self) -> RunningStats {
@@ -4092,7 +4102,12 @@ impl TournamentManager {
 
         let recent_goal = match self.recent_goal {
             Some((color, cap, goal_per, goal_time))
-                if recent_goal_showing(goal_per, goal_time, self.current_period, cur_time) =>
+                if recent_goal_showing(
+                    goal_per,
+                    goal_time,
+                    self.current_period,
+                    self.recent_goal_clock(cur_time),
+                ) =>
             {
                 Some((color, cap, goal_time.as_secs().try_into().ok()?))
             }
@@ -12901,12 +12916,48 @@ mod test {
         );
     }
 
+    /// The window parks an unlimited sudden death's clock at 10 ms. Judged against that, a goal
+    /// more than 15 s in read as old, and its scorer left the stream the moment it was scored.
+    #[test]
+    fn the_deciding_scorer_shows_until_the_window_closes() {
+        initialize();
+        for secs_in in [10, 80] {
+            let (mut tm, _, _) = sd_tied_at_30s();
+            let start = Instant::now();
+            tm.stop_game_clock(start).unwrap();
+            tm.set_period_and_game_clock_time(
+                GamePeriod::SuddenDeath,
+                Duration::from_secs(secs_in),
+            );
+            tm.start_game_clock(start);
+
+            let goal_at = start + Duration::from_millis(100);
+            tm.add_deciding_goal(Color::Black, 7, goal_at).unwrap();
+            for t in [goal_at, goal_at + Duration::from_secs(9)] {
+                let live = tm.live_details(t).unwrap().recent_goal;
+                assert_eq!(
+                    live.map(|(color, cap, _)| (color, cap)),
+                    Some((Color::Black, 7)),
+                    "live updates, goal {secs_in} s in"
+                );
+                assert_eq!(
+                    tm.generate_snapshot(t).unwrap().recent_goal,
+                    Some((Color::Black, 7)),
+                    "stream, goal {secs_in} s in"
+                );
+            }
+
+            let closed = goal_at + Duration::from_secs(11);
+            tm.end_confirm_pause(closed).unwrap();
+            assert_eq!(tm.current_period, GamePeriod::BetweenGames);
+            assert_eq!(tm.generate_snapshot(closed).unwrap().recent_goal, None);
+        }
+    }
+
     // A deciding goal that the operator disallows by restoring the tie must not stay on the
     // overlay. The recent-goal expiry test assumes a clock counting DOWN, so on sudden death's
-    // up-counting clock it never fires, and only a period change would clear the flag. The goal
-    // has to come in the first 15 s of sudden death to show at all: the window freezes the clock
-    // at 10 ms, which drops any later goal at once (a known limitation in the design doc). Found
-    // by code review, 2026-10-12.
+    // up-counting clock it never fires, and only a period change would clear the flag. Found by
+    // code review, 2026-10-12.
     #[test]
     fn test_restoring_a_tie_clears_the_disallowed_scorer() {
         initialize();

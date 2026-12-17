@@ -63,7 +63,7 @@ pub enum LiveTimeout {
 
 impl LiveTimeout {
     /// `team_clock` is used as-is, and only for a White/Black timeout; Ref/PenaltyShot ignore it.
-    /// The snapshot's seconds are never read: past zero they hold a `u16::MAX` stand-in.
+    /// The snapshot's seconds are never read: `team_clock` is the one source for them.
     pub fn from_snapshot(t: TimeoutSnapshot, team_clock: Option<TeamTimeoutClock>) -> Self {
         match t {
             TimeoutSnapshot::White(_) => Self::White(team_clock),

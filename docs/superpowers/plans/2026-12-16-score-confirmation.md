@@ -215,3 +215,5 @@ assert!(score_add_can_commit(Some(GameColor::Black), true, 0));
   New: `tied_second_half_leaves_35_seconds` (no existing trace had a break of 1:00 or more).
 - Task 4: the old DONE's `start_clock` and `update(+2 ms)` were leftovers from before a3bb6b72 and are gone. `WqyZenHei-Subset.ttf` was regenerated for three new characters.
 - PO walk, 2026-12-17: ADD NEW GOAL opens with nothing selected (`team_score: false`), not with TEAM SCORE on as Task 4 says.
+- Added 2026-12-17 (PO): in a sudden death without a maximum, the deciding scorer now stays on the stream until the score is confirmed. A goal more than 15 s in used to lose it at once, because its age was
+  judged against the 10 ms placeholder clock. Reproduced in the app before the fix. Same commit: one stale comment in `uwh-common/src/uwhportal/live.rs`, against the plan's "refbox only" (PO "1").

@@ -238,8 +238,9 @@ pub struct RefBoxApp {
     token_check: u64,
     schedule: Option<Schedule>,
     /// The running game's copy of both teams' cap numbers, taken at kickoff so
-    /// a mid-game REFRESH cannot move the grid under the operator's hand. Empty
-    /// vectors mean "no usable roster" and the number pad is shown.
+    /// an answer from the site that arrives mid-game (after a login or a RESTART)
+    /// cannot move the grid under the operator's hand. Empty vectors mean "no
+    /// usable roster" and the number pad is shown.
     game_rosters: BlackWhiteBundle<Vec<u8>>,
     /// Cap numbers for every team the portal has told us about, keyed by portal
     /// team id. Session-only: never written to disk, so a restart with no
@@ -2043,6 +2044,46 @@ fn court_schedule_for(
     (games, unresolved)
 }
 
+/// The teams already assigned to a game, dark then light. Empty when the schedule
+/// does not hold the game; a slot still waiting on a result is left out.
+fn teams_in_game(schedule: &Schedule, game_num: &GameNumber) -> Vec<TeamId> {
+    schedule
+        .games
+        .get(game_num)
+        .map(|game| {
+            [&game.dark, &game.light]
+                .into_iter()
+                .filter_map(|team| team.assigned().cloned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The teams whose cap numbers to ask for when a schedule arrives: every team with
+/// no list held yet, plus the next game's teams even when theirs is held, because a
+/// number may have been corrected on the site since. Each team at most once.
+fn rosters_to_fetch(
+    schedule: &Schedule,
+    held: &BTreeMap<TeamId, Vec<u8>>,
+    next_game: Option<&GameNumber>,
+) -> Vec<TeamId> {
+    let next_teams = next_game
+        .map(|game_num| teams_in_game(schedule, game_num))
+        .unwrap_or_default();
+
+    let mut seen = BTreeSet::new();
+    let mut to_fetch = Vec::new();
+    for game_num in schedule.games.keys() {
+        for id in teams_in_game(schedule, game_num) {
+            let wanted = !held.contains_key(&id) || next_teams.contains(&id);
+            if wanted && seen.insert(id.clone()) {
+                to_fetch.push(id);
+            }
+        }
+    }
+    to_fetch
+}
+
 fn rosters_for_scheduled_game(
     schedule: Option<&Schedule>,
     team_rosters: &BTreeMap<TeamId, Vec<u8>>,
@@ -2080,9 +2121,10 @@ fn rosters_for_scheduled_game(
 /// being locked out until the next kickoff.
 ///
 /// During play it is the running game, and the copy pinned at kickoff is used
-/// instead of a fresh lookup. That is what stops a mid-game REFRESH moving numbers
-/// under the operator's hand, and with it keeps the grid design's guarantee that a
-/// number recorded during a game is present on that game's grid.
+/// instead of a fresh lookup. That is what stops an answer from the site that arrives
+/// mid-game (after a login or a RESTART) moving numbers under the operator's hand, and
+/// with it keeps the grid design's guarantee that a number recorded during a game is
+/// present on that game's grid.
 ///
 /// Deliberately **not** `GameSnapshot::game_number()`, which looks like the right
 /// answer and is not. That helper returns `next_game_number` only when
@@ -3738,8 +3780,8 @@ impl RefBoxApp {
         self.next_game_picked_by_hand = None;
 
         // Fix this game's rosters now. From here until the next kickoff they do
-        // not change: a REFRESH mid-game re-pulls the event, but must not move
-        // the grid under the operator's hand.
+        // not change: an answer from the site can still arrive mid-game (after a
+        // login or a RESTART), but must not move the grid under the operator's hand.
         self.game_rosters = self.rosters_for_game(new_game_num);
 
         // An empty pin means the grid never appears for this whole game, and the
@@ -3818,19 +3860,13 @@ impl RefBoxApp {
     /// the instant of the next start. A failure changes nothing: the fetch
     /// reports `NoAction` and the cached copy stands.
     fn roster_refresh_tasks(&self, game_num: &GameNumber) -> Vec<Task<Message>> {
-        let mut tasks = Vec::new();
-
-        if let Some(schedule) = &self.schedule {
-            if let Some(game) = schedule.games.get(game_num) {
-                for team in [&game.dark, &game.light] {
-                    if let Some(id) = team.assigned() {
-                        tasks.push(self.request_team_roster(id.clone()));
-                    }
-                }
-            }
-        }
-
-        tasks
+        self.schedule
+            .as_ref()
+            .map(|schedule| teams_in_game(schedule, game_num))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| self.request_team_roster(id))
+            .collect()
     }
 
     fn handle_game_end(&mut self, game_number: &GameNumber) -> Task<Message> {
@@ -7010,10 +7046,15 @@ impl RefBoxApp {
                         // with; translate that into a refresh-finished signal so the
                         // "Refreshing..." button cannot stick. A request that fails
                         // yields EventFetchFailed, which clears it too.
-                        self.request_schedule(event_id).map(|msg| match msg {
+                        //
+                        // The team names are asked for alongside and left out of that
+                        // translation: the button waits for the schedule only.
+                        let teams = self.request_teams_list(event_id.clone());
+                        let schedule = self.request_schedule(event_id).map(|msg| match msg {
                             Message::NoAction => Message::PortalRefreshFinished,
                             other => other,
-                        })
+                        });
+                        Task::batch([teams, schedule])
                     }
                     (Some(_), false) => {
                         // Degraded mode: the button is live (the login is not
@@ -9124,27 +9165,9 @@ impl RefBoxApp {
                     .games
                     .sort_by(|_, v1, _, v2| v1.start_time.cmp(&v2.start_time));
 
-                // Pre-load every team in the schedule while there is time and
-                // network, so the grid is available from the first game of the
-                // day and no game start depends on a live fetch. `RecvSchedule`
-                // is not once-per-link: handle_game_end requests a fresh
-                // schedule at the end of every portal-linked game, and REFRESH,
-                // event selection and startup restore all trigger it too. Skip
-                // teams already in the roster cache so a 40-team event does not
-                // re-fire ~40 concurrent GETs at the end of every game, right
-                // when that game's score/stats POST is being enqueued.
-                let mut roster_tasks: Vec<Task<Message>> = Vec::new();
-                let mut seen_teams = BTreeSet::new();
+                let mut tasks: Vec<Task<Message>> = Vec::new();
                 let mut courts = BTreeSet::new();
                 for game in schedule.games.values() {
-                    for team in [&game.dark, &game.light] {
-                        if let Some(id) = team.assigned() {
-                            if seen_teams.insert(id.clone()) && !self.team_rosters.contains_key(id)
-                            {
-                                roster_tasks.push(self.request_team_roster(id.clone()));
-                            }
-                        }
-                    }
                     if !courts.contains(&game.court) {
                         courts.insert(game.court.clone());
                     }
@@ -9179,7 +9202,7 @@ impl RefBoxApp {
                     }
                     if let Some(ref id) = self.current_event_id {
                         if *id == event_id {
-                            self.schedule = Some(schedule);
+                            self.schedule = Some(schedule.clone());
                             self.refresh_court_schedule();
                             self.schedule_arrived_in_settings = self.edited_settings.is_some();
                             if self.edited_settings.is_none() {
@@ -9304,13 +9327,12 @@ impl RefBoxApp {
                                                 self.config.game = new_game_config;
                                             }
                                             if let Some(snapshot) = snapshot {
-                                                roster_tasks.push(self.apply_snapshot(snapshot));
+                                                tasks.push(self.apply_snapshot(snapshot));
                                             } else {
                                                 warn!(
                                                     "Could not build a snapshot after setting the break from the schedule; the screen was not updated"
                                                 );
                                             }
-                                            return Task::batch(roster_tasks);
                                         }
                                     } else {
                                         match decision {
@@ -9361,7 +9383,32 @@ impl RefBoxApp {
                         event_id.full()
                     );
                 }
-                Task::batch(roster_tasks)
+
+                // Pre-load every team in the schedule while there is time and
+                // network, so the grid is available from the first game of the
+                // day and no game start depends on a live fetch. `RecvSchedule`
+                // is not once-per-link: handle_game_end requests a fresh
+                // schedule at the end of every portal-linked game, and REFRESH,
+                // event selection and startup restore all trigger it too. Skip
+                // teams already in the roster cache so a 40-team event does not
+                // re-fire ~40 concurrent GETs at the end of every game, right
+                // when that game's score/stats POST is being enqueued.
+                //
+                // The next game's two teams are the exception: they are asked for
+                // again even when held, so a number corrected on the site reaches
+                // the grid before that game starts. Read here, after the code
+                // above has settled which game is next, and only for the linked
+                // event: another event's schedule can reuse the same game number.
+                let next_game = if self.current_event_id.as_ref() == Some(&event_id) {
+                    let tm = self.tm.lock();
+                    tm.next_game_info().as_ref().map(|info| info.number.clone())
+                } else {
+                    None
+                };
+                for id in rosters_to_fetch(&schedule, &self.team_rosters, next_game.as_ref()) {
+                    tasks.push(self.request_team_roster(id));
+                }
+                Task::batch(tasks)
             }
             Message::RecvPortalToken(token_response, issued_for_event, issued_at) => {
                 if !reply_is_current(issued_at, self.site_generation) {
@@ -15300,9 +15347,10 @@ mod picker_roster_game_tests {
         }
     }
 
-    /// During play the copy pinned at kickoff is used, so a mid-game REFRESH
-    /// cannot move the grid under the operator's hand. This is the guarantee the
-    /// original grid design was built on and it must survive this change.
+    /// During play the copy pinned at kickoff is used, so an answer from the site
+    /// that arrives mid-game (after a login or a RESTART) cannot move the grid
+    /// under the operator's hand. This is the guarantee the original grid design
+    /// was built on and it must survive this change.
     #[test]
     fn during_play_keeps_the_kickoff_copy() {
         for period in [
@@ -15619,6 +15667,109 @@ mod rosters_for_scheduled_game_tests {
         );
         assert!(out[Color::Black].is_empty());
         assert!(out[Color::White].is_empty());
+    }
+}
+
+#[cfg(test)]
+mod rosters_to_fetch_tests {
+    use super::*;
+    use time::OffsetDateTime;
+    use uwh_common::uwhportal::schedule::{Game, ScheduledTeam};
+
+    fn team(id: &str) -> ScheduledTeam {
+        ScheduledTeam::new_team_id(TeamId::from_partial(id))
+    }
+
+    fn game(number: &str, dark: ScheduledTeam, light: ScheduledTeam) -> (GameNumber, Game) {
+        let game = Game {
+            number: number.to_string(),
+            dark,
+            light,
+            start_time: OffsetDateTime::UNIX_EPOCH,
+            court: "Court 1".to_string(),
+            timing_rule: "RR".to_string(),
+            dark_partner: None,
+            light_partner: None,
+            referee_assignments: None,
+            description: None,
+            score: None,
+            not_played: None,
+        };
+        (game.number.clone(), game)
+    }
+
+    fn schedule() -> Schedule {
+        Schedule {
+            event_id: EventId::from_full("events/1889-B").unwrap(),
+            games: [
+                game("1", team("a"), team("b")),
+                game("2", team("c"), team("d")),
+                game(
+                    "3",
+                    team("c"),
+                    ScheduledTeam::new_pending_assignment_name("Winner of 1"),
+                ),
+            ]
+            .into_iter()
+            .collect(),
+            non_game_entries: Vec::new(),
+            groups: Vec::new(),
+            timing_rules: Vec::new(),
+            standings_order: None,
+            final_results_order: None,
+            referees_by_game_number: None,
+        }
+    }
+
+    /// Asks the rule with lists held for `held`, and checks it asks for exactly
+    /// `expected`, each team once.
+    fn check(held: &[&str], next_game: Option<&str>, expected: &[&str]) {
+        let held = held
+            .iter()
+            .map(|id| (TeamId::from_partial(id), vec![1, 2]))
+            .collect();
+        let next_game = next_game.map(str::to_string);
+        let asked = rosters_to_fetch(&schedule(), &held, next_game.as_ref());
+
+        let unique: BTreeSet<TeamId> = asked.iter().cloned().collect();
+        let expected: BTreeSet<TeamId> = expected.iter().map(TeamId::from_partial).collect();
+        assert_eq!(unique, expected);
+        assert_eq!(asked.len(), unique.len(), "a team was asked for twice");
+    }
+
+    const HELD_ALL: [&str; 4] = ["a", "b", "c", "d"];
+
+    /// A number corrected on the site after the first fetch must reach the
+    /// refbox before the next game starts.
+    #[test]
+    fn next_game_teams_are_asked_for_though_held() {
+        check(&HELD_ALL, Some("2"), &["c", "d"]);
+    }
+
+    /// The rest of the event is not asked for again at the end of every game.
+    #[test]
+    fn other_held_teams_are_not_asked_for_again() {
+        check(&HELD_ALL, Some("1"), &["a", "b"]);
+    }
+
+    #[test]
+    fn a_next_game_team_not_held_is_asked_for_once() {
+        check(&["a", "b", "d"], Some("2"), &["c", "d"]);
+    }
+
+    #[test]
+    fn an_undecided_slot_is_not_asked_for() {
+        check(&HELD_ALL, Some("3"), &["c"]);
+    }
+
+    #[test]
+    fn no_next_game_asks_only_for_teams_not_held() {
+        check(&["a", "b", "c"], None, &["d"]);
+    }
+
+    #[test]
+    fn a_next_game_missing_from_the_schedule_adds_nothing() {
+        check(&HELD_ALL, Some("99"), &[]);
     }
 }
 

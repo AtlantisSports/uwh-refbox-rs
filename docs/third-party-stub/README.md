@@ -67,9 +67,10 @@ first and restore it afterwards:
 cp -a ~/.config/refbox ~/.config/refbox.backup
 ```
 
-Start the run unlinked: clear `uwhportal.token` in `default-config.toml` and delete
-`portal_link.json` first. A saved link points at whichever event was last used, which this stub
-does not serve, and starting clean is what puts the link flow at the front of the run.
+Start the run unlinked: in `default-config.toml`, delete any `[[access_keys]]` entry whose `site` is
+the stub's address (`http://localhost:8099`), and delete `portal_link.json`. A saved link points at
+whichever event was last used, which this stub does not serve, and starting clean is what puts the
+link flow at the front of the run.
 
 ## What it serves
 

@@ -238,9 +238,9 @@ pub struct RefBoxApp {
     token_check: u64,
     schedule: Option<Schedule>,
     /// The running game's copy of both teams' cap numbers, taken at kickoff so
-    /// an answer from the site that arrives mid-game (after a login or a RESTART)
-    /// cannot move the grid under the operator's hand. Empty vectors mean "no
-    /// usable roster" and the number pad is shown.
+    /// an answer from the site that arrives mid-game (the kickoff itself asks for
+    /// the next game's teams) cannot move the grid under the operator's hand. Empty
+    /// vectors mean "no usable roster" and the number pad is shown.
     game_rosters: BlackWhiteBundle<Vec<u8>>,
     /// Cap numbers for every team the portal has told us about, keyed by portal
     /// team id. Session-only: never written to disk, so a restart with no
@@ -2122,9 +2122,9 @@ fn rosters_for_scheduled_game(
 ///
 /// During play it is the running game, and the copy pinned at kickoff is used
 /// instead of a fresh lookup. That is what stops an answer from the site that arrives
-/// mid-game (after a login or a RESTART) moving numbers under the operator's hand, and
-/// with it keeps the grid design's guarantee that a number recorded during a game is
-/// present on that game's grid.
+/// mid-game (the kickoff itself asks for the next game's teams) moving numbers under the
+/// operator's hand, and with it keeps the grid design's guarantee that a number recorded
+/// during a game is present on that game's grid.
 ///
 /// Deliberately **not** `GameSnapshot::game_number()`, which looks like the right
 /// answer and is not. That helper returns `next_game_number` only when
@@ -3557,8 +3557,9 @@ impl RefBoxApp {
         // ids collide across sites exactly as event ids do. Two things go wrong
         // if it survives: `rosters_for_game` can seed the grid at the next
         // kickoff from the departed site's entry, and `RecvSchedule` skips
-        // fetching any roster it already holds — so the stale entry would
-        // shadow the real one for the rest of the session, surviving a REFRESH.
+        // fetching any roster it already holds, the next game's two
+        // aside — so the stale entry would shadow the real one until its
+        // team's next game.
         self.team_rosters.clear();
         // A startup link note that has not been consumed yet named the site the
         // refbox is leaving. Left set, `RecvEventList` would take
@@ -3780,8 +3781,9 @@ impl RefBoxApp {
         self.next_game_picked_by_hand = None;
 
         // Fix this game's rosters now. From here until the next kickoff they do
-        // not change: an answer from the site can still arrive mid-game (after a
-        // login or a RESTART), but must not move the grid under the operator's hand.
+        // not change: the fetch for the next game's teams below answers mid-game,
+        // and one of them may be playing now, but the grid must not move under the
+        // operator's hand.
         self.game_rosters = self.rosters_for_game(new_game_num);
 
         // An empty pin means the grid never appears for this whole game, and the
@@ -9085,9 +9087,9 @@ impl RefBoxApp {
                 // schedule, so a switch made while they are in flight would
                 // otherwise let the departed site's replies refill the cache
                 // `switch_to_source` has just cleared. `RecvSchedule` skips
-                // re-fetching any team it already holds, so such an entry would
-                // then shadow the new site's numbers for the rest of the
-                // session and survive a REFRESH.
+                // re-fetching any team it already holds, the next game's two
+                // aside, so such an entry would then shadow the new site's
+                // numbers until its team's next game.
                 if reply_is_current(issued_at, self.site_generation) {
                     self.team_rosters.insert(team_id, numbers);
                 } else {
@@ -9395,10 +9397,10 @@ impl RefBoxApp {
                 // when that game's score/stats POST is being enqueued.
                 //
                 // The next game's two teams are the exception: they are asked for
-                // again even when held, so a number corrected on the site reaches
-                // the grid before that game starts. Read here, after the code
-                // above has settled which game is next, and only for the linked
-                // event: another event's schedule can reuse the same game number.
+                // again even when held, so a number corrected on the site by the end
+                // of a game, or before a REFRESH, reaches the grid. Read here, after
+                // the code above has settled which game is next, and only for the
+                // linked event: another event's schedule can reuse the same game number.
                 let next_game = if self.current_event_id.as_ref() == Some(&event_id) {
                     let tm = self.tm.lock();
                     tm.next_game_info().as_ref().map(|info| info.number.clone())
@@ -15348,9 +15350,9 @@ mod picker_roster_game_tests {
     }
 
     /// During play the copy pinned at kickoff is used, so an answer from the site
-    /// that arrives mid-game (after a login or a RESTART) cannot move the grid
-    /// under the operator's hand. This is the guarantee the original grid design
-    /// was built on and it must survive this change.
+    /// that arrives mid-game (the kickoff itself asks for the next game's teams)
+    /// cannot move the grid under the operator's hand. This is the guarantee the
+    /// original grid design was built on and it must survive this change.
     #[test]
     fn during_play_keeps_the_kickoff_copy() {
         for period in [

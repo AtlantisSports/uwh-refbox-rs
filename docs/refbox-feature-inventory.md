@@ -1531,7 +1531,7 @@ How you reach it: MANAGE REMOTES on Sound Options (SCR-SOUNDOPTS-03). Built by
 `refbox/src/app/view_builders/configuration.rs:1765`. Wireless remotes are paired with the refbox by
 their ID.
 
-- **SCR-REMOTES-01** · "REMOTES" `remotes` list, four rows visible. Each paired remote's row shows "ID: {
+- **SCR-REMOTES-01** · "REMOTES" `remotes` list, three rows visible. Each paired remote's row shows "ID: {
   code }" (fixed text), a yellow "SOUND: { sound }" `sound` button with a sound name (as
   SCR-SOUNDOPTS-02) or "DEFAULT" `default`, and a red "DELETE" `delete` button · SOUND: each tap moves
   to the next sound, DEFAULT → BUZZ → … → TRILL → DEFAULT. DELETE removes the remote from the list.
@@ -1541,16 +1541,14 @@ their ID.
   unused rows are blank and greyed · — · `refbox/src/app/view_builders/configuration.rs:1783`, sound
   order `configuration.rs:222`, handlers `refbox/src/app/mod.rs:7507`, `refbox/src/app/mod.rs:7611`, sound played
   `refbox/src/sound_controller/mod.rs:535`, unknown remotes `refbox/src/sound_controller/mod.rs:416`
-- **SCR-REMOTES-02** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Meant to scroll the
-  list · Each arrow greyed when there is nothing further that way, so both stay greyed with four
-  remotes or fewer. Note: with five or more remotes the down arrow can be pressed, but the app's
-  scroll handler has no case for this page and treats the press as impossible, which would stop the
-  app (UNCONFIRMED: not run; whether the down arrow with five or more remotes actually stops the app) · — · `refbox/src/app/view_builders/configuration.rs:1849`, handler
-  `refbox/src/app/mod.rs:5481`, no case `refbox/src/app/mod.rs:5531`
+- **SCR-REMOTES-02** · Up and down arrows with a scroll bar (as SCR-PENALTIES-03) · Scroll the list
+  one row at a time · Each arrow greyed when there is nothing further that way, so both stay greyed
+  with three remotes or fewer · — · `refbox/src/app/view_builders/configuration.rs:1849`, handler
+  `refbox/src/app/mod.rs:5481`
 - **SCR-REMOTES-03** · "ADD" `add` (orange), which reads "WAITING" `waiting` and cannot be pressed while
-  waiting · Waits for the next press of a wireless remote's button and adds that remote to the list ·
-  Always. The wait works only on a Raspberry Pi whose radio-band switch read a valid position (0, 1 or
-  2) at launch; a Pi with no radio board reads position 0 and tries to start a radio that is not there
+  waiting · Waits for the next press of a wireless remote's button and adds that remote to the end
+  of the list, which scrolls to show it · Always.
+  The wait works only on a Raspberry Pi whose radio-band switch read a valid position (0, 1 or 2) at launch; a Pi with no radio board reads position 0 and tries to start a radio that is not there
   (BEH-REMOTE-01). On Windows, macOS and other Linux computers, and on a Pi whose switch is in another
   position, it ends at once with nothing added and the button stays at WAITING until the page is
   left. Note: CANCEL stays pressable while WAITING, and leaving does not stop the wait. The wait ends
@@ -3794,7 +3792,7 @@ and when, is taken from what the refbox accepts.
 - **BEH-REMOTE-05** · Changing and removing remotes. SOUND on a row steps through DEFAULT and the
   twelve sounds; DELETE removes the row. Both are held until APPLY on the Remotes page, which saves the
   list at once and puts it into use; BACK or CANCEL drops them. The code sets no limit on the number of
-  remotes; the page shows four rows, and scrolling to a fifth is the known crash in SCR-REMOTES-02 ·
+  remotes; the page shows three rows and scrolls to the rest (SCR-REMOTES-02) ·
   6v6 / 3v3 / Rugby · SCR-REMOTES-01, SCR-REMOTES-02, SCR-REMOTES-04, SCR-REMOTES-05 ·
   `refbox/src/app/mod.rs:7508`, `refbox/src/app/mod.rs:7611`, `refbox/src/app/mod.rs:3694`
 

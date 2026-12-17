@@ -150,7 +150,6 @@ test = テスト
 or-press-spacebar = またはスペースキーを押す
 or-hold-spacebar = またはスペースキーを長押し
 game-info = 情報
-remotes = リモコン
 default = デフォルト
 sound = サウンド: { $sound_text }
 brightness = { $brightness ->

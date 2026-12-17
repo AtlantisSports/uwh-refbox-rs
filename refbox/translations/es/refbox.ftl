@@ -153,7 +153,6 @@ test = PROBAR
 or-press-spacebar = O Presiona la Barra
 or-hold-spacebar = O Mantén la Barra
 game-info = INFORMACIÓN
-remotes = REMOTOS
 default = POR DEFECTO
 sound = SONIDO: { $sound_text }
 brightness = { $brightness ->

@@ -1891,7 +1891,7 @@ fn make_remote_config_page<'a>(
     page_entry_snapshot: Option<&PageEntrySnapshot>,
     portal_indicator: Option<PortalIndicatorState>,
 ) -> Element<'a, Message> {
-    let title = text(fl!("remotes"))
+    let title = text(fl!("manage-remotes"))
         .height(Length::Fill)
         .width(Length::Fill)
         .align_x(Horizontal::Center)

@@ -153,7 +153,6 @@ test = TESTEN
 or-press-spacebar = Oder Leertaste drücken
 or-hold-spacebar = Oder Leertaste halten
 game-info = INFORMATIONEN
-remotes = FERNBEDIENUNGEN
 default = STANDARD
 sound = TON: { $sound_text }
 brightness = { $brightness ->

@@ -153,7 +153,6 @@ test = PROVA
 or-press-spacebar = O Premi Barra Spazio
 or-hold-spacebar = O Tieni Barra Spazio
 game-info = INFORMAZIONI
-remotes = TELECOMANDI
 default = PREDEFINITO
 sound = AUDIO: { $sound_text }
 brightness = { $brightness ->

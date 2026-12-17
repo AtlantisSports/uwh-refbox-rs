@@ -150,7 +150,6 @@ test = UJI
 or-press-spacebar = Atau Tekan Kekunci Ruang
 or-hold-spacebar = Atau Tahan Kekunci Ruang
 game-info = MAKLUMAT
-remotes = KAWALAN JAUH
 default = LALAI
 sound = BUNYI: { $sound_text }
 brightness = { $brightness ->

@@ -153,7 +153,6 @@ test = TESTAR
 or-press-spacebar = Ou Prima a Barra de Espaços
 or-hold-spacebar = Ou Mantenha a Barra de Espaços
 game-info = INFORMAÇÕES
-remotes = CONTROLOS REMOTOS
 default = PREDEFINIÇÃO
 sound = SOM: { $sound_text }
 brightness = { $brightness ->

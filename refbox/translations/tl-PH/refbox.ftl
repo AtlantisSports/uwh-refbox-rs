@@ -150,7 +150,6 @@ test = SUBUKAN
 or-press-spacebar = O Pindutin ang Spacebar
 or-hold-spacebar = O Pindutin Nang Matagal ang Spacebar
 game-info = IMPORMASYON
-remotes = MGA REMOTE
 default = KARANIWAN
 sound = TUNOG: { $sound_text }
 brightness = { $brightness ->

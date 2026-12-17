@@ -338,6 +338,15 @@ pub fn window_background() -> Color {
     active_palette().window_background
 }
 
+/// The app's default text colour, used by any text drawn straight on the window background,
+/// which is light only in the Light mode. Buttons, panels and table cells set their own.
+pub fn background_text_color() -> Color {
+    match display_mode() {
+        DisplayMode::Light => black(),
+        DisplayMode::Dark | DisplayMode::HighContrast => white(),
+    }
+}
+
 pub mod button;
 pub use button::{
     black_button, black_selected_button, blue_button, blue_selected_button,
@@ -357,9 +366,7 @@ pub use container::{
 };
 
 pub mod text;
-pub use text::{
-    background_text, black_text, green_text, orange_text, red_text, white_text, yellow_text,
-};
+pub use text::{black_text, green_text, orange_text, red_text, white_text, yellow_text};
 
 pub mod svg;
 pub use svg::{black_svg, blue_svg, disabled_svg, white_svg};

@@ -1804,7 +1804,7 @@ mod tests {
                 Row::SettingPair { right, .. } => Some(right.clone()),
                 _ => None,
             })
-            .last()
+            .next_back()
     }
 
     #[test]

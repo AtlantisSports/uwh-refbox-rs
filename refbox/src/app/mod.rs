@@ -11114,15 +11114,17 @@ mod commit_app_toggles_tests {
         // has to change every one of them — starting from `all_flipped()` would
         // leave four already false, and their assertions would then pass even
         // with the assignment deleted.
-        let mut config = Config::default();
-        config.collect_scorer_cap_num = true;
-        config.track_fouls_and_warnings = true;
-        config.show_behind_schedule_time = true;
-        config.confirm_score = true;
-        config.audible_countdown = true;
-        config.hide_time = true;
-        config.force_keypad_numbers = true;
-        config.live_updates = true;
+        let mut config = Config {
+            collect_scorer_cap_num: true,
+            track_fouls_and_warnings: true,
+            show_behind_schedule_time: true,
+            confirm_score: true,
+            audible_countdown: true,
+            hide_time: true,
+            force_keypad_numbers: true,
+            live_updates: true,
+            ..Default::default()
+        };
         let edited = EditableSettings::default();
 
         commit_app_toggles(&mut config, &edited);

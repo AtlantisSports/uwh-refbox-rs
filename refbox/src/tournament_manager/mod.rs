@@ -72,11 +72,11 @@ fn sudden_death_resumes_after_confirm(
     !scores.are_not_equal() && !ran_out
 }
 
-/// How much of the coming break is left when the window that confirms a tie closes on its own:
-/// enough for the 0:30 warning whistle to sound, with a few seconds of notice before it.
-const BREAK_LEFT_AFTER_TIE: Duration = Duration::from_secs(35);
+/// How much of the coming break is always left when the confirm window closes on its own, so
+/// the 0:30 warning whistle sounds, with a few seconds of notice before it.
+const BREAK_LEFT_AT_AUTO_CONFIRM: Duration = Duration::from_secs(35);
 
-/// The shortest break that keeps `BREAK_LEFT_AFTER_TIE`. A shorter one is split in half.
+/// The shortest break that keeps `BREAK_LEFT_AT_AUTO_CONFIRM`. A shorter one is split in half.
 const MIN_BREAK_TO_LEAVE_TIME: Duration = Duration::from_secs(60);
 
 /// What confirming the score does, given the score as it stands.
@@ -534,8 +534,6 @@ impl TournamentManager {
         {
             self.end_game(now);
         }
-
-        self.lengthen_confirm_pause();
     }
 
     pub fn current_period(&self) -> GamePeriod {
@@ -3571,8 +3569,9 @@ impl TournamentManager {
         })
     }
 
-    /// Length of the score-confirmation window for the current period and score. Shared by
-    /// the normal confirm pause (`pause_for_confirm`) and the game-ending-timeout confirm pause
+    /// Length of the score-confirmation window for the current period. It is the same length
+    /// whatever the score, so no score edit moves it. Shared by the normal confirm pause
+    /// (`pause_for_confirm`) and the game-ending-timeout confirm pause
     /// (`end_game_ending_timeout`) so both windows count down for the same duration.
     fn confirm_pause_duration(&self) -> Duration {
         let minimum_break = self.config.minimum_break;
@@ -3585,26 +3584,10 @@ impl TournamentManager {
 
         // The shorter of the two, or a tie broken late could leave the next game no break.
         let usable_break = min(coming_break, minimum_break);
-        let tie = if usable_break >= MIN_BREAK_TO_LEAVE_TIME {
-            usable_break - BREAK_LEFT_AFTER_TIE
+        if usable_break >= MIN_BREAK_TO_LEAVE_TIME {
+            min(usable_break / 2, usable_break - BREAK_LEFT_AT_AUTO_CONFIRM)
         } else {
             usable_break / 2
-        };
-
-        if self.scores.are_not_equal() {
-            // Never longer than a tie gets, so an edit that makes a tie still leaves its time.
-            min(usable_break / 2, tie)
-        } else {
-            tie
-        }
-    }
-
-    /// Gives an open score-confirmation window the length the score now calls for, if that is
-    /// longer. Never shorter, or an edit could close the page right after the tap.
-    fn lengthen_confirm_pause(&mut self) {
-        let duration = self.confirm_pause_duration();
-        if let Some(confirm_pause) = &mut self.time_pause_confirmation {
-            confirm_pause.duration_of_pause = max(confirm_pause.duration_of_pause, duration);
         }
     }
 
@@ -17069,13 +17052,17 @@ mod test {
         let now = Instant::now();
         // (break to come, minimum break, level, length of the window)
         let table = [
-            (s(180), s(600), true, s(145)),
+            (s(180), s(600), true, s(90)),
             (s(180), s(600), false, s(90)),
+            (s(70), s(600), true, s(35)),
+            (s(70), s(600), false, s(35)),
+            (s(65), s(600), true, s(30)),
+            (s(65), s(600), false, s(30)),
             (s(60), s(600), true, s(25)),
             (s(60), s(600), false, s(25)),
             (s(45), s(600), true, Duration::from_millis(22_500)),
             (s(45), s(600), false, Duration::from_millis(22_500)),
-            (s(180), s(90), true, s(55)),
+            (s(180), s(90), true, s(45)),
             (s(180), s(90), false, s(45)),
         ];
         for period in LAST_SCHEDULED_PERIODS {
@@ -17116,7 +17103,7 @@ mod test {
                 ..confirm_config(period, s(180), s(600))
             };
             let tm = open_window_at(config, period, LEVEL, Duration::ZERO, now);
-            assert_eq!(window_length(&tm), s(145), "{period}, sudden death only");
+            assert_eq!(window_length(&tm), s(90), "{period}, sudden death only");
         }
 
         for scores in [LEVEL, BLACK_AHEAD] {
@@ -17147,14 +17134,14 @@ mod test {
     }
 
     #[test]
-    fn an_edit_to_a_tie_lengthens_the_countdown() {
+    fn an_edit_never_changes_the_countdown() {
         let s = Duration::from_secs;
         let (mut tm, opened) =
             confirm_window_after_second_half(BlackWhiteBundle { black: 2, white: 1 });
         assert_eq!(window_length(&tm), s(90));
 
         tm.set_scores(BlackWhiteBundle { black: 2, white: 2 }, opened + s(10));
-        assert_eq!(window_length(&tm), s(145));
+        assert_eq!(window_length(&tm), s(90));
         assert_eq!(
             tm.time_pause_confirmation.as_ref().unwrap().pause_began,
             opened,
@@ -17162,24 +17149,27 @@ mod test {
         );
         assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::ExtraTime));
 
-        // 35 seconds of the 3:00 break are left when the longer window closes.
-        assert!(!tm.pause_has_ended(opened + s(144)));
-        let closes = opened + s(145);
-        let (kind, snap) = tm.updater_tick(closes).unwrap();
+        tm.set_scores(BlackWhiteBundle { black: 2, white: 1 }, opened + s(20));
+        assert_eq!(window_length(&tm), s(90));
+        assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::GameEnds));
+
+        tm.set_scores(BlackWhiteBundle { black: 2, white: 2 }, opened + s(30));
+        assert!(!tm.pause_has_ended(opened + s(89)));
+        let (kind, snap) = tm.updater_tick(opened + s(90)).unwrap();
         assert_eq!(kind, TickKind::AutoConfirmScores);
         assert_eq!(snap.current_period, GamePeriod::PreOvertime);
-        assert_eq!(snap.secs_in_period, 35);
+        assert_eq!(snap.secs_in_period, 90);
     }
 
     #[test]
-    fn an_edit_never_shortens_the_countdown() {
+    fn a_tie_gets_the_same_countdown() {
         let s = Duration::from_secs;
         let (mut tm, opened) =
             confirm_window_after_second_half(BlackWhiteBundle { black: 2, white: 2 });
-        assert_eq!(window_length(&tm), s(145));
+        assert_eq!(window_length(&tm), s(90));
 
         tm.set_scores(BlackWhiteBundle { black: 3, white: 2 }, opened + s(10));
-        assert_eq!(window_length(&tm), s(145));
+        assert_eq!(window_length(&tm), s(90));
         assert_eq!(tm.confirm_outcome(), Some(ConfirmOutcome::GameEnds));
     }
 

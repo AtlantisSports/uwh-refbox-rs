@@ -495,13 +495,12 @@ returns here, SCR-PORTALDETAIL-10) and no timeout ribbon.
   outcome as the green button (SCR-SCORECONFIRM-03), and the app goes to the Main screen from whatever
   page is showing (a goal still being entered on the Add Score page is not added). Length when a break
   before overtime or sudden death could follow: take the shorter of that break and MINIMUM BRK BTWN
-  GAMES. A tied score leaves 35 seconds of it, or half of it when it is shorter than 1:00; a score that
-  is not tied gets half of it, but never longer than a tie would get. When no such break can follow, and
-  always in sudden death: half of MINIMUM BRK BTWN GAMES. A change to the score can lengthen a countdown
-  already running, never shorten it · Whenever the window is open, except when the clock had been
+  GAMES. Half of it, tied or not, but always leaving at least 35 seconds of it (half of it when it is
+  shorter than 1:00). When no such break can follow, and always in sudden death: half of MINIMUM BRK
+  BTWN GAMES. A change to the score never changes a countdown already running · Whenever the window is open, except when the clock had been
   stopped by hand before the goal or score edit that decided sudden death: then nothing is confirmed
   until the operator presses the button · Main screen · length
-  `refbox/src/tournament_manager/mod.rs:3577`, lengthening `refbox/src/tournament_manager/mod.rs:3604`,
+  `refbox/src/tournament_manager/mod.rs:3576`,
   expiry `refbox/src/tournament_manager/mod.rs:2897`, app `refbox/src/app/mod.rs:8761`
 - **SCR-SCORECONFIRM-06** · Team name box, one row for each team: the team's name, or "BLACK"
   `dark-team-name-caps` / "WHITE" `light-team-name-caps` (the box is black or white) · Shows whose score
@@ -3116,12 +3115,13 @@ Scope: recording goals and scorers, editing the score, and the score-confirmatio
   when a sudden death with a maximum runs out, on a sudden-death goal or score edit, and when ending a
   Rugby penalty shot that held one of these at 0:00 (BEH-GAME-FLOW-09, -10, BEH-OVERTIME-03, -06, -07,
   -09, BEH-TIMEOUT-17). Its length is set out in SCR-SCORECONFIRM-05; with the default settings it is,
-  after the second half or the one period, 2:25 (145 s) on a tie (all but 35 seconds of the 3:00
-  pre-overtime break) and 1:30 (90 s) otherwise; after the overtime second half, 0:25 (25 s) either way
-  (all but 35 seconds of the 1:00 pre-sudden-death break); and in sudden death 2:00 (120 s, half of the
-  4:00 minimum break). The 35 seconds let the 30-second whistle (BEH-SOUND-06) sound before extra time ·
+  after the second half or the one period, 1:30 (90 s), tied or not (half the 3:00 pre-overtime
+  break); after the overtime second half, 0:25 (25 s) either way (all but 35 seconds of the 1:00
+  pre-sudden-death break); and in sudden death 2:00 (120 s, half of the 4:00 minimum break). The
+  countdown always leaves at least 35 seconds of the break, so the 30-second whistle (BEH-SOUND-06)
+  sounds before extra time ·
   6v6 / 3v3 / Rugby · SCR-SCORECONFIRM-02, SCR-SCORECONFIRM-05 · periods
-  `refbox/src/tournament_manager/mod.rs:3519`, length `refbox/src/tournament_manager/mod.rs:3577`,
+  `refbox/src/tournament_manager/mod.rs:3519`, length `refbox/src/tournament_manager/mod.rs:3576`,
   defaults `uwh-common/src/config.rs:63`, `uwh-common/src/config.rs:64`, `uwh-common/src/config.rs:67`
 
 - **BEH-SCORE-06** · Correcting and confirming on Score Confirmation. "-", "+" and ADD NEW GOAL change

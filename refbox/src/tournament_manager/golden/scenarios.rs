@@ -306,12 +306,11 @@ static SCORE_CONFIRM_PAUSE_ACTIONS: &[(u64, Action)] = &[
     (0, StartClock),
 ];
 
-// tied_second_half_leaves_35_seconds — a tied second half left to confirm itself, with
-//     a pre-overtime break long enough (3:00) for the confirm pause to stop short of it.
-//     The pause runs 2:25 from t=5, so PreOvertime appears with 35 s left and passes
-//     0:30, where the warning whistle sounds. The other scenarios' breaks are all under
-//     1:00, where the pause is half the break.
-static TIED_SECOND_HALF_LEAVES_35_SECONDS_ACTIONS: &[(u64, Action)] = &[
+// tied_second_half_confirms_at_half_the_break — a tied second half left to confirm itself
+//     with a 3:00 pre-overtime break. The pause runs 1:30 from t=5, the same as a non-tied
+//     score, so PreOvertime appears with 1:30 left and passes 0:30, where the warning
+//     whistle sounds.
+static TIED_SECOND_HALF_CONFIRMS_AT_HALF_THE_BREAK_ACTIONS: &[(u64, Action)] = &[
     (
         0,
         SetupPeriod(GamePeriod::SecondHalf, Duration::from_secs(5)),
@@ -939,7 +938,7 @@ pub(super) fn all() -> Vec<Scenario> {
             run_secs: 20,
         },
         Scenario {
-            name: "tied_second_half_leaves_35_seconds",
+            name: "tied_second_half_confirms_at_half_the_break",
             config: GameConfig {
                 overtime_allowed: true,
                 pre_overtime_break: Duration::from_secs(180),
@@ -947,8 +946,8 @@ pub(super) fn all() -> Vec<Scenario> {
                 minimum_break: Duration::from_secs(240),
                 ..reg_config()
             },
-            actions: TIED_SECOND_HALF_LEAVES_35_SECONDS_ACTIONS,
-            run_secs: 160, // SecondHalf 5s + conf_pause 145s + 10s of the 35s left
+            actions: TIED_SECOND_HALF_CONFIRMS_AT_HALF_THE_BREAK_ACTIONS,
+            run_secs: 160, // SecondHalf 5s + conf_pause 90s + 65s of the break, past the 0:30 whistle
         },
         Scenario {
             name: "single_half",

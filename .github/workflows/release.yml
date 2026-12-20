@@ -188,7 +188,6 @@ jobs:
         curl -L "https://drive.usercontent.google.com/download?id=13eHCCmBH-IEUwIODaqpbbz_LiZQBBh0p&export=download" -o "docs-pdfs/Getting Started Guide - Spanish (Guía de Inicio).pdf"
         curl -L "https://drive.usercontent.google.com/download?id=1sJTdKHKjul6Pa7eV44APEQBFaxwQSvYy&export=download" -o "docs-pdfs/Providing App Credentials - English.pdf"
         curl -L "https://drive.usercontent.google.com/download?id=1skrUYTEYBgHs4T-dl3AobwklfJR3ZGE1&export=download" -o "docs-pdfs/Refbox User Manual.pdf"
-        curl -L "https://drive.usercontent.google.com/download?id=1FLtJwc8gb5vuSRVPUNLxKhT1ufcOSa-w&export=download" -o "docs-pdfs/Refbox User Manual with Fouls.pdf"
     - uses: actions/upload-artifact@v4
       with:
         name: refbox-docs

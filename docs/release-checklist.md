@@ -97,9 +97,9 @@ unzip -Z refbox-windows.zip | grep -E 'refbox\.exe$|Documents/.*\.pdf$'
 unzip -Z refbox-raspberry-pi.zip | grep -E 'refbox$|Documents/.*\.pdf$'
 ```
 
-- [ ] `refbox-windows.zip` lists `refbox.exe` **and five PDFs** under `Documents/`. An empty
+- [ ] `refbox-windows.zip` lists `refbox.exe` **and four PDFs** under `Documents/`. An empty
       result is a FAILURE, not a pass.
-- [ ] `refbox-raspberry-pi.zip` lists `refbox` **and five PDFs** under `Documents/`.
+- [ ] `refbox-raspberry-pi.zip` lists `refbox` **and four PDFs** under `Documents/`.
 - [ ] The `refbox` line starts with `-rwxr-xr-x`. If it reads `-rw-r--r--`, the build is broken —
       **do not publish.**
 - [ ] `refbox.exe` is a file, not a folder containing another `refbox.exe`.
@@ -119,8 +119,8 @@ unzip -Z refbox-raspberry-pi.zip | grep -E 'refbox$|Documents/.*\.pdf$'
 
 Mount `refbox-macos.dmg` and check:
 
-- [ ] It contains `refbox.app`, an `Applications` shortcut, and a `Documents` folder holding five
-      PDFs.
+- [ ] It contains `refbox.app`, an `Applications` shortcut, and a `Documents` folder holding the
+      same PDF guides as the Windows download.
 - [ ] `refbox.app` launches on an **Intel** Mac.
 - [ ] `refbox.app` launches on an **Apple-silicon** Mac. One machine cannot prove a universal
       build — both are required.
@@ -129,12 +129,15 @@ Mount `refbox-macos.dmg` and check:
       build silently failed and the Mac is running it through translation — **do not publish.**
 - [ ] The app shows its icon rather than a blank page.
 
-macOS will warn about an unidentified developer, because the app is ad-hoc signed rather than
-notarised. Apple code signing was **dropped on 2026-09-11**, so that warning is permanent and
-expected. Clear it via **System Settings → Privacy & Security → Open Anyway** — the older
-right-click → Open shortcut is unreliable on recent macOS versions. What you are checking for is
-the *different* error — *"The application 'refbox' can't be opened."* — which means a missing
-executable bit. The disk image exists partly to make that one impossible.
+On first start macOS says *"refbox" is damaged and can't be opened*, because the app is ad-hoc
+signed rather than notarised (an older macOS may instead say the developer cannot be verified).
+Apple code signing was **dropped on 2026-09-11**, so this is permanent and expected; the file is
+not damaged. First drag `refbox.app` onto the `Applications` shortcut (the mounted image is
+read-only), then clear the message in Terminal with
+`xattr -dr com.apple.quarantine /Applications/refbox.app`. That works whatever the wording. What
+you are checking for is the *different* error — *"The application 'refbox' can't be opened."*,
+with no mention of damage or the developer — which means a missing executable bit. The disk
+image exists partly to make that one impossible.
 
 **Sending the build to testers:** a draft release is visible only to people with write access to
 this repository, and its asset links require authentication — so the link cannot be shared.

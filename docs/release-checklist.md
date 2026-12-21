@@ -97,9 +97,9 @@ unzip -Z refbox-windows.zip | grep -E 'refbox\.exe$|Documents/.*\.pdf$'
 unzip -Z refbox-raspberry-pi.zip | grep -E 'refbox$|Documents/.*\.pdf$'
 ```
 
-- [ ] `refbox-windows.zip` lists `refbox.exe` **and five PDFs** under `Documents/`. An empty
+- [ ] `refbox-windows.zip` lists `refbox.exe` **and three PDFs** under `Documents/`. An empty
       result is a FAILURE, not a pass.
-- [ ] `refbox-raspberry-pi.zip` lists `refbox` **and five PDFs** under `Documents/`.
+- [ ] `refbox-raspberry-pi.zip` lists `refbox` **and three PDFs** under `Documents/`.
 - [ ] The `refbox` line starts with `-rwxr-xr-x`. If it reads `-rw-r--r--`, the build is broken —
       **do not publish.**
 - [ ] `refbox.exe` is a file, not a folder containing another `refbox.exe`.
@@ -119,8 +119,8 @@ unzip -Z refbox-raspberry-pi.zip | grep -E 'refbox$|Documents/.*\.pdf$'
 
 Mount `refbox-macos.dmg` and check:
 
-- [ ] It contains `refbox.app`, an `Applications` shortcut, and a `Documents` folder holding five
-      PDFs.
+- [ ] It contains `refbox.app`, an `Applications` shortcut, and a `Documents` folder holding the
+      same PDF guides as the Windows download.
 - [ ] `refbox.app` launches on an **Intel** Mac.
 - [ ] `refbox.app` launches on an **Apple-silicon** Mac. One machine cannot prove a universal
       build — both are required.

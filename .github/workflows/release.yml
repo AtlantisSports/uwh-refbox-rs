@@ -184,9 +184,20 @@ jobs:
     - name: Download PDFs from Google Drive
       run: |
         mkdir -p docs-pdfs
-        curl -L "https://drive.usercontent.google.com/download?id=1Momxds_2oyPTEZHgcuSxnTxI_HbGeaN8&export=download" -o "docs-pdfs/Getting Started Guide - English.pdf"
-        curl -L "https://drive.usercontent.google.com/download?id=13eHCCmBH-IEUwIODaqpbbz_LiZQBBh0p&export=download" -o "docs-pdfs/Getting Started Guide - Spanish (Guía de Inicio).pdf"
-        curl -L "https://drive.usercontent.google.com/download?id=10PYXXLSWHgLBI0NPa1VOwu5oaxk_H6jE&export=download" -o "docs-pdfs/Getting Started Guide - French (Premiers pas).pdf"
+        # Download one guide and stop the release if Drive did not hand back a real PDF.
+        fetch() {
+          if ! curl -L --fail "https://drive.usercontent.google.com/download?id=$1&export=download" -o "docs-pdfs/$2"; then
+            echo "::error::Could not download \"$2\" from Google Drive. Check the file is still shared with anyone who has the link."
+            exit 1
+          fi
+          if [ "$(head -c 4 "docs-pdfs/$2")" != "%PDF" ]; then
+            echo "::error::\"$2\" downloaded from Google Drive is not a PDF. Check the file is still shared with anyone who has the link."
+            exit 1
+          fi
+        }
+        fetch "1Momxds_2oyPTEZHgcuSxnTxI_HbGeaN8" "Getting Started Guide - English.pdf"
+        fetch "13eHCCmBH-IEUwIODaqpbbz_LiZQBBh0p" "Getting Started Guide - Spanish (Guía de Inicio).pdf"
+        fetch "10PYXXLSWHgLBI0NPa1VOwu5oaxk_H6jE" "Getting Started Guide - French (Premiers pas).pdf"
     - uses: actions/upload-artifact@v4
       with:
         name: refbox-docs

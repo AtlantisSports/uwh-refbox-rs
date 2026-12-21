@@ -97,9 +97,9 @@ unzip -Z refbox-windows.zip | grep -E 'refbox\.exe$|Documents/.*\.pdf$'
 unzip -Z refbox-raspberry-pi.zip | grep -E 'refbox$|Documents/.*\.pdf$'
 ```
 
-- [ ] `refbox-windows.zip` lists `refbox.exe` **and four PDFs** under `Documents/`. An empty
+- [ ] `refbox-windows.zip` lists `refbox.exe` **and three PDFs** under `Documents/`. An empty
       result is a FAILURE, not a pass.
-- [ ] `refbox-raspberry-pi.zip` lists `refbox` **and four PDFs** under `Documents/`.
+- [ ] `refbox-raspberry-pi.zip` lists `refbox` **and three PDFs** under `Documents/`.
 - [ ] The `refbox` line starts with `-rwxr-xr-x`. If it reads `-rw-r--r--`, the build is broken —
       **do not publish.**
 - [ ] `refbox.exe` is a file, not a folder containing another `refbox.exe`.
